@@ -4908,10 +4908,6 @@ router.post('/:path/ai-format', async (request, { env }) => {
         return returnJSON(40003, 'Unsupported AI mode', { status: 400 })
     }
 
-    if (mode === 'edit' && !userInstruction) {
-        return returnJSON(40004, 'Editing instructions are required', { status: 400 })
-    }
-
     const translationTargetLanguage = normalizeTranslationTargetLanguage(targetLanguage)
     if (mode === 'translate' && !translationTargetLanguage) {
         return returnJSON(40005, 'A target language is required for translation', { status: 400 })
@@ -4923,26 +4919,27 @@ router.post('/:path/ai-format', async (request, { env }) => {
         && selectionStart >= 0
         && selectionEnd > selectionStart
         && selectionEnd <= normalizedText.length
-    const model = mode === 'format' ? '@cf/openai/gpt-oss-20b' : '@cf/openai/gpt-oss-120b'
+    const aiMode = mode === 'edit' && !userInstruction ? 'format' : mode
+    const model = aiMode === 'format' ? '@cf/openai/gpt-oss-20b' : '@cf/openai/gpt-oss-120b'
     const messages = [
         {
             role: 'system',
             content: hasSelection
-                ? mode === 'format'
+                ? aiMode === 'format'
                     ? `${AI_FORMAT_SYSTEM_PROMPT} Apply it only to the selected text. Return only the replacement text, with no markers, explanations, quotes, or unchanged surrounding text.`
-                    : mode === 'translate'
+                    : aiMode === 'translate'
                     ? buildTranslationSystemPrompt({ targetLanguage: translationTargetLanguage, bilingual: bilingual === true, selectionOnly: true })
                     : 'You are a careful Markdown editing assistant. Rewrite only the selected text according to the user requirements. Use the surrounding text only as context. Return only the replacement text for the selection, with no markers, explanations, quotes, or unchanged surrounding text.'
-                : mode === 'edit'
+                : aiMode === 'edit'
                 ? 'You are a careful Markdown editing assistant. Apply the user requirements precisely, whether they request inserting a passage, editing part of the note, or refining the full note. Preserve all untouched content, facts, links, Markdown structure, and the original language unless explicitly asked otherwise. Return the complete edited note, not a summary or patch. Output only the final Markdown with no explanations.'
-                : mode === 'translate'
+                : aiMode === 'translate'
                 ? buildTranslationSystemPrompt({ targetLanguage: translationTargetLanguage, bilingual: bilingual === true })
                 : AI_FORMAT_SYSTEM_PROMPT
         },
         {
             role: 'user',
             content: buildAiUserPrompt({
-                mode,
+                mode: aiMode,
                 text: normalizedText,
                 instruction: userInstruction,
                 selectionStart,
@@ -4963,7 +4960,7 @@ router.post('/:path/ai-format', async (request, { env }) => {
         const resultText = extractAiText(aiResponse)
         if (resultText) {
             const formatSource = hasSelection ? normalizedText.slice(selectionStart, selectionEnd) : normalizedText
-            if (mode === 'format' && !preservesFormatLanguage(formatSource, resultText)) {
+            if (aiMode === 'format' && !preservesFormatLanguage(formatSource, resultText)) {
                 return returnJSON(40006, 'AI formatting changed the document language. The original content was kept unchanged.', { status: 422 })
             }
             if (turnstileSetCookie) {

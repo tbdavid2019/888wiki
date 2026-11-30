@@ -3262,30 +3262,31 @@ ${getShareFontBodyCss()}
             const instructionPrompt = isEdit
                 ? (APP_STATE.lang === 'zh-TW'
                     ? (hasSelection
-                        ? '請輸入圈選文字的修改要求，例如：精簡、改寫語氣、修正文句'
-                        : '請輸入編輯要求，例如：在第二段後插入一段說明，或全文微調但保留原意')
+                        ? '留白即可整理選取文字的 Markdown 排版，保留原文。'
+                        : '留白即可整理整份筆記的 Markdown 排版，保留原文。')
                     : (hasSelection
-                        ? 'Enter instructions for the selected text, for example: shorten it, change its tone, or improve the wording'
-                        : 'Enter editing instructions, for example: insert a paragraph after section two, or refine the full note while preserving its meaning'))
+                        ? 'Leave blank to format the selected Markdown and keep the original wording.'
+                        : 'Leave blank to format the whole note and keep the original wording.'))
                 : (APP_STATE.lang === 'zh-TW'
-                    ? '請輸入排版需求，例如：補標題、整理段落、改成條列重點'
-                    : 'Enter formatting instructions, for example: add headings, clean paragraphs, and turn key points into bullets')
+                    ? '排版需求可留白。例如：調整標題層級、整理段落或改成條列。'
+                    : 'Formatting instructions are optional. For example: adjust heading levels, organize paragraphs, or make a list.')
+            const editExample = APP_STATE.lang === 'zh-TW'
+                ? '選填，例如：精簡文字、改成正式語氣'
+                : 'Optional: shorten or change tone'
             const instruction = isTranslate
                 ? ''
                 : (typeof window.showAppPrompt === 'function'
                     ? await window.showAppPrompt({
-                        title: isEdit ? (APP_STATE.lang === 'zh-TW' ? 'AI 編輯要求' : 'AI Edit Instructions') : (APP_STATE.lang === 'zh-TW' ? 'AI 排版需求' : 'AI Format Instructions'),
+                        title: isEdit ? (APP_STATE.lang === 'zh-TW' ? 'AI 輔助編輯' : 'AI Edit') : (APP_STATE.lang === 'zh-TW' ? 'AI 排版需求' : 'AI Format Instructions'),
                         message: instructionPrompt,
                         initialValue: '',
                         inputType: 'text',
-                        allowEmpty: !isEdit
+                        placeholder: isEdit ? editExample : '',
+                        confirmText: APP_STATE.lang === 'zh-TW' ? '套用' : 'Apply',
+                        allowEmpty: true
                     })
                     : window.prompt(instructionPrompt, ''))
             if (instruction === null) return;
-            if (isEdit && !instruction.trim()) {
-                window.showToast(APP_STATE.lang === 'zh-TW' ? '請輸入編輯要求' : 'Please enter editing instructions')
-                return;
-            }
 
             const loadingMsg = APP_STATE.lang === 'zh-TW' ? 'AI 正在處理中，請稍候...' : 'AI processing, please wait...'
             window.showToast(loadingMsg)

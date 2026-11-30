@@ -62,6 +62,41 @@ test('POST /:path/ai-format handles AI format mode', async () => {
     assert.match(json.data.result, /Clean Document/)
 })
 
+test('POST /:path/ai-format uses format-only behavior for blank AI edit instructions', async () => {
+    const text = 'Before\napples\npears\nAfter'
+    const selectionStart = text.indexOf('apples')
+    const selectionEnd = text.indexOf('\nAfter')
+    const scenarios = [
+        { body: { selectionStart, selectionEnd, instruction: '' }, scope: 'selection', result: '- apples\n- pears' },
+        { body: { selectionStart, selectionEnd, instruction: ' \t\n ' }, scope: 'selection', result: '- apples\n- pears' },
+        { body: {}, scope: 'document', result: 'Before\n\n- apples\n- pears\n\nAfter' },
+    ]
+    for (const { body, scope, result } of scenarios) {
+        const env = { AI: { run: async (model, { messages }) => {
+            assert.equal(model, '@cf/openai/gpt-oss-20b')
+            assert.match(messages[0].content, /FORMAT ONLY/)
+            assert.match(messages[1].content, /improve Markdown structure only; do not alter prose or language/)
+            if (scope === 'selection') {
+                assert.match(messages[0].content, /only to the selected text/)
+                assert.match(messages[1].content, /Selected text to edit:\napples\npears/)
+            }
+            return { response: result }
+        } } }
+        const req = new Request('https://wiki.david888.com/my-note/ai-format', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, mode: 'edit', ...body }),
+        })
+
+        const response = await worker.fetch(req, env, { waitUntil: () => {} })
+        assert.equal(response.status, 200)
+        const json = await response.json()
+        assert.equal(json.err, 0)
+        assert.equal(json.data.scope, scope)
+        assert.equal(json.data.result, result)
+    }
+})
+
 test('POST /:path/ai-format handles AI translation mode with valid target language', async () => {
     let capturedSystem = null
     const fakeAi = {
@@ -102,11 +137,11 @@ test('POST /:path/ai-format validates invalid parameters cleanly', async () => {
     }), env, ctx)
     assert.equal(res1.status, 400)
 
-    // Edit mode without instruction
+    // Unsupported mode
     const res2 = await worker.fetch(new Request('https://wiki.david888.com/my-note/ai-format', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: 'sample text', mode: 'edit' }),
+        body: JSON.stringify({ text: 'sample text', mode: 'unknown' }),
     }), env, ctx)
     assert.equal(res2.status, 400)
 

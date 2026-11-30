@@ -43,8 +43,8 @@
     },
     {
       "id": "ai-format",
-      "zh-TW": "小訣竅：整理草稿或長文時，可點擊工具列的 ✦ AI 排版改善 Markdown 結構與語意；若需客製潤飾，亦可使用 AI 編輯並輸入專屬指令進行局部或全文改寫。",
-      "en-US": "Tip: When polishing drafts, click ✦ AI Format in the toolbar to structure Markdown cleanly while preserving meaning, or use AI Edit with custom instructions for targeted rewrites."
+      "zh-TW": "小訣竅：圈選文字後開啟 AI 編輯，留白並按「套用」就能整理 Markdown 排版。想精簡文字或調整語氣時，再填寫編輯需求。",
+      "en-US": "Tip: Select text, open AI Edit, and click Apply with the instructions blank to format your Markdown. Add instructions when you want to shorten the text or change its tone."
     },
     {
       "id": "copy-rich-content",
