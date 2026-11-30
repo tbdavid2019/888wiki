@@ -36,6 +36,60 @@ export const getYouTubeVideoId = value => {
     return /^[A-Za-z0-9_-]{6,}$/.test(videoId) ? videoId : null
 }
 
+export const EMBED_PROVIDERS = [
+    { kind: 'youtube', label: 'YouTube' },
+    { kind: 'x', label: 'X (Twitter)' },
+    { kind: 'codepen', label: 'CodePen' },
+    { kind: 'spotify', label: 'Spotify' },
+]
+
+export const getProviderEmbed = value => {
+    const url = getHttpUrl(value)
+    if (!url || url.username || url.password || url.port) return null
+
+    const youtubeId = getYouTubeVideoId(url.href)
+    if (youtubeId) return {
+        kind: 'youtube',
+        url: `https://www.youtube.com/watch?v=${youtubeId}`,
+        src: `https://www.youtube-nocookie.com/embed/${youtubeId}?rel=0`,
+    }
+
+    const host = url.hostname.replace(/^(?:www|mobile)\./, '')
+    if (host === 'x.com' || host === 'twitter.com') {
+        const post = url.pathname.match(/^\/(i\/web|[A-Za-z0-9_]{1,15})\/status\/([0-9]{1,20})(?:\/(?:photo|video)\/[0-9]+)?\/?$/)
+        if (!post) return null
+        const [, author, id] = post
+        return {
+            kind: 'x',
+            url: `https://x.com/${author}/status/${id}`,
+            src: `https://platform.twitter.com/embed/Tweet.html?id=${id}&dnt=true`,
+        }
+    }
+
+    if (host === 'codepen.io') {
+        const pen = url.pathname.match(/^\/([A-Za-z0-9_-]+)\/(?:pen|full|details|embed(?:\/preview)?)\/([A-Za-z0-9_-]+)\/?$/)
+        if (!pen) return null
+        const [, author, id] = pen
+        return {
+            kind: 'codepen',
+            url: `https://codepen.io/${author}/pen/${id}`,
+            src: `https://codepen.io/${author}/embed/${id}?default-tab=result`,
+        }
+    }
+
+    if (host === 'open.spotify.com') {
+        const media = url.pathname.match(/^\/(?:intl-[a-z-]+\/)?(?:embed\/)?(track|album|artist|playlist|episode|show)\/([A-Za-z0-9]{22})\/?$/)
+        if (!media) return null
+        const [, type, id] = media
+        return {
+            kind: 'spotify',
+            url: `https://open.spotify.com/${type}/${id}`,
+            src: `https://open.spotify.com/embed/${type}/${id}`,
+        }
+    }
+    return null
+}
+
 const getFileExtension = url => {
     const lastPathPart = url.pathname.split('/').pop() || ''
     const dotIndex = lastPathPart.lastIndexOf('.')
@@ -46,13 +100,8 @@ export const getMediaPreviewDescriptor = value => {
     const url = getHttpUrl(value)
     if (!url) return null
 
-    const youtubeId = getYouTubeVideoId(url.toString())
-    if (youtubeId) {
-        return {
-            kind: 'youtube',
-            src: `https://www.youtube-nocookie.com/embed/${youtubeId}?rel=0`,
-        }
-    }
+    const provider = getProviderEmbed(url.href)
+    if (provider) return { kind: provider.kind, src: provider.src }
 
     const extension = getFileExtension(url)
     if (extension === 'pdf') return { kind: 'pdf', src: url.toString() }
@@ -67,7 +116,7 @@ const getPreviewTitle = anchor => {
 }
 
 const createMediaElement = (documentRef, descriptor, title) => {
-    if (descriptor.kind === 'youtube' || descriptor.kind === 'pdf') {
+    if (descriptor.kind !== 'video' && descriptor.kind !== 'audio') {
         const iframe = documentRef.createElement('iframe')
         iframe.src = descriptor.src
         iframe.title = title
@@ -77,6 +126,10 @@ const createMediaElement = (documentRef, descriptor, title) => {
             iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'
             iframe.allowFullscreen = true
         }
+        if (descriptor.kind === 'spotify') {
+            iframe.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'
+        }
+        if (descriptor.kind === 'codepen') iframe.allowFullscreen = true
         return iframe
     }
 
@@ -96,6 +149,10 @@ export const decorateMediaPreviews = (root, documentRef = typeof document === 'u
         if (anchor.closest('.media-preview')) return
         const descriptor = getMediaPreviewDescriptor(anchor.getAttribute('href'))
         if (!descriptor) return
+        const paragraph = anchor.parentElement
+        const standalone = paragraph?.tagName === 'P' && paragraph.children.length === 1
+            && paragraph.textContent.trim() === anchor.textContent.trim()
+        if (['x', 'codepen', 'spotify'].includes(descriptor.kind) && !standalone) return
 
         const title = getPreviewTitle(anchor)
         const wrapper = documentRef.createElement('figure')
@@ -112,7 +169,8 @@ export const decorateMediaPreviews = (root, documentRef = typeof document === 'u
         caption.appendChild(fallbackLink)
         wrapper.appendChild(media)
         wrapper.appendChild(caption)
-        anchor.replaceWith(wrapper)
+        const target = standalone ? paragraph : anchor
+        target.replaceWith(wrapper)
         decoratedCount += 1
     })
 

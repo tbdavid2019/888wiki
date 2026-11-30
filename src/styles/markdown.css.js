@@ -64,6 +64,9 @@ export const getMarkdownCss = () => `
 .markdown-body .media-preview-player { display: block; width: 100%; max-width: 100%; border: 0; border-radius: 4px; }
 .markdown-body .media-preview-youtube { padding: 0; overflow: hidden; }
 .markdown-body .media-preview-youtube .media-preview-player { aspect-ratio: 16 / 9; width: 100%; height: auto; min-height: 0; background: #000; }
+.markdown-body .media-preview-x .media-preview-player { max-width: 550px; height: 500px; }
+.markdown-body .media-preview-codepen .media-preview-player { height: clamp(300px, 52vh, 560px); }
+.markdown-body .media-preview-spotify .media-preview-player { height: 352px; }
 .markdown-body .media-preview-pdf .media-preview-player { min-height: min(75vh, 760px); background: #fff; }
 .markdown-body .media-preview-video .media-preview-player { max-height: min(75vh, 720px); background: #000; }
 .markdown-body .media-preview-audio .media-preview-player { min-height: 42px; }

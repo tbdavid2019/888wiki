@@ -5,6 +5,7 @@
 import dayjs from 'dayjs'
 import { DARK_PREVIEW_THEMES, DEFAULT_PREVIEW_WIDTH, SUPPORTED_LANG, VAULT_QUICK_PRESETS } from '../constant.js'
 import { SHARE_FONTS, DEFAULT_SHARE_FONT, normalizeShareFont, getShareFontMeta } from '../font_data.js'
+import { EMBED_PROVIDERS } from '../../static/js/media-preview.mjs'
 import { THEMES } from '../theme_data.js'
 
 const getLangText = lang => SUPPORTED_LANG[lang] || SUPPORTED_LANG['en-US']
@@ -99,6 +100,7 @@ export const SVG_ICONS = {
     copy: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`,
     check: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"></path></svg>`,
     play: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>`,
+    embedMedia: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>`,
     pause: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>`,
     stop: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"></rect></svg>`,
     close: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`,
@@ -211,6 +213,7 @@ const EDITOR_TOOLBAR_COMMANDS = [
 export const EDITOR_TOOLBAR = lang => {
     const isZh = lang === 'zh-TW'
     const label = isZh ? 'Markdown 編輯工具' : 'Markdown editing tools'
+    const embedLabel = isZh ? '嵌入內容' : 'Embed content'
     const dictateCommand = EDITOR_TOOLBAR_COMMANDS.find(item => item.command === 'dictate')
     return `
     <div class="markdown-editor-toolbar-wrap">
@@ -218,11 +221,27 @@ export const EDITOR_TOOLBAR = lang => {
         <button type="button" class="markdown-toolbar-button is-dictate-btn" data-command="dictate" data-tooltip="${isZh ? dictateCommand.zh : dictateCommand.en}" title="${isZh ? dictateCommand.zh : dictateCommand.en}" aria-label="${isZh ? dictateCommand.zh : dictateCommand.en}" style="display: none;"><span class="markdown-toolbar-glyph" aria-hidden="true">${dictateCommand.glyph}</span></button>
         <button type="button" id="editor-ai-edit-btn" class="markdown-toolbar-button" data-ai-action="edit" data-tooltip="${isZh ? 'AI 編輯' : 'AI Edit'}" title="${isZh ? 'AI 編輯' : 'AI Edit'}" aria-label="${isZh ? 'AI 編輯' : 'AI Edit'}" aria-haspopup="dialog"><span class="markdown-toolbar-glyph is-ai" aria-hidden="true">${SVG_ICONS.sparkles}</span></button>
         <button type="button" id="editor-ai-translate-btn" class="markdown-toolbar-button" data-ai-action="translate" data-tooltip="${isZh ? 'AI 翻譯／雙語' : 'AI Translate / Bilingual'}" title="${isZh ? 'AI 翻譯／雙語' : 'AI Translate / Bilingual'}" aria-label="${isZh ? 'AI 翻譯／雙語' : 'AI Translate / Bilingual'}"><span class="markdown-toolbar-glyph is-ai" aria-hidden="true">${SVG_ICONS.languages}</span></button>
+        <button type="button" id="markdown-embed-button" class="markdown-toolbar-button" popovertarget="markdown-embed-popover" aria-haspopup="dialog" data-tooltip="${embedLabel}" title="${embedLabel}" aria-label="${embedLabel}"><span class="markdown-toolbar-glyph" aria-hidden="true">${SVG_ICONS.embedMedia}</span></button>
         <span class="markdown-toolbar-separator" role="separator" aria-hidden="true"></span>
         ${EDITOR_TOOLBAR_COMMANDS.filter(item => item.command !== 'dictate').map(item => item.separator
             ? '<span class="markdown-toolbar-separator" role="separator" aria-hidden="true"></span>'
             : `<button type="button" class="markdown-toolbar-button" data-command="${item.command}" data-tooltip="${isZh ? item.zh : item.en}" title="${isZh ? item.zh : item.en}" aria-label="${isZh ? item.zh : item.en}" ${item.hidden ? 'style="display: none;"' : ''}><span class="markdown-toolbar-glyph ${item.glyphClass || ''}" aria-hidden="true">${item.glyph}</span></button>`
         ).join('')}
+    </div>
+    <div id="markdown-embed-popover" class="markdown-embed-popover" popover role="dialog" aria-labelledby="markdown-embed-title">
+        <h2 id="markdown-embed-title">${embedLabel}</h2>
+        <div class="markdown-embed-providers">
+            ${EMBED_PROVIDERS.map(({ kind, label }) => `<button type="button" class="opt-button" data-embed-provider="${kind}">${label}</button>`).join('')}
+        </div>
+        <form class="markdown-embed-form" hidden>
+            <label for="markdown-embed-url"></label>
+            <input id="markdown-embed-url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://" aria-describedby="markdown-embed-error" required>
+            <p id="markdown-embed-error" role="alert" hidden></p>
+            <div class="markdown-embed-actions">
+                <button type="button" class="opt-button" data-embed-back>${isZh ? '返回' : 'Back'}</button>
+                <button type="submit" class="opt-button opt-button-accent">${isZh ? '插入' : 'Insert'}</button>
+            </div>
+        </form>
     </div>
     <input id="markdown-toolbar-image-input" class="visually-hidden-file-input" type="file" accept="image/*" multiple aria-label="${isZh ? '選擇要上傳的圖片' : 'Choose an image to upload'}">
     <input id="markdown-toolbar-asset-input" class="visually-hidden-file-input" type="file" accept="video/*,audio/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.zip,.rar,.7z" aria-label="${isZh ? '選擇要上傳的附件' : 'Choose an attachment to upload'}">

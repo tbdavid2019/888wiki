@@ -2,6 +2,8 @@
 
 ## [2026-11-30]
 
+- **Markdown 工具列新增「嵌入內容」（Media embeds）**。選擇 YouTube、X（Twitter）、CodePen 或 Spotify 並貼上網址，即可在游標處插入 Markdown 連結。編輯預覽與分享頁會顯示播放器、貼文或作品，並保留開啟原站的連結。
+
 - **整合 AI 編輯與排版（AI Edit with preview）**。Markdown 工具列與選取選單共用一個 AI 編輯面板，支援免輸入的「整理排版」、多行改稿需求及多輪澄清。預覽會渲染 Markdown，確認「套用改稿」後只更新所選範圍或整份筆記，並在原文變更時停止套用。`POST /:path/ai-format` 可傳入 `conversation` 啟用帶型別的提問與改稿回應。
 
 - **AI 輔助編輯需求改為選填（Optional AI Edit instructions）**。留白並按「套用」即可整理圈選文字或整份筆記的 Markdown 排版，保留原文及語言。對話框提供精簡文字、調整語氣等範例，供需要指定修改時參考。API 的 `mode: 'edit'` 在省略 `instruction` 或傳入空白時沿用 AI 排版流程。

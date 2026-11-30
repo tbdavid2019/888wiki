@@ -163,7 +163,7 @@ test('renders the toolbar for editable Markdown pages', () => {
     assert.match(commonTemplate, /command: 'fullscreen'/)
     assert.match(commonTemplate, /command: 'undo'/)
     assert.match(commonTemplate, /command: 'redo'/)
-    assert.match(baseTemplate, /src="\/js\/markdown-toolbar\.mjs"/)
+    assert.match(baseTemplate, /src="\/js\/markdown-toolbar\.mjs\?v=[^"]+"/)
     assert.match(baseTemplate, /id="editor-line-numbers"/)
     assert.match(baseTemplate, /id="editor-status"/)
     assert.doesNotMatch(baseTemplate, /remarkHackmdCitation/)
@@ -189,7 +189,7 @@ test('top AI edit control opens the shared editor panel', () => {
 })
 
 test('loads the Markdown toolbar only for Markdown edit pages', () => {
-    assert.match(baseTemplate, /\$\{isEdit && !isBlockDocument && !isCanvasDocument(?: && !isWhiteboardDocument)? \? '<script type="module" src="\/js\/markdown-toolbar\.mjs"><\/script>' : ''\}/)
+    assert.match(baseTemplate, /\$\{isEdit && !isBlockDocument && !isCanvasDocument(?: && !isWhiteboardDocument)? \? '<script type="module" src="\/js\/markdown-toolbar\.mjs\?v=[^"]+"><\/script>' : ''\}/)
     assert.match(baseTemplate, /divide-line/)
 })
 

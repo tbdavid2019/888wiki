@@ -1,3 +1,5 @@
+import { EMBED_PROVIDERS, getProviderEmbed } from './media-preview.mjs?v=20261130embed'
+
 const TOOLBAR_TEXT = {
     'zh-TW': {
         bold: '粗體文字', italic: '斜體文字', strike: '刪除線文字', inlineCode: '程式碼',
@@ -618,6 +620,96 @@ export {
 
 import { initDictationController } from './dictation-service.mjs'
 
+export const insertProviderEmbed = (text, start, end, value, kind) => {
+    const embed = getProviderEmbed(value)
+    const provider = EMBED_PROVIDERS.find(provider => provider.kind === kind)
+    if (!provider || embed?.kind !== kind) return null
+    const selected = getProviderEmbed(text.slice(start, end))
+    const before = text.slice(0, selected?.url === embed.url ? start : end)
+    const after = text.slice(end)
+    const leading = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n'
+    const trailing = after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n'
+    const link = `[${provider.label}](${embed.url})`
+    const cursor = before.length + leading.length + link.length + trailing.length
+    return { text: before + leading + link + trailing + after, cursor }
+}
+
+const initEmbedPopover = (root, textarea, lang) => {
+    const button = root.querySelector('#markdown-embed-button')
+    const popover = root.querySelector('#markdown-embed-popover')
+    if (!button || !popover) return
+    const providers = popover.querySelector('.markdown-embed-providers')
+    const form = popover.querySelector('form')
+    const input = form.querySelector('input')
+    const label = form.querySelector('label')
+    const error = form.querySelector('[role="alert"]')
+    const isZh = lang === 'zh-TW'
+    let source
+    let provider
+
+    const showProviders = () => {
+        form.hidden = true
+        providers.hidden = false
+        error.hidden = true
+        input.removeAttribute('aria-invalid')
+        input.value = ''
+    }
+    button.addEventListener('mousedown', event => event.preventDefault())
+    popover.addEventListener('beforetoggle', event => {
+        if (event.newState !== 'open') return
+        source = { text: textarea.value, start: textarea.selectionStart, end: textarea.selectionEnd }
+        showProviders()
+        const rect = button.getBoundingClientRect()
+        const view = button.ownerDocument.defaultView
+        const width = Math.min(300, view.innerWidth - 16)
+        const left = Math.max(8, Math.min(rect.left, view.innerWidth - width - 8))
+        popover.style.left = left + 'px'
+        popover.style.top = rect.bottom + 6 + 'px'
+        popover.style.maxHeight = Math.max(80, view.innerHeight - rect.bottom - 14) + 'px'
+    })
+    providers.querySelectorAll('[data-embed-provider]').forEach(option => {
+        option.addEventListener('click', () => {
+            provider = EMBED_PROVIDERS.find(item => item.kind === option.dataset.embedProvider)
+            label.textContent = isZh ? `${provider.label} 網址` : `${provider.label} URL`
+            const selected = source.text.slice(source.start, source.end).trim()
+            if (getProviderEmbed(selected)?.kind === provider.kind) input.value = selected
+            providers.hidden = true
+            form.hidden = false
+            input.focus()
+            input.select()
+        })
+    })
+    form.querySelector('[data-embed-back]').addEventListener('click', () => {
+        showProviders()
+        providers.querySelector(`[data-embed-provider="${provider.kind}"]`)?.focus()
+    })
+    input.addEventListener('input', () => {
+        error.hidden = true
+        input.removeAttribute('aria-invalid')
+    })
+    form.addEventListener('submit', event => {
+        event.preventDefault()
+        if (textarea.value !== source.text) {
+            error.textContent = isZh ? '筆記已變更，請重新開啟嵌入選單。' : 'The note changed. Reopen the embed menu.'
+            error.hidden = false
+            return
+        }
+        const result = insertProviderEmbed(source.text, source.start, source.end, input.value, provider.kind)
+        if (!result) {
+            error.textContent = isZh ? `請貼上有效的 ${provider.label} 內容網址。` : `Paste a valid ${provider.label} content URL.`
+            error.hidden = false
+            input.setAttribute('aria-invalid', 'true')
+            input.focus()
+            return
+        }
+        popover.hidePopover()
+        textarea.value = result.text
+        textarea.focus()
+        textarea.setSelectionRange(result.cursor, result.cursor)
+        textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+}
+
 export const initMarkdownToolbar = (root = document) => {
     const toolbar = root.querySelector('[data-markdown-toolbar]')
     const textarea = root.querySelector('#contents')
@@ -628,6 +720,7 @@ export const initMarkdownToolbar = (root = document) => {
     const lineNumbers = root.querySelector('#editor-line-numbers')
     const editorStatus = root.querySelector('#editor-status')
     if (!toolbar || !textarea) return false
+    initEmbedPopover(root, textarea, lang)
     const history = createEditorHistory({
         value: textarea.value,
         selectionStart: textarea.selectionStart,

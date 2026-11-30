@@ -637,7 +637,7 @@ ${getShareFontBodyCss()}
         import remarkBreaks from 'https://esm.sh/remark-breaks@4.0.0?bundle';
         import { decorateColumnLayouts, expandHackmdImageSizes, expandPandocCitations, expandTextHighlights, expandCustomColors, expandMarkdownExtensions, decorateFootnoteAndCitationPopovers, decorateCodeBlocks, parseBookToc, htmlOrTsvToMarkdownTable, expandInlineFootnotes, protectCurrencyDollarSigns, extractEditorScrollTokens, computeAnchorMappedScrollTop } from '/js/markdown-extensions.mjs?v=20261122e';
         import { visit } from 'https://esm.sh/unist-util-visit@5.2.0?bundle';
-        import { decorateMediaPreviews } from '/js/media-preview.mjs';
+        import { decorateMediaPreviews } from '/js/media-preview.mjs?v=20261130embed';
         window.extractEditorScrollTokens = extractEditorScrollTokens;
         window.computeAnchorMappedScrollTop = computeAnchorMappedScrollTop;
 
@@ -7490,7 +7490,7 @@ ${getShareFontBodyCss()}
     ${ext.enableR2 ? '<script>window.ENABLE_R2=true</script>' : ''}
     ${showPwPrompt ? '<script>passwdPrompt()</script>' : ''}
     <script type="module" src="/js/offline-store.mjs"></script>
-    ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument ? '<script type="module" src="/js/markdown-toolbar.mjs"></script>' : ''}
+    ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument ? '<script type="module" src="/js/markdown-toolbar.mjs?v=20261130embed"></script>' : ''}
     ${isEdit && !isWhiteboardDocument ? '<script type="module" src="/js/ocr-client.mjs"></script>' : ''}
     ${isEdit && isBlockDocument ? '<script type="module" src="/js/block-editor.bundle.mjs?v=2.0"></script>' : ''}
     ${isBlockDocument && !isEdit ? '<script type="module" src="/js/block-view.mjs"></script>' : ''}

@@ -47,6 +47,11 @@
       "en-US": "Tip: Select text and open AI Edit. Click Format Markdown for a preview, or enter multiline instructions and answer any clarifying question. Click Apply changes when you are ready."
     },
     {
+      "id": "media-embeds",
+      "zh-TW": "小訣竅：點上方工具列的「嵌入內容」，貼上 YouTube、X、CodePen 或 Spotify 的網址，就能在預覽與分享頁顯示嵌入內容。",
+      "en-US": "Tip: Choose Embed content from the top toolbar and paste a YouTube, X, CodePen, or Spotify link to show an embed in previews and shared notes."
+    },
+    {
       "id": "copy-rich-content",
       "zh-TW": "小訣竅：Footer 的複製會優先保留格式化 HTML，同時提供 Markdown / 純文字 fallback，貼到 Notion 或 Jira 也方便。",
       "en-US": "Tip: Footer Copy prefers formatted HTML and includes a Markdown / plain-text fallback, making pasting into Notion or Jira convenient."

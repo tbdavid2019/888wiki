@@ -592,6 +592,63 @@ html[data-ui-theme="dark"][data-preview-theme="x-ai"] { --block-theme-bg: #0a0b0
     display: none;
 }
 
+.markdown-embed-popover {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    width: min(300px, calc(100vw - 16px));
+    padding: 12px;
+    overflow: auto;
+    border: 1px solid var(--modal-border);
+    border-radius: 10px;
+    background: var(--modal-bg);
+    color: var(--modal-text);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
+    font: 14px/1.4 system-ui, sans-serif;
+}
+.markdown-embed-popover h2 {
+    margin: 0 0 8px;
+    font-size: 15px;
+}
+.markdown-embed-providers:not([hidden]) {
+    display: grid;
+    gap: 4px;
+}
+.markdown-embed-providers .opt-button {
+    justify-content: flex-start;
+    min-height: 36px;
+    border-color: transparent;
+    background: transparent;
+}
+.markdown-embed-providers .opt-button:hover,
+.markdown-embed-providers .opt-button:focus-visible { background: var(--modal-surface-hover); }
+.markdown-embed-form label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--modal-text);
+}
+.markdown-embed-form input {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid var(--modal-border);
+    border-radius: 6px;
+    background: var(--modal-surface);
+    color: var(--modal-text);
+    font-size: 16px;
+}
+.markdown-embed-form input::placeholder { color: var(--modal-muted); }
+.markdown-embed-form input:focus-visible { outline: 2px solid var(--modal-accent); }
+.markdown-embed-form [role="alert"] {
+    margin: 6px 0 0;
+    color: var(--modal-text);
+}
+.markdown-embed-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 10px;
+}
+
 .markdown-toolbar-button {
     flex: 0 0 28px;
     width: 28px;
