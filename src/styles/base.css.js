@@ -908,6 +908,153 @@ html[data-ui-theme="dark"] .editor-pref-lang-btn.is-active {
     border: 1px solid var(--modal-border, #d0d7de);
 }
 .password-modal-cancel:hover { background: var(--modal-surface-hover, #eef1f4); }
+.ai-edit-modal .modal-mask {
+    backdrop-filter: blur(3px);
+}
+body:has(.ai-edit-modal[aria-hidden="false"]) .turnstile-modal {
+    position: relative;
+    z-index: 1002;
+}
+.ai-edit-panel {
+    position: fixed;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    z-index: 1001;
+    width: min(660px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--modal-bg);
+    color: var(--modal-text);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32);
+    font: 14px/1.5 system-ui, sans-serif;
+}
+.ai-edit-header {
+    padding: 16px 56px 12px 20px;
+}
+.ai-edit-header h2 {
+    margin: 0;
+    font-size: 18px;
+}
+.ai-edit-header p {
+    margin: 2px 0 0;
+    color: var(--modal-muted);
+}
+.ai-edit-content {
+    position: relative;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-inline: 20px;
+}
+.ai-edit-message {
+    width: fit-content;
+    max-width: 90%;
+    margin: 0 0 10px;
+    padding: 8px 12px;
+    border: 1px solid var(--modal-border);
+    border-radius: 8px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.ai-edit-message[data-role="user"] {
+    margin-inline-start: auto;
+    background: var(--modal-surface);
+}
+.ai-edit-message strong {
+    display: block;
+    font-size: 12px;
+    color: var(--modal-muted);
+}
+.ai-edit-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+.ai-edit-options[hidden] { display: none; }
+.ai-edit-options .opt-button {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.ai-edit-preview {
+    margin-bottom: 12px;
+    padding: 12px;
+    border: 1px solid var(--modal-border);
+    border-radius: 8px;
+}
+.ai-edit-preview h3 {
+    margin: 0 0 8px;
+    color: var(--modal-muted);
+    font-size: 13px;
+}
+.ai-edit-preview-body {
+    overflow: auto;
+    overflow-wrap: anywhere;
+}
+.ai-edit-preview-body[data-source] { white-space: pre-wrap; }
+.ai-edit-preview-body > :first-child { margin-top: 0; }
+.ai-edit-preview-body > :last-child { margin-bottom: 0; }
+.ai-edit-preview-body table { border-collapse: collapse; }
+.ai-edit-preview-body th,
+.ai-edit-preview-body td {
+    padding: 5px 8px;
+    border: 1px solid var(--modal-border);
+}
+.ai-edit-preview-body th,
+.ai-edit-preview-body pre { background: var(--modal-surface); }
+.ai-edit-preview-body pre { padding: 8px; overflow: auto; }
+.ai-edit-status {
+    margin: 0;
+    padding: 4px 20px 8px;
+    color: var(--modal-muted);
+}
+.ai-edit-status:not([data-visible]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.ai-edit-form {
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--modal-border);
+}
+.ai-edit-form label {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 600;
+    color: var(--modal-text);
+}
+.ai-edit-form textarea {
+    display: block;
+    width: 100%;
+    min-height: 56px;
+    max-height: 24dvh;
+    padding: 8px 10px;
+    field-sizing: content;
+    resize: vertical;
+    font: inherit;
+    color: var(--modal-text);
+    background: var(--modal-surface);
+    border: 1px solid var(--modal-border);
+    border-radius: 6px;
+}
+.ai-edit-form textarea::placeholder { color: var(--modal-muted); opacity: 1; }
+.ai-edit-form textarea:focus-visible { outline: 2px solid var(--modal-accent); }
+.ai-edit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 10px;
+}
+.ai-edit-actions .opt-button[hidden] { display: none; }
+.ai-edit-actions .opt-button:disabled { opacity: 0.55; cursor: not-allowed; }
+.ai-edit-actions [data-ai-edit-format] { margin-inline-end: auto; }
 .app-dialog-content {
     position: fixed;
     top: 50%;

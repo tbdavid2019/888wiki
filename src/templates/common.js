@@ -216,8 +216,7 @@ export const EDITOR_TOOLBAR = lang => {
     <div class="markdown-editor-toolbar-wrap">
     <div class="markdown-editor-toolbar" data-markdown-toolbar data-language="${lang}" role="toolbar" aria-label="${label}">
         <button type="button" class="markdown-toolbar-button is-dictate-btn" data-command="dictate" data-tooltip="${isZh ? dictateCommand.zh : dictateCommand.en}" title="${isZh ? dictateCommand.zh : dictateCommand.en}" aria-label="${isZh ? dictateCommand.zh : dictateCommand.en}" style="display: none;"><span class="markdown-toolbar-glyph" aria-hidden="true">${dictateCommand.glyph}</span></button>
-        <button type="button" id="editor-ai-format-btn" class="markdown-toolbar-button" data-ai-action="format" data-tooltip="${isZh ? 'AI 格式化排版' : 'AI Format Document'}" title="${isZh ? 'AI 格式化排版' : 'AI Format Document'}" aria-label="${isZh ? 'AI 格式化排版' : 'AI Format Document'}"><span class="markdown-toolbar-glyph is-ai" aria-hidden="true">${SVG_ICONS.sparkles}</span></button>
-        <button type="button" id="editor-ai-edit-btn" class="markdown-toolbar-button" data-ai-action="edit" data-tooltip="${isZh ? 'AI 輔助編輯' : 'AI Edit Document'}" title="${isZh ? 'AI 輔助編輯' : 'AI Edit Document'}" aria-label="${isZh ? 'AI 輔助編輯' : 'AI Edit Document'}"><span class="markdown-toolbar-glyph is-ai" aria-hidden="true">${SVG_ICONS.magic}</span></button>
+        <button type="button" id="editor-ai-edit-btn" class="markdown-toolbar-button" data-ai-action="edit" data-tooltip="${isZh ? 'AI 編輯' : 'AI Edit'}" title="${isZh ? 'AI 編輯' : 'AI Edit'}" aria-label="${isZh ? 'AI 編輯' : 'AI Edit'}" aria-haspopup="dialog"><span class="markdown-toolbar-glyph is-ai" aria-hidden="true">${SVG_ICONS.sparkles}</span></button>
         <button type="button" id="editor-ai-translate-btn" class="markdown-toolbar-button" data-ai-action="translate" data-tooltip="${isZh ? 'AI 翻譯／雙語' : 'AI Translate / Bilingual'}" title="${isZh ? 'AI 翻譯／雙語' : 'AI Translate / Bilingual'}" aria-label="${isZh ? 'AI 翻譯／雙語' : 'AI Translate / Bilingual'}"><span class="markdown-toolbar-glyph is-ai" aria-hidden="true">${SVG_ICONS.languages}</span></button>
         <span class="markdown-toolbar-separator" role="separator" aria-hidden="true"></span>
         ${EDITOR_TOOLBAR_COMMANDS.filter(item => item.command !== 'dictate').map(item => item.separator
@@ -1461,6 +1460,39 @@ export const URL_IMPORT_MODAL = (lang) => {
             <div class="url-import-actions">
                 <button type="button" class="opt-button" id="url-import-cancel-btn" data-modal-close>${cancelText}</button>
                 <button type="submit" class="opt-button opt-button-accent" id="url-import-submit-btn">${submitText}</button>
+            </div>
+        </form>
+    </div>
+</div>`
+}
+
+export const AI_EDIT_MODAL = lang => {
+    const isZh = lang === 'zh-TW'
+    return `
+<div class="modal ai-edit-modal" role="dialog" aria-modal="true" aria-labelledby="ai-edit-title" aria-describedby="ai-edit-scope" aria-hidden="true" data-prevent-mask-close>
+    <div class="modal-mask"></div>
+    <div class="ai-edit-panel">
+        <header class="ai-edit-header">
+            <h2 id="ai-edit-title">${isZh ? 'AI 編輯' : 'AI Edit'}</h2>
+            <p id="ai-edit-scope"></p>
+            <button type="button" class="close-btn" data-ai-edit-close aria-label="${isZh ? '關閉 AI 編輯' : 'Close AI Edit'}">×</button>
+        </header>
+        <div class="ai-edit-content">
+            <div class="ai-edit-messages" role="log" aria-label="${isZh ? '編輯對話' : 'Edit conversation'}"></div>
+            <div class="ai-edit-options" role="group" aria-label="${isZh ? '建議回答' : 'Suggested replies'}" hidden></div>
+            <section class="ai-edit-preview" aria-labelledby="ai-edit-preview-label" hidden>
+                <h3 id="ai-edit-preview-label">${isZh ? '改稿預覽' : 'Proposed changes'}</h3>
+                <div class="ai-edit-preview-body"></div>
+            </section>
+        </div>
+        <p class="ai-edit-status" role="status" aria-atomic="true"></p>
+        <form class="ai-edit-form">
+            <label for="ai-edit-instruction">${isZh ? '編輯需求' : 'Editing instructions'}</label>
+            <textarea id="ai-edit-instruction" rows="2" maxlength="8000" placeholder="${isZh ? '例如：每款產品一列，保留成分原名' : 'E.g. one row per product, keeping ingredient names'}"></textarea>
+            <div class="ai-edit-actions">
+                <button type="button" class="opt-button" data-ai-edit-format>${isZh ? '整理排版' : 'Format Markdown'}</button>
+                <button type="submit" class="opt-button" data-ai-edit-send disabled>${isZh ? '送出' : 'Send'}</button>
+                <button type="button" class="opt-button opt-button-accent" data-ai-edit-apply hidden>${isZh ? '套用改稿' : 'Apply changes'}</button>
             </div>
         </form>
     </div>

@@ -130,12 +130,15 @@ import { handleAccountRoutes, mapAccountErrorResponse } from './account_routes.m
 import { handleCircleRoutes } from './circle_routes.mjs'
 import { assertAccountFeatureReady, enforceAccountCsrf, enforceJsonContentType, readBoundedJsonBody, resolveAccountSession, upsertSpaceActivity, reconcilePendingImportFinalizations } from './account_data.mjs'
 import {
+    AI_EDIT_CONVERSATION_PROMPT,
     AI_FORMAT_SYSTEM_PROMPT,
     AUDIO_SMART_FORMAT_SYSTEM_PROMPT,
     buildAudioSmartFormatPrompt,
     buildAiUserPrompt,
     buildTranslationSystemPrompt,
+    normalizeAiEditConversation,
     normalizeTranslationTargetLanguage,
+    parseAiEditReply,
     preservesFormatLanguage,
 } from './ai_assistant_policy.mjs'
 import {
@@ -4896,7 +4899,7 @@ router.post('/:path/ai-format', async (request, { env }) => {
         return returnJSON(40001, 'Invalid JSON body', { status: 400 })
     }
 
-    const { text, mode, instruction, selectionStart, selectionEnd, targetLanguage, bilingual } = json
+    const { text, mode, instruction, selectionStart, selectionEnd, targetLanguage, bilingual, conversation } = json || {}
     if (!text || typeof text !== 'string') {
         return returnJSON(40002, 'Text content is required', { status: 400 })
     }
@@ -4920,6 +4923,11 @@ router.post('/:path/ai-format', async (request, { env }) => {
         && selectionEnd > selectionStart
         && selectionEnd <= normalizedText.length
     const aiMode = mode === 'edit' && !userInstruction ? 'format' : mode
+    const hasConversation = aiMode === 'edit' && conversation !== undefined
+    const turns = hasConversation ? normalizeAiEditConversation(conversation) : []
+    if (hasConversation && (!turns || userInstruction.length > 8000)) {
+        return returnJSON(40004, 'Invalid AI edit conversation', { status: 400 })
+    }
     const model = aiMode === 'format' ? '@cf/openai/gpt-oss-20b' : '@cf/openai/gpt-oss-120b'
     const messages = [
         {
@@ -4941,7 +4949,7 @@ router.post('/:path/ai-format', async (request, { env }) => {
             content: buildAiUserPrompt({
                 mode: aiMode,
                 text: normalizedText,
-                instruction: userInstruction,
+                instruction: hasConversation ? 'Use the latest user message as the editing request.' : userInstruction,
                 selectionStart,
                 selectionEnd,
                 hasSelection,
@@ -4950,6 +4958,20 @@ router.post('/:path/ai-format', async (request, { env }) => {
             })
         }
     ]
+    if (hasConversation) {
+        messages[0].content += ' ' + AI_EDIT_CONVERSATION_PROMPT
+        const latestProposal = turns.findLast(turn => turn.type === 'proposal')
+        for (const turn of turns) {
+            const reply = turn.type === 'question'
+                ? { type: 'question', question: turn.reply }
+                : { type: 'proposal', result: turn === latestProposal ? turn.reply : '[Earlier draft omitted. Use the latest proposal.]' }
+            messages.push(
+                { role: 'user', content: turn.instruction },
+                { role: 'assistant', content: JSON.stringify(reply) }
+            )
+        }
+        messages.push({ role: 'user', content: userInstruction })
+    }
 
     try {
         const aiResponse = await runAiWithTimeout(aiBinding, model, {
@@ -4959,14 +4981,16 @@ router.post('/:path/ai-format', async (request, { env }) => {
         }, 120000)
         const resultText = extractAiText(aiResponse)
         if (resultText) {
+            const reply = hasConversation ? parseAiEditReply(resultText) : { result: resultText }
+            if (!reply) return returnJSON(50003, 'AI edit returned an invalid reply. Please try again.')
             const formatSource = hasSelection ? normalizedText.slice(selectionStart, selectionEnd) : normalizedText
             if (aiMode === 'format' && !preservesFormatLanguage(formatSource, resultText)) {
                 return returnJSON(40006, 'AI formatting changed the document language. The original content was kept unchanged.', { status: 422 })
             }
-            if (turnstileSetCookie) {
-                return returnJSON(0, { result: resultText, scope: hasSelection ? 'selection' : 'document', modelUsed: model }, { 'Set-Cookie': turnstileSetCookie })
-            }
-            return returnJSON(0, { result: resultText, scope: hasSelection ? 'selection' : 'document', modelUsed: model })
+            const data = { ...reply, scope: hasSelection ? 'selection' : 'document', modelUsed: model }
+            return turnstileSetCookie
+                ? returnJSON(0, data, { 'Set-Cookie': turnstileSetCookie })
+                : returnJSON(0, data)
         }
         return returnJSON(50003, `AI service returned an empty response for model ${model}`)
     } catch (error) {

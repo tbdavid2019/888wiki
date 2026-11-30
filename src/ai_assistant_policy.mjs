@@ -7,6 +7,53 @@ export const AI_FORMAT_SYSTEM_PROMPT = [
     'Return only the final Markdown with no explanations.',
 ].join(' ')
 
+export const AI_EDIT_CONVERSATION_PROMPT = [
+    'Follow the latest instruction in the conversation. Earlier proposals are drafts, and the original note remains the source of truth for content outside the requested changes.',
+    'When a choice would materially change the result and the user has not resolved it, ask one specific clarification in the language of their instructions. Otherwise make the edit.',
+    'Respond with exactly one JSON object, with no Markdown fences or commentary.',
+    'For a clarification, use {"type":"question","question":"Your question","options":["First answer","Second answer"]}.',
+    'Offer two or three short suggested answers where appropriate, or omit options for an open-ended question.',
+    'For an edit, use {"type":"proposal","result":"The complete replacement Markdown"}.',
+    'These JSON envelopes override any output-only-Markdown instructions above. The result field itself must contain only the replacement Markdown.',
+].join(' ')
+
+const MAX_AI_EDIT_TURNS = 6
+
+export function normalizeAiEditConversation(conversation) {
+    if (!Array.isArray(conversation) || conversation.length > MAX_AI_EDIT_TURNS) return null
+    const turns = []
+    for (const turn of conversation) {
+        const { instruction, type, reply } = turn || {}
+        if (typeof instruction !== 'string' || !instruction.trim() || instruction.length > 8000
+            || (type !== 'question' && type !== 'proposal')
+            || typeof reply !== 'string' || !reply.trim() || reply.length > 64000) return null
+        turns.push({ instruction, type, reply })
+    }
+    return turns
+}
+
+export function parseAiEditReply(text) {
+    try {
+        const response = JSON.parse(text.replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'))
+        if (response?.type === 'question' && typeof response.question === 'string'
+            && response.question.trim() && response.question.length <= 8000) {
+            const options = Array.isArray(response.options)
+                ? [...new Set(response.options.slice(0, 3)
+                    .filter(option => typeof option === 'string' && option.trim() && option.length <= 120)
+                    .map(option => option.trim()))]
+                : []
+            return { type: 'question', question: response.question.trim(), options }
+        }
+        if (response?.type === 'proposal' && typeof response.result === 'string'
+            && response.result.trim() && response.result.length <= 64000) {
+            return { type: 'proposal', result: response.result }
+        }
+    } catch {
+        // A reply without a valid envelope cannot become an edit.
+    }
+    return null
+}
+
 export const AUDIO_SMART_FORMAT_SYSTEM_PROMPT = [
     'You are an editor who turns a raw Whisper transcript into clear, useful Markdown.',
     'Clarify the wording and organize the content so the reader can understand it quickly.',

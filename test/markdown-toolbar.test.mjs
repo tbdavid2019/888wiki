@@ -144,12 +144,11 @@ test('renders the toolbar for editable Markdown pages', () => {
     assert.match(commonTemplate, /data-markdown-toolbar/)
     assert.match(
         commonTemplate,
-        /data-language="\$\{lang\}" role="toolbar"[^>]*>\s*<button type="button" class="markdown-toolbar-button is-dictate-btn" data-command="dictate"[^>]*>\s*<span[^>]*>\$\{dictateCommand\.glyph\}<\/span><\/button>\s*<button type="button" id="editor-ai-format-btn"/
+        /data-language="\$\{lang\}" role="toolbar"[^>]*>\s*<button type="button" class="markdown-toolbar-button is-dictate-btn" data-command="dictate"[^>]*>\s*<span[^>]*>\$\{dictateCommand\.glyph\}<\/span><\/button>\s*<button type="button" id="editor-ai-edit-btn"/
     )
     assert.match(commonTemplate, /id="editor-ai-edit-btn"[^>]*data-ai-action="edit"/)
-    assert.match(commonTemplate, /id="editor-ai-edit-btn"[^>]*>\s*<span[^>]*>\$\{SVG_ICONS\.magic\}<\/span>\s*<\/button>/)
+    assert.match(commonTemplate, /id="editor-ai-edit-btn"[^>]*>\s*<span[^>]*>\$\{SVG_ICONS\.sparkles\}<\/span>\s*<\/button>/)
     assert.match(commonTemplate, /id="editor-ai-translate-btn"[^>]*>\s*<span[^>]*>\$\{SVG_ICONS\.languages\}<\/span>\s*<\/button>/)
-    assert.match(commonTemplate, /id="editor-ai-format-btn"[^>]*>\s*<span[^>]*>\$\{SVG_ICONS\.sparkles\}<\/span>\s*<\/button>/)
     assert.doesNotMatch(commonTemplate, /markdown-toolbar-ai-label/)
     assert.match(commonTemplate, /data-command="\$\{item\.command\}"/)
     assert.match(commonTemplate, /glyph: '&lt;\/&gt;'/)
@@ -164,7 +163,6 @@ test('renders the toolbar for editable Markdown pages', () => {
     assert.match(commonTemplate, /command: 'fullscreen'/)
     assert.match(commonTemplate, /command: 'undo'/)
     assert.match(commonTemplate, /command: 'redo'/)
-    assert.match(commonTemplate, /id="editor-ai-format-btn"/)
     assert.match(baseTemplate, /src="\/js\/markdown-toolbar\.mjs"/)
     assert.match(baseTemplate, /id="editor-line-numbers"/)
     assert.match(baseTemplate, /id="editor-status"/)
@@ -184,11 +182,10 @@ test('renders a TOC placeholder from resolved Markdown heading anchors', () => {
     assert.match(markdownCss, /\.markdown-toc/)
 })
 
-test('top AI edit control reuses the document AI editing workflow', () => {
+test('top AI edit control opens the shared editor panel', () => {
     assert.match(baseTemplate, /const \$editorAiEditBtn = document\.querySelector\('#editor-ai-edit-btn'\)/)
-    assert.match(baseTemplate, /\$editorAiEditBtn\.disabled = true/)
-    assert.match(baseTemplate, /\$editorAiEditBtn\.disabled = false/)
-    assert.match(baseTemplate, /\$editorAiEditBtn\.addEventListener\('click', \(\) => runAiAssistant\('edit'\)\)/)
+    assert.match(baseTemplate, /\$editorAiEditBtn\?\.addEventListener\('click', \(\) => openAiEdit\?\.\(\)\)/)
+    assert.match(baseTemplate, /AI_EDIT_MODAL\(lang\)/)
 })
 
 test('loads the Markdown toolbar only for Markdown edit pages', () => {

@@ -43,8 +43,8 @@
     },
     {
       "id": "ai-format",
-      "zh-TW": "小訣竅：圈選文字後開啟 AI 編輯，留白並按「套用」就能整理 Markdown 排版。想精簡文字或調整語氣時，再填寫編輯需求。",
-      "en-US": "Tip: Select text, open AI Edit, and click Apply with the instructions blank to format your Markdown. Add instructions when you want to shorten the text or change its tone."
+      "zh-TW": "小訣竅：圈選文字後開啟 AI 編輯，按「整理排版」就能預覽結果。也可以輸入多行需求、回答 AI 的追問，確認後再按「套用改稿」。",
+      "en-US": "Tip: Select text and open AI Edit. Click Format Markdown for a preview, or enter multiline instructions and answer any clarifying question. Click Apply changes when you are ready."
     },
     {
       "id": "copy-rich-content",

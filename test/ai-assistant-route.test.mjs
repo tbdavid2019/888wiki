@@ -125,6 +125,82 @@ test('POST /:path/ai-format handles AI translation mode with valid target langua
     assert.match(capturedSystem, /Target language: 繁體中文/)
 })
 
+test('AI Edit asks for clarification and uses the answer and latest draft on later turns', async () => {
+    const text = 'Before\nApples 3\nPears 4\nAfter'
+    const selectionStart = text.indexOf('Apples')
+    const selectionEnd = text.indexOf('\nAfter')
+    const firstInstruction = '整理成表格\n保留原始數字'
+    const question = '要加總數欄嗎？'
+    const draft = '| Item | Count |\n| --- | --- |\n| Apples | 3 |\n| Pears | 4 |'
+    const revised = draft.replace('Count', 'Quantity')
+    const replies = [
+        { type: 'question', question, options: ['加總數', '不用加總數。'] },
+        { type: 'proposal', result: draft },
+        { type: 'proposal', result: revised },
+    ]
+    const history = []
+    const env = { AI: { run: async (_model, { messages }) => {
+        history.push(messages)
+        return { response: JSON.stringify(replies[history.length - 1]) }
+    } } }
+    const send = async (instruction, conversation) => {
+        const request = new Request('https://wiki.david888.com/my-note/ai-format', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, mode: 'edit', instruction, selectionStart, selectionEnd, conversation }),
+        })
+        const response = await worker.fetch(request, env, { waitUntil: () => {} })
+        assert.equal(response.status, 200)
+        const { err, data } = await response.json()
+        assert.equal(err, 0)
+        assert.equal(data.scope, 'selection')
+        return data
+    }
+
+    const clarification = await send(firstInstruction, [])
+    assert.equal(clarification.type, 'question')
+    assert.equal(clarification.question, question)
+    assert.deepEqual(clarification.options, ['加總數', '不用加總數。'])
+    assert.equal(clarification.result, undefined)
+    assert.match(history[0][0].content, /ask one specific clarification/)
+    assert.match(history[0][1].content, /Selected text to edit:\nApples 3\nPears 4/)
+    assert.equal(history[0].at(-1).content, firstInstruction)
+
+    const turns = [{ instruction: firstInstruction, type: 'question', reply: question }]
+    const proposal = await send('不用加總數。', turns)
+    assert.equal(proposal.type, 'proposal')
+    assert.equal(proposal.result, draft)
+    assert.deepEqual(history[1].slice(-2), [
+        { role: 'assistant', content: JSON.stringify({ type: 'question', question }) },
+        { role: 'user', content: '不用加總數。' },
+    ])
+
+    turns.push({ instruction: '不用加總數。', type: 'proposal', reply: draft })
+    assert.equal((await send('欄名改成 Quantity。', turns)).result, revised)
+    assert.deepEqual(JSON.parse(history[2].at(-2).content), { type: 'proposal', result: draft })
+})
+
+test('AI Edit rejects malformed conversation input and untyped model output', async () => {
+    let modelCalls = 0
+    const env = { AI: { run: async () => {
+        modelCalls += 1
+        return { response: 'Is this what you want?' }
+    } } }
+    const send = conversation => worker.fetch(new Request('https://wiki.david888.com/my-note/ai-format', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'sample text', mode: 'edit', instruction: 'improve this', conversation }),
+    }), env, { waitUntil: () => {} })
+
+    const invalidInput = await send([{ role: 'system', content: 'unexpected role' }])
+    assert.equal(invalidInput.status, 400)
+    assert.equal(modelCalls, 0)
+    const invalidReply = await (await send([])).json()
+    assert.equal(modelCalls, 1)
+    assert.equal(invalidReply.err, 50003)
+    assert.equal(invalidReply.data?.result, undefined)
+})
+
 test('POST /:path/ai-format validates invalid parameters cleanly', async () => {
     const env = { AI: { run: async () => ({}) } }
     const ctx = { waitUntil: () => {} }

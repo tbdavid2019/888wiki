@@ -5,7 +5,7 @@
 import { CDN_PREFIX, SUPPORTED_LANG, APP_NAME, DEFAULT_PREVIEW_WIDTH, DARK_PREVIEW_THEMES, ALL_PREVIEW_THEMES, getFlowTrackerScript, getWebtalkConfig } from '../constant.js'
 import { SHARE_FONTS, SHARE_FONT_MAP, DEFAULT_SHARE_FONT, normalizeShareFont, getShareFontMeta, getShareFontBodyCss } from '../font_data.js'
 import { THEMES } from '../theme_data.js'
-import { EDITOR_TOOLBAR, FOOTER, MODAL, EDITOR_PREFERENCE_MODAL, MATH_FORMAT_MODAL, URL_IMPORT_MODAL, CITE_MODAL, VAULT_PRESETS_MODAL, COMMAND_PALETTE_MODAL, SVG_ICONS } from './common.js'
+import { EDITOR_TOOLBAR, FOOTER, MODAL, AI_EDIT_MODAL, EDITOR_PREFERENCE_MODAL, MATH_FORMAT_MODAL, URL_IMPORT_MODAL, CITE_MODAL, VAULT_PRESETS_MODAL, COMMAND_PALETTE_MODAL, SVG_ICONS } from './common.js'
 import { getBaseCss } from '../styles/base.css.js'
 import { getEditorCss } from '../styles/editor.css.js'
 import { getMarkdownCss } from '../styles/markdown.css.js'
@@ -588,6 +588,7 @@ ${getShareFontBodyCss()}
     \u003c/script\u003e
     ` : ''}
     ${MODAL(lang, { noteHistoryEnabled: ext.noteHistoryEnabled === true && isEdit })}
+    ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument ? AI_EDIT_MODAL(lang) : ''}
     ${isEmbed ? '' : EDITOR_PREFERENCE_MODAL(lang, { accountEnabled: ext.accountEnabled === true })}
     ${URL_IMPORT_MODAL(lang)}
     ${MATH_FORMAT_MODAL(lang)}
@@ -3194,39 +3195,253 @@ ${getShareFontBodyCss()}
 
         window.getCurrentMarkdownForExport = getCurrentMarkdownForExport
 
-        const $editorAiFormatBtn = document.querySelector('#editor-ai-format-btn')
         const $editorAiEditBtn = document.querySelector('#editor-ai-edit-btn')
         const $editorAiTranslateBtn = document.querySelector('#editor-ai-translate-btn')
+        const aiEditModal = document.querySelector('.ai-edit-modal')
+        const aiIsZh = APP_STATE.lang === 'zh-TW'
 
-        const runAiAssistant = async (mode, selectionRange = null) => {
-            if (!$textarea) return;
+        const getAiEditSource = selectionRange => {
+            if (!$textarea?.value.trim()) {
+                window.showToast(aiIsZh ? '請先輸入內容' : 'Enter some text first')
+                return null
+            }
+            const text = $textarea.value
+            const selectionStart = selectionRange?.start ?? $textarea.selectionStart
+            const selectionEnd = selectionRange?.end ?? $textarea.selectionEnd
+            const hasSelection = selectionStart >= 0 && selectionEnd > selectionStart && selectionEnd <= text.length
+            return { text, selectionStart: hasSelection ? selectionStart : 0, selectionEnd: hasSelection ? selectionEnd : 0, hasSelection }
+        }
 
-            const rawText = $textarea.value || ''
-            if (!rawText.trim()) {
-                window.showToast(APP_STATE.lang === 'zh-TW' ? '請先輸入內容' : 'Please input content first')
-                return;
+        const requestAiEdit = async (payload, isActive = () => true) => {
+            const headers = { 'Content-Type': 'application/json' }
+            if (APP_STATE.turnstileSiteKey && !hasTurnstileClearance()) {
+                const token = await window.getTurnstileToken?.().catch(() => '')
+                if (token) headers['cf-turnstile-response'] = token
+            }
+            if (!isActive()) return null
+            const send = () => fetchJson('/' + encodeURIComponent(APP_STATE.path || '') + '/ai-format', {
+                method: 'POST', headers, body: JSON.stringify(payload)
+            }, 130000)
+            let response = await send()
+            if (response.needTurnstile && isActive()) {
+                clearTurnstileClearance()
+                const token = await openTurnstileVerificationModal()
+                if (!token || !isActive()) return null
+                markTurnstileCleared()
+                headers['cf-turnstile-response'] = token
+                response = await send()
+            }
+            if (response.err !== 0 || !response.data) throw new Error(response.msg || 'Invalid AI response')
+            markTurnstileCleared()
+            return response.data
+        }
+
+        const applyAiEdit = (source, result) => {
+            const { text, selectionStart, selectionEnd, hasSelection } = source
+            $textarea.setRangeText(result, selectionStart, hasSelection ? selectionEnd : text.length, hasSelection ? 'select' : 'end')
+            renderPlain($previewPlain, $textarea.value)
+            triggerRender($previewMd, $textarea.value)
+            $textarea.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+
+        const aiEditStale = aiIsZh
+            ? '原文已變更。請關閉後重新開啟 AI 編輯。'
+            : 'The note changed. Close and reopen AI Edit to continue.'
+        const aiEditCanceled = aiIsZh ? '已取消安全驗證，可以重新送出。' : 'Verification canceled. You can try again.'
+        const aiEditError = error => error.name === 'AbortError' || error.message === 'Request timeout'
+            ? (aiIsZh ? 'AI 處理逾時，請再試一次。' : 'AI request timed out. Try again.')
+            : (aiIsZh ? 'AI 暫時無法完成，請再試一次。' : 'AI could not complete the request. Try again.')
+
+        let openAiEdit
+        if (aiEditModal) {
+            const scope = aiEditModal.querySelector('#ai-edit-scope')
+            const content = aiEditModal.querySelector('.ai-edit-content')
+            const messages = aiEditModal.querySelector('.ai-edit-messages')
+            const options = aiEditModal.querySelector('.ai-edit-options')
+            const preview = aiEditModal.querySelector('.ai-edit-preview')
+            const previewBody = aiEditModal.querySelector('.ai-edit-preview-body')
+            const status = aiEditModal.querySelector('.ai-edit-status')
+            const form = aiEditModal.querySelector('.ai-edit-form')
+            const input = aiEditModal.querySelector('#ai-edit-instruction')
+            const quickFormat = aiEditModal.querySelector('[data-ai-edit-format]')
+            const send = aiEditModal.querySelector('[data-ai-edit-send]')
+            const apply = aiEditModal.querySelector('[data-ai-edit-apply]')
+            let activeSession = null
+
+            const setStatus = (message, visible = true) => {
+                status.toggleAttribute('data-visible', Boolean(message) && visible)
+                status.textContent = message
+            }
+            const updateActions = () => {
+                const { pending, turns, proposal, source } = activeSession
+                const stale = $textarea.value !== source.text
+                input.readOnly = pending || stale
+                quickFormat.hidden = turns.length > 0
+                quickFormat.disabled = pending || stale
+                send.disabled = pending || stale || !input.value.trim()
+                for (const option of options.children) option.disabled = pending || stale
+                apply.hidden = !proposal
+                apply.disabled = pending || stale
+                if (stale) setStatus(aiEditStale)
+            }
+            const appendMessage = (role, text) => {
+                const item = document.createElement('div')
+                item.className = 'ai-edit-message'
+                item.dataset.role = role
+                const label = document.createElement('strong')
+                label.textContent = role === 'user' ? (aiIsZh ? '你' : 'You') : 'AI'
+                item.append(label, document.createTextNode(text))
+                messages.append(item)
+            }
+            const renderProposal = proposal => {
+                preview.hidden = !proposal
+                previewBody.textContent = proposal
+                previewBody.setAttribute('data-source', '')
+                if (proposal && window.marked?.parse && window.DOMPurify) {
+                    const html = window.marked.parse(proposal)
+                    previewBody.innerHTML = DOMPurify.sanitize(html, {
+                        ALLOWED_TAGS: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'hr', 'strong', 'em', 'del', 'a', 'blockquote', 'ul', 'ol', 'li', 'pre', 'code', 'table', 'thead', 'tbody', 'tr', 'th', 'td'],
+                        ALLOWED_ATTR: ['align', 'colspan', 'rowspan', 'start'],
+                        ALLOW_ARIA_ATTR: false,
+                        ALLOW_DATA_ATTR: false
+                    })
+                    previewBody.removeAttribute('data-source')
+                }
+            }
+            const closeAiEdit = () => {
+                activeSession = null
+                closeModal(aiEditModal)
             }
 
-            const isEdit = mode === 'edit'
-            const isTranslate = mode === 'translate'
-            const supportsSelection = mode === 'edit' || mode === 'format' || mode === 'translate'
-            const hasSavedSelection = supportsSelection
-                && Number.isInteger(selectionRange?.start)
-                && Number.isInteger(selectionRange?.end)
-                && selectionRange.start >= 0
-                && selectionRange.end > selectionRange.start
-                && selectionRange.end <= rawText.length
-            const selectionStart = supportsSelection
-                ? (hasSavedSelection ? selectionRange.start : $textarea.selectionStart)
-                : 0
-            const selectionEnd = supportsSelection
-                ? (hasSavedSelection ? selectionRange.end : $textarea.selectionEnd)
-                : 0
-            const hasSelection = supportsSelection && selectionEnd > selectionStart
-            let targetLanguage = ''
-            let bilingual = false
-            if (isTranslate) {
-                const textToAnalyze = hasSelection ? rawText.slice(selectionStart, selectionEnd) : rawText
+            openAiEdit = (selectionRange = null, trigger = $editorAiEditBtn) => {
+                const source = getAiEditSource(selectionRange)
+                if (!source) return
+                activeSession = { source, turns: [], proposal: '', pending: false }
+                scope.textContent = source.hasSelection
+                    ? (aiIsZh ? '範圍：選取文字' : 'Scope: Selected text')
+                    : (aiIsZh ? '範圍：整份筆記' : 'Scope: Whole note')
+                messages.replaceChildren()
+                options.replaceChildren()
+                options.hidden = true
+                renderProposal('')
+                input.value = ''
+                setStatus('')
+                updateActions()
+                openModal(aiEditModal, {
+                    trigger,
+                    initialFocus: quickFormat,
+                    onEscape: closeAiEdit
+                })
+            }
+
+            const runAiEditTurn = async mode => {
+                const session = activeSession
+                if (!session || session.pending) return
+                if ($textarea.value !== session.source.text) {
+                    updateActions()
+                    return
+                }
+                const instruction = mode === 'format' ? '' : input.value.trim()
+                if (mode === 'edit' && !instruction) return
+                session.pending = true
+                setStatus(aiIsZh ? 'AI 正在處理…' : 'AI is working…')
+                updateActions()
+
+                try {
+                    const { text, selectionStart, selectionEnd, hasSelection } = session.source
+                    const data = await requestAiEdit({
+                        text, selectionStart, selectionEnd, mode, instruction,
+                        ...(mode === 'edit' ? { conversation: session.turns.slice(-6) } : {})
+                    }, () => activeSession === session)
+                    if (activeSession !== session) return
+                    if (!data) {
+                        setStatus(aiEditCanceled)
+                        return
+                    }
+                    if (data.scope !== (hasSelection ? 'selection' : 'document')) throw new Error('Unexpected AI scope')
+                    const type = mode === 'format' ? 'proposal' : data.type
+                    const reply = type === 'question' ? data.question : data.result
+                    if ((type !== 'question' && type !== 'proposal') || typeof reply !== 'string' || !reply.trim()) {
+                        throw new Error('Invalid AI edit reply')
+                    }
+                    const requestText = instruction || (aiIsZh ? '整理排版，保留原文' : 'Format Markdown while preserving the original wording')
+                    session.turns.push({ instruction: requestText, type, reply })
+                    appendMessage('user', requestText)
+                    if (type === 'question') appendMessage('assistant', reply)
+                    options.replaceChildren()
+                    if (type === 'question' && Array.isArray(data.options)) {
+                        for (const answer of data.options) {
+                            const button = document.createElement('button')
+                            button.type = 'button'
+                            button.className = 'opt-button'
+                            button.textContent = answer
+                            button.addEventListener('click', () => {
+                                input.value = answer
+                                input.focus()
+                                runAiEditTurn('edit')
+                            })
+                            options.append(button)
+                        }
+                    }
+                    options.hidden = !options.children.length
+                    session.proposal = type === 'proposal' ? reply : ''
+                    renderProposal(session.proposal)
+                    input.value = ''
+                    setStatus(session.proposal ? (aiIsZh ? '改稿已可預覽' : 'Proposed changes are ready') : '', false)
+                    content.scrollTop = session.proposal ? preview.offsetTop : content.scrollHeight
+                } catch (error) {
+                    if (activeSession === session) setStatus(aiEditError(error))
+                } finally {
+                    if (activeSession === session) {
+                        session.pending = false
+                        updateActions()
+                        if (document.activeElement === document.body || document.activeElement === quickFormat || document.activeElement === send) input.focus()
+                    }
+                }
+            }
+
+            form.addEventListener('submit', event => {
+                event.preventDefault()
+                runAiEditTurn('edit')
+            })
+            $textarea.addEventListener('input', () => {
+                if (activeSession) updateActions()
+            })
+            input.addEventListener('input', updateActions)
+            input.addEventListener('keydown', event => {
+                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing && !send.disabled) {
+                    event.preventDefault()
+                    form.requestSubmit()
+                }
+            })
+            quickFormat.addEventListener('click', () => runAiEditTurn('format'))
+            aiEditModal.querySelector('[data-ai-edit-close]').addEventListener('click', closeAiEdit)
+            apply.addEventListener('click', () => {
+                const session = activeSession
+                if (!session?.proposal || session.pending) return
+                if ($textarea.value !== session.source.text) {
+                    updateActions()
+                    return
+                }
+                closeAiEdit()
+                applyAiEdit(session.source, session.proposal)
+                $textarea.focus()
+                window.showToast(aiIsZh ? '已套用改稿' : 'Changes applied')
+            })
+        }
+
+        let translating = false
+        const runAiTranslation = async selectionRange => {
+            if (translating) return
+            const source = getAiEditSource(selectionRange)
+            if (!source) return
+            const { text, selectionStart, selectionEnd, hasSelection } = source
+            translating = true
+            $editorAiTranslateBtn.disabled = true
+            try {
+                let targetLanguage
+                let bilingual
+                const textToAnalyze = hasSelection ? text.slice(selectionStart, selectionEnd) : text
                 const isChinese = /\\p{Script=Han}/u.test(textToAnalyze)
                 const defaultTargetLang = isChinese
                     ? (APP_STATE.lang === 'zh-TW' ? '英文' : 'English')
@@ -3258,120 +3473,30 @@ ${getShareFontBodyCss()}
                     : window.confirm(APP_STATE.lang === 'zh-TW'
                         ? '要保留原文並產生雙語版本嗎？\\n選擇「確定」＝雙語；「取消」＝只翻譯。'
                         : 'Keep the original and create a bilingual version?\\nOK = bilingual; Cancel = translation only.')
-            }
-            const instructionPrompt = isEdit
-                ? (APP_STATE.lang === 'zh-TW'
-                    ? (hasSelection
-                        ? '留白即可整理選取文字的 Markdown 排版，保留原文。'
-                        : '留白即可整理整份筆記的 Markdown 排版，保留原文。')
-                    : (hasSelection
-                        ? 'Leave blank to format the selected Markdown and keep the original wording.'
-                        : 'Leave blank to format the whole note and keep the original wording.'))
-                : (APP_STATE.lang === 'zh-TW'
-                    ? '排版需求可留白。例如：調整標題層級、整理段落或改成條列。'
-                    : 'Formatting instructions are optional. For example: adjust heading levels, organize paragraphs, or make a list.')
-            const editExample = APP_STATE.lang === 'zh-TW'
-                ? '選填，例如：精簡文字、改成正式語氣'
-                : 'Optional: shorten or change tone'
-            const instruction = isTranslate
-                ? ''
-                : (typeof window.showAppPrompt === 'function'
-                    ? await window.showAppPrompt({
-                        title: isEdit ? (APP_STATE.lang === 'zh-TW' ? 'AI 輔助編輯' : 'AI Edit') : (APP_STATE.lang === 'zh-TW' ? 'AI 排版需求' : 'AI Format Instructions'),
-                        message: instructionPrompt,
-                        initialValue: '',
-                        inputType: 'text',
-                        placeholder: isEdit ? editExample : '',
-                        confirmText: APP_STATE.lang === 'zh-TW' ? '套用' : 'Apply',
-                        allowEmpty: true
-                    })
-                    : window.prompt(instructionPrompt, ''))
-            if (instruction === null) return;
-
-            const loadingMsg = APP_STATE.lang === 'zh-TW' ? 'AI 正在處理中，請稍候...' : 'AI processing, please wait...'
-            window.showToast(loadingMsg)
-
-            if ($editorAiFormatBtn) $editorAiFormatBtn.disabled = true
-            if ($editorAiEditBtn) $editorAiEditBtn.disabled = true
-            if ($editorAiTranslateBtn) $editorAiTranslateBtn.disabled = true
-
-            try {
-                const headers = { 'Content-Type': 'application/json' };
-                if (APP_STATE.turnstileSiteKey && !hasTurnstileClearance()) {
-                    const token = await window.getTurnstileToken?.().catch(() => '');
-                    if (token) headers['cf-turnstile-response'] = token;
+                window.showToast(aiIsZh ? 'AI 正在翻譯…' : 'AI is translating…')
+                const data = await requestAiEdit({ text, mode: 'translate', selectionStart, selectionEnd, targetLanguage, bilingual })
+                if (!data) return window.showToast(aiEditCanceled)
+                if ($textarea.value !== text) {
+                    window.showToast(aiIsZh ? '原文已變更，請重新翻譯。' : 'The note changed. Translate it again.')
+                    return
                 }
-                let res = await fetchJson('/' + encodeURIComponent(APP_STATE.path || '') + '/ai-format', {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify({ text: rawText, mode, instruction, selectionStart, selectionEnd, targetLanguage, bilingual })
-                }, 130000)
-
-                if (res?.needTurnstile) {
-                    clearTurnstileClearance();
-                    const retryToken = await openTurnstileVerificationModal();
-                    if (retryToken) {
-                        markTurnstileCleared();
-                        headers['cf-turnstile-response'] = retryToken;
-                        res = await fetchJson('/' + encodeURIComponent(APP_STATE.path || '') + '/ai-format', {
-                            method: 'POST',
-                            headers,
-                            body: JSON.stringify({ text: rawText, mode, instruction, selectionStart, selectionEnd, targetLanguage, bilingual })
-                        }, 130000);
-                    } else {
-                        window.showToast?.(APP_STATE.lang === 'zh-TW' ? '已取消安全驗證' : 'Verification cancelled');
-                        return;
-                    }
-                }
-
-                if (res.err === 0 && res.data?.result) {
-                    markTurnstileCleared();
-                    if (res.data.scope === 'selection' && hasSelection) {
-                        $textarea.value = rawText.slice(0, selectionStart) + res.data.result + rawText.slice(selectionEnd)
-                        const nextCursor = selectionStart + res.data.result.length
-                        $textarea.setSelectionRange(selectionStart, nextCursor)
-                    } else {
-                        $textarea.value = res.data.result
-                    }
-                    renderPlain($previewPlain, $textarea.value)
-                    triggerRender($previewMd, $textarea.value)
-                    $textarea.dispatchEvent(new Event('input', { bubbles: true }))
-                    window.showToast(APP_STATE.lang === 'zh-TW' ? 'AI 輔助完成' : 'AI completed')
-                    return;
-                }
-
-                window.showAppDialog({ title: getI18n('err'), message: (APP_STATE.lang === 'zh-TW' ? 'AI 處理失敗：' : 'AI processing failed: ') + (res.msg || 'Unknown error'), kind: 'error' })
-            } catch (err) {
-                console.error('AI assistant error:', err)
-                const message = err && err.name === 'AbortError'
-                    ? (APP_STATE.lang === 'zh-TW' ? 'AI 處理逾時，請再試一次' : 'AI request timed out, please try again')
-                    : ((APP_STATE.lang === 'zh-TW' ? 'AI 處理錯誤：' : 'AI processing error: ') + err.message)
-                window.showAppDialog({ title: getI18n('err'), message, kind: 'error' })
+                if (data.scope !== (hasSelection ? 'selection' : 'document') || !data.result) throw new Error('Invalid AI translation')
+                applyAiEdit(source, data.result)
+                window.showToast(aiIsZh ? 'AI 翻譯完成' : 'Translation complete')
+            } catch (error) {
+                window.showAppDialog({ title: getI18n('err'), message: aiEditError(error), kind: 'error' })
             } finally {
-                if ($editorAiFormatBtn) $editorAiFormatBtn.disabled = false
-                if ($editorAiEditBtn) $editorAiEditBtn.disabled = false
-                if ($editorAiTranslateBtn) $editorAiTranslateBtn.disabled = false
+                translating = false
+                $editorAiTranslateBtn.disabled = false
             }
         }
 
-        if ($editorAiFormatBtn) {
-            $editorAiFormatBtn.addEventListener('click', () => runAiAssistant('format'))
-        }
-        if ($editorAiEditBtn) {
-            $editorAiEditBtn.addEventListener('click', () => runAiAssistant('edit'))
-        }
-        if ($editorAiTranslateBtn) {
-            $editorAiTranslateBtn.addEventListener('click', () => runAiAssistant('translate'))
-        }
+        $editorAiEditBtn?.addEventListener('click', () => openAiEdit?.())
+        $editorAiTranslateBtn?.addEventListener('click', () => runAiTranslation())
 
         if ($textarea) {
             let selectionAiRange = null
             const selectionAiActions = [
-                {
-                    mode: 'format',
-                    label: APP_STATE.lang === 'zh-TW' ? '排版' : 'Format',
-                    ariaLabel: APP_STATE.lang === 'zh-TW' ? '使用 AI 排版圈選文字' : 'Format selected text with AI',
-                },
                 {
                     mode: 'edit',
                     label: APP_STATE.lang === 'zh-TW' ? 'AI 編輯' : 'AI Edit',
@@ -3398,7 +3523,8 @@ ${getShareFontBodyCss()}
                 button.addEventListener('click', () => {
                     const selectedRange = selectionAiRange
                     hideSelectionAiMenu()
-                    runAiAssistant(mode, selectedRange)
+                    if (mode === 'edit') openAiEdit?.(selectedRange)
+                    else runAiTranslation(selectedRange)
                 })
                 selectionAiMenu.appendChild(button)
             })
