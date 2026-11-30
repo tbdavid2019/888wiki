@@ -60,6 +60,7 @@ Seal 將內容密碼與釋出時機分開設定。可預約時間解鎖、設定
 
 ## 寫作與發布工作區
 
+- **搜尋與取代。** Markdown 搜尋列使用加大的導覽及取代按鈕。
 - **媒體嵌入**支援從 Markdown 工具列插入 YouTube、X、CodePen 和 Spotify。
 - **AI 寫作與智慧助手：** 整理格式、校稿改寫與翻譯草稿，AI 編輯面板整合快速排版、多輪澄清與改稿預覽；閱讀頁隨選「詢問 AI」即時解答；全站 AI 運算全面升級為三層高可用容錯管線（Tier 1 `llm.aiurl.tw` 旗艦模型 `group/talk` 開啟 Fast 優先加速模式、Tier 2 Groq `openai/gpt-oss-120b` 與 Tier 3 Workers AI 原生運算），內建分層熔斷器、隨機退避抖動與單飛請求合併（Single-Flight），全面防止驚群效應。音訊轉錄以 Groq 為主並以 Workers AI 為備援，產生含時間戳記與智慧章節之逐字稿。
 - **發布與展示：** 編輯模式升級為 **單層 IDE 底部工作列**，整合明確文字標籤按鈕（`[ ＋ 新增 ▾ ]`、`[ 📄 草稿／🌐 已發布 ▾ ]`）與專為寫作中急需分享設計的 **一鍵 `[ 發布並複製連結 ／ 複製連結 ]`**（草稿可一鍵發布並複製網址、已發布可立即複製並於背景靜默同步最新內容，完全不中斷編輯）、行數／字元狀態顯示、平面分段視圖切換（`預覽`、`左右／上下`、`桌面／手機`）、獨立一體化的 **`[ 🎨 主題 ▾ ]`** 選單（集中整合深淺外觀、11 款預覽字體（內建 `JetBrains Mono` / `Maple Mono` 及 9 款 Google Fonts 按需載入：`Fira Code`、`Google Sans Code`、`Geist Mono`、`Source Code Pro`、`Intel One Mono`、`Lilex`、`Atkinson Hyperlegible Mono`、`Atkinson Hyperlegible`、`Anonymous Pro`）、預覽寬度與 20 套排版主題（深色主題統一標註 `🌙`，切換東京夜景／`catppuccin-macchiato` 等深色主題立即同步暗化左側編輯區）、複製／匯出選單（支援 **一鍵匯出可編輯 16:9 `.pptx` 簡報**）、精簡零重複的 **`Cmd/Ctrl + Shift + P` 工具與文件面板**（字數統計、引用 `Cite`、公式複製格式、**紙本與簡報排版範本**：單頁簡報 One-Pager／技術白皮書／履歷／會議紀錄／簡報骨架，以及 `/docs` / `API` / `SKILL.md` / `GitHub` 與 PWA 安裝）以及頂層常駐 **`[ 文A 中 / EN ]`** 雙語一鍵切換。閱讀檢視配備層級里程碑圓點導軌與推擠式全高目錄抽屜（`?toc=1` 同步）、Flow 流量統計（`flow.aiurl.tw`）、D1 歷史還原、劃線批註，並可一鍵切換書本或 **簡報模式**（支援即時切換過場動畫 `fade`/`slide`/`convex`/`zoom`/`none`、**12 秒無縫循環 Canvas 動態背景** `aurora`/`mesh`/`orbits`（預設自動播放遵循 `prefers-reduced-motion` 並支援手動按鈕切換覆寫，同時驅動 `wiki.david888.com` 首頁著陸／載入動態背景），以及 `.pptx`/PDF/PNG 簡報匯出）。
@@ -74,6 +75,8 @@ Markdown 是 888wiki 的起點：以可攜的純文字撰寫，即時預覽數�
 從工具列或圈選選單開啟 **AI 編輯**。面板會顯示這次處理選取文字或整份筆記。按 **整理排版** 可保留原文並調整 Markdown 格式，也可以輸入多行改寫需求。AI 需要澄清時，可以點選建議回答或自行輸入。看完 Markdown 預覽後，還可以接著要求修改，按 **套用改稿** 才會更新筆記。
 
 在上方工具列點 **嵌入內容**，選擇平台並貼上網址。編輯器會插入 Markdown 連結，預覽與公開分享頁則會顯示播放器、貼文或作品，並提供連回原站的連結。
+
+點 Markdown 工具列的放大鏡開啟 **搜尋與取代**。可用上下箭頭瀏覽結果，或按 Enter 跳到下一筆、Shift+Enter 回到上一筆。點雙箭頭可展開取代欄位。
 
 ## 為 Agents 與自動化而設
 

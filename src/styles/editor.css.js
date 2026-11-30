@@ -1170,6 +1170,7 @@ textarea#contents::placeholder {
 
 /* Editor Search & Replace Bar */
 .editor-search-bar {
+    container-type: inline-size;
     position: relative;
     z-index: 100;
     margin: 0 0 6px 0;
@@ -1194,8 +1195,10 @@ textarea#contents::placeholder {
     gap: 6px;
     width: 100%;
 }
+.editor-search-row { flex-wrap: wrap; }
 .editor-search-input-wrap {
-    flex: 1;
+    flex: 1 1 12rem;
+    min-width: 0;
     position: relative;
     display: flex;
     align-items: center;
@@ -1213,7 +1216,9 @@ textarea#contents::placeholder {
     height: 14px;
 }
 .editor-search-field {
+    min-width: 0;
     width: 100%;
+    min-height: 36px;
     padding: 5px 60px 5px 28px;
     border: 1px solid var(--toolbar-border, #ddc58b);
     border-radius: 6px;
@@ -1243,6 +1248,12 @@ textarea#contents::placeholder {
     align-items: center;
     gap: 3px;
 }
+.editor-replace-actions { flex-shrink: 0; }
+.editor-replace-row .editor-search-field { padding-inline: 8px; }
+@container (max-width: 32rem) {
+    .editor-search-input-wrap { flex-basis: 100%; }
+    .editor-search-nav { margin-inline-start: auto; }
+}
 .search-opt-btn,
 .search-nav-btn,
 .search-close-btn,
@@ -1257,6 +1268,23 @@ textarea#contents::placeholder {
     line-height: 1.2;
     transition: background-color 0.12s, border-color 0.12s;
 }
+.search-opt-btn,
+.search-nav-btn,
+.search-close-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+}
+.search-opt-btn { width: 36px; font-size: 14px; }
+.search-nav-btn .svg-icon,
+.search-close-btn .svg-icon {
+    display: block;
+    width: 22px;
+    height: 22px;
+}
+#editor-search-prev .svg-icon { transform: rotate(180deg); }
 .search-opt-btn:hover,
 .search-nav-btn:hover,
 .search-close-btn:hover,
@@ -1270,9 +1298,10 @@ textarea#contents::placeholder {
     outline: 2px solid var(--toolbar-accent, #a9471d);
     outline-offset: 1px;
 }
-.search-opt-btn.is-active {
-    background: var(--toolbar-primary-bg, #17324d);
-    color: var(--toolbar-primary-text, #ffffff);
+.search-opt-btn.is-active,
+.search-nav-btn[aria-expanded="true"] {
+    border-color: var(--toolbar-accent, #a9471d);
+    background: var(--toolbar-bg-hover, rgba(0, 0, 0, 0.08));
     font-weight: 600;
 }
 .search-action-btn {

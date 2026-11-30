@@ -519,10 +519,10 @@ ${getShareFontBodyCss()}
                                         <button type="button" id="editor-search-regex" class="search-opt-btn" title="${lang === 'zh-TW' ? '正規表達式 (.*)' : 'Use Regex (.*)'}" aria-label="${lang === 'zh-TW' ? '正規表達式' : 'Use Regex'}">.*</button>
                                     </div>
                                     <div class="editor-search-nav">
-                                        <button type="button" id="editor-search-prev" class="search-nav-btn" title="${lang === 'zh-TW' ? '上一個 (Shift+Enter)' : 'Previous match'}" aria-label="${lang === 'zh-TW' ? '上一個搜尋結果' : 'Previous match'}">▲</button>
-                                        <button type="button" id="editor-search-next" class="search-nav-btn" title="${lang === 'zh-TW' ? '下一個 (Enter)' : 'Next match'}" aria-label="${lang === 'zh-TW' ? '下一個搜尋結果' : 'Next match'}">▼</button>
-                                        <button type="button" id="editor-search-toggle-replace" class="search-nav-btn" title="${lang === 'zh-TW' ? '切換取代面板' : 'Toggle Replace'}" aria-label="${lang === 'zh-TW' ? '切換取代面板' : 'Toggle Replace'}">⇄</button>
-                                        <button type="button" id="editor-search-close" class="search-close-btn" title="${lang === 'zh-TW' ? '關閉 (Esc)' : 'Close'}" aria-label="${lang === 'zh-TW' ? '關閉搜尋面板' : 'Close search'}">✕</button>
+                                        <button type="button" id="editor-search-prev" class="search-nav-btn" title="${lang === 'zh-TW' ? '上一個 (Shift+Enter)' : 'Previous match'}" aria-label="${lang === 'zh-TW' ? '上一個搜尋結果' : 'Previous match'}">${SVG_ICONS.chevronDown}</button>
+                                        <button type="button" id="editor-search-next" class="search-nav-btn" title="${lang === 'zh-TW' ? '下一個 (Enter)' : 'Next match'}" aria-label="${lang === 'zh-TW' ? '下一個搜尋結果' : 'Next match'}">${SVG_ICONS.chevronDown}</button>
+                                        <button type="button" id="editor-search-toggle-replace" class="search-nav-btn" aria-controls="editor-replace-row" aria-expanded="false" title="${lang === 'zh-TW' ? '切換取代面板' : 'Toggle Replace'}" aria-label="${lang === 'zh-TW' ? '切換取代面板' : 'Toggle Replace'}">${SVG_ICONS.replace}</button>
+                                        <button type="button" id="editor-search-close" class="search-close-btn" title="${lang === 'zh-TW' ? '關閉 (Esc)' : 'Close'}" aria-label="${lang === 'zh-TW' ? '關閉搜尋面板' : 'Close search'}"><span aria-hidden="true">${SVG_ICONS.close}</span></button>
                                     </div>
                                 </div>
                                 <div id="editor-replace-row" class="editor-replace-row hide">
@@ -3644,10 +3644,16 @@ ${getShareFontBodyCss()}
                 updateSearchCount();
             };
 
+            const setReplaceVisible = visible => {
+                if (!replaceRow) return;
+                replaceRow.classList.toggle('hide', !visible);
+                toggleReplaceBtn?.setAttribute('aria-expanded', String(visible));
+            };
+
             window.toggleEditorSearchReplace = (showReplace = false) => {
                 if (bar.classList.contains('hide')) {
                     bar.classList.remove('hide');
-                    if (showReplace && replaceRow) replaceRow.classList.remove('hide');
+                    if (showReplace) setReplaceVisible(true);
                     const sel = textarea.value.slice(textarea.selectionStart, textarea.selectionEnd);
                     if (sel && sel.indexOf('\\n') === -1) {
                         searchInput.value = sel;
@@ -3660,7 +3666,7 @@ ${getShareFontBodyCss()}
                         searchInput.select();
                     }
                 } else if (showReplace && replaceRow && replaceRow.classList.contains('hide')) {
-                    replaceRow.classList.remove('hide');
+                    setReplaceVisible(true);
                     replaceInput?.focus();
                 } else {
                     bar.classList.add('hide');
@@ -3705,8 +3711,9 @@ ${getShareFontBodyCss()}
 
             if (toggleReplaceBtn) toggleReplaceBtn.addEventListener('click', () => {
                 if (replaceRow) {
-                    replaceRow.classList.toggle('hide');
-                    if (!replaceRow.classList.contains('hide')) replaceInput?.focus();
+                    const open = replaceRow.classList.contains('hide');
+                    setReplaceVisible(open);
+                    if (open) replaceInput?.focus();
                 }
             });
 

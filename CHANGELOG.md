@@ -2,6 +2,8 @@
 
 ## [2026-11-30]
 
+- **放大搜尋與取代圖示（Find and Replace controls）**。上一筆、下一筆、展開取代及關閉改用 22px SVG 圖示與 40px 點擊區，窄版編輯器會將搜尋欄移到獨立一列。
+
 - **Markdown 工具列新增「嵌入內容」（Media embeds）**。選擇 YouTube、X（Twitter）、CodePen 或 Spotify 並貼上網址，即可在游標處插入 Markdown 連結。編輯預覽與分享頁會顯示播放器、貼文或作品，並保留開啟原站的連結。
 
 - **整合 AI 編輯與排版（AI Edit with preview）**。Markdown 工具列與選取選單共用一個 AI 編輯面板，支援免輸入的「整理排版」、多行改稿需求及多輪澄清。預覽會渲染 Markdown，確認「套用改稿」後只更新所選範圍或整份筆記，並在原文變更時停止套用。`POST /:path/ai-format` 可傳入 `conversation` 啟用帶型別的提問與改稿回應。
