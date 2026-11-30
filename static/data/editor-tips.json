@@ -48,8 +48,8 @@
     },
     {
       "id": "media-embeds",
-      "zh-TW": "小訣竅：點上方工具列的「嵌入內容」，貼上 YouTube、X、CodePen 或 Spotify 的網址，就能在預覽與分享頁顯示嵌入內容。",
-      "en-US": "Tip: Choose Embed content from the top toolbar and paste a YouTube, X, CodePen, or Spotify link to show an embed in previews and shared notes."
+      "zh-TW": "小訣竅：點工具列右側「上傳附件」旁的「嵌入內容」，貼上 YouTube、X、CodePen 或 Spotify 的網址，就能在預覽與分享頁顯示嵌入內容。",
+      "en-US": "Tip: Choose Embed content beside Upload attachment on the right of the toolbar and paste a YouTube, X, CodePen, or Spotify link to show an embed in previews and shared notes."
     },
     {
       "id": "copy-rich-content",

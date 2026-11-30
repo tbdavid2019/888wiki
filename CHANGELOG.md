@@ -2,6 +2,8 @@
 
 ## [2026-11-30]
 
+- **整合 Markdown 工具列的媒體按鈕（Media toolbar grouping）**。將「嵌入內容」移到右側，和「上傳圖片」「上傳附件」相鄰。
+
 - **放大搜尋與取代圖示（Find and Replace controls）**。上一筆、下一筆、展開取代及關閉改用 22px SVG 圖示與 40px 點擊區，窄版編輯器會將搜尋欄移到獨立一列。
 
 - **Markdown 工具列新增「嵌入內容」（Media embeds）**。選擇 YouTube、X（Twitter）、CodePen 或 Spotify 並貼上網址，即可在游標處插入 Markdown 連結。編輯預覽與分享頁會顯示播放器、貼文或作品，並保留開啟原站的連結。

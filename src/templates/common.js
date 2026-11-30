@@ -206,6 +206,7 @@ const EDITOR_TOOLBAR_COMMANDS = [
     { command: 'threeColumns', glyph: SVG_ICONS.columns3, zh: '三欄版面', en: 'Three-column layout' },
     { command: 'image', glyph: SVG_ICONS.image, glyphClass: 'is-image', zh: '上傳圖片', en: 'Upload image' },
     { command: 'asset', glyph: SVG_ICONS.asset, glyphClass: 'is-asset', zh: '上傳附件', en: 'Upload attachment' },
+    { id: 'markdown-embed-button', popoverTarget: 'markdown-embed-popover', glyph: SVG_ICONS.embedMedia, zh: '嵌入內容', en: 'Embed content' },
     { separator: true },
     { command: 'search', glyph: SVG_ICONS.search, glyphClass: 'is-search', zh: '搜尋與取代 (Cmd+F / Cmd+H)', en: 'Search & Replace (Cmd+F / Cmd+H)' },
     { command: 'fullscreen', glyph: SVG_ICONS.fullscreen, zh: '全螢幕編輯', en: 'Fullscreen editor' },
@@ -222,12 +223,15 @@ export const EDITOR_TOOLBAR = lang => {
         <button type="button" class="markdown-toolbar-button is-dictate-btn" data-command="dictate" data-tooltip="${isZh ? dictateCommand.zh : dictateCommand.en}" title="${isZh ? dictateCommand.zh : dictateCommand.en}" aria-label="${isZh ? dictateCommand.zh : dictateCommand.en}" style="display: none;"><span class="markdown-toolbar-glyph" aria-hidden="true">${dictateCommand.glyph}</span></button>
         <button type="button" id="editor-ai-edit-btn" class="markdown-toolbar-button" data-ai-action="edit" data-tooltip="${isZh ? 'AI 編輯' : 'AI Edit'}" title="${isZh ? 'AI 編輯' : 'AI Edit'}" aria-label="${isZh ? 'AI 編輯' : 'AI Edit'}" aria-haspopup="dialog"><span class="markdown-toolbar-glyph is-ai" aria-hidden="true">${SVG_ICONS.sparkles}</span></button>
         <button type="button" id="editor-ai-translate-btn" class="markdown-toolbar-button" data-ai-action="translate" data-tooltip="${isZh ? 'AI 翻譯／雙語' : 'AI Translate / Bilingual'}" title="${isZh ? 'AI 翻譯／雙語' : 'AI Translate / Bilingual'}" aria-label="${isZh ? 'AI 翻譯／雙語' : 'AI Translate / Bilingual'}"><span class="markdown-toolbar-glyph is-ai" aria-hidden="true">${SVG_ICONS.languages}</span></button>
-        <button type="button" id="markdown-embed-button" class="markdown-toolbar-button" popovertarget="markdown-embed-popover" aria-haspopup="dialog" data-tooltip="${embedLabel}" title="${embedLabel}" aria-label="${embedLabel}"><span class="markdown-toolbar-glyph" aria-hidden="true">${SVG_ICONS.embedMedia}</span></button>
         <span class="markdown-toolbar-separator" role="separator" aria-hidden="true"></span>
-        ${EDITOR_TOOLBAR_COMMANDS.filter(item => item.command !== 'dictate').map(item => item.separator
-            ? '<span class="markdown-toolbar-separator" role="separator" aria-hidden="true"></span>'
-            : `<button type="button" class="markdown-toolbar-button" data-command="${item.command}" data-tooltip="${isZh ? item.zh : item.en}" title="${isZh ? item.zh : item.en}" aria-label="${isZh ? item.zh : item.en}" ${item.hidden ? 'style="display: none;"' : ''}><span class="markdown-toolbar-glyph ${item.glyphClass || ''}" aria-hidden="true">${item.glyph}</span></button>`
-        ).join('')}
+        ${EDITOR_TOOLBAR_COMMANDS.filter(item => item.command !== 'dictate').map(item => {
+            if (item.separator) return '<span class="markdown-toolbar-separator" role="separator" aria-hidden="true"></span>'
+            const action = item.popoverTarget
+                ? `id="${item.id}" popovertarget="${item.popoverTarget}" aria-haspopup="dialog"`
+                : `data-command="${item.command}"`
+            const title = isZh ? item.zh : item.en
+            return `<button type="button" class="markdown-toolbar-button" ${action} data-tooltip="${title}" title="${title}" aria-label="${title}" ${item.hidden ? 'style="display: none;"' : ''}><span class="markdown-toolbar-glyph ${item.glyphClass || ''}" aria-hidden="true">${item.glyph}</span></button>`
+        }).join('')}
     </div>
     <div id="markdown-embed-popover" class="markdown-embed-popover" popover role="dialog" aria-labelledby="markdown-embed-title">
         <h2 id="markdown-embed-title">${embedLabel}</h2>
