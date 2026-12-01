@@ -269,3 +269,50 @@ test('POST /:path/ai-format supports generate mode for empty BlockNote documents
     assert.match(capturedMessages[0].content, /structured Block editor/)
     assert.equal(capturedMessages.at(-1).content, '建立關於邊緣 AI 的大綱')
 })
+
+test('POST /:path/ai-format generates validated JSON Canvas graphs and Excalidraw Whiteboard skeletons', async () => {
+    const canvasPayload = {
+        nodes: [
+            { id: 'n1', type: 'text', x: 0, y: 0, width: 280, height: 140, color: '#e7f5ff', text: '# Client' },
+            { id: 'n2', type: 'text', x: 400, y: 0, width: 280, height: 140, color: '#ebfbee', text: '# Worker' },
+        ],
+        edges: [
+            { id: 'e1', fromNode: 'n1', toNode: 'n2', fromSide: 'right', toSide: 'left', toEnd: 'arrow', label: 'HTTPS' },
+            { id: 'e-bad', fromNode: 'n1', toNode: 'missing-node' },
+        ],
+    }
+    const whiteboardPayload = {
+        elements: [
+            { id: 's1', type: 'rectangle', x: 80, y: 80, width: 200, height: 80, backgroundColor: '#e7f5ff', label: { text: 'Start' } },
+            { id: 'a1', type: 'arrow', x: 280, y: 120, width: 100, height: 0, start: { id: 's1' }, end: { id: 'missing-id' } },
+        ],
+    }
+
+    const canvasRes = await worker.fetch(new Request('https://wiki.david888.com/my-canvas/ai-format', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: '', mode: 'generate', editorFormat: 'canvas', instruction: '畫出系統架構' }),
+    }), { AI: { run: async () => ({ response: JSON.stringify(canvasPayload) }) } }, { waitUntil: () => {} })
+    assert.equal(canvasRes.status, 200)
+    const canvasJson = await canvasRes.json()
+    assert.equal(canvasJson.err, 0)
+    assert.equal(canvasJson.data.scope, 'insert')
+    const parsedCanvas = JSON.parse(canvasJson.data.result)
+    assert.equal(parsedCanvas.nodes.length, 2)
+    assert.equal(parsedCanvas.edges.length, 1)
+    assert.equal(parsedCanvas.edges[0].label, 'HTTPS')
+
+    const wbRes = await worker.fetch(new Request('https://wiki.david888.com/my-wb/ai-format', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: '', mode: 'generate', editorFormat: 'whiteboard', instruction: '畫出流程圖', conversation: [] }),
+    }), { AI: { run: async () => ({ response: JSON.stringify({ type: 'proposal', result: whiteboardPayload }) }) } }, { waitUntil: () => {} })
+    assert.equal(wbRes.status, 200)
+    const wbJson = await wbRes.json()
+    assert.equal(wbJson.err, 0)
+    assert.equal(wbJson.data.type, 'proposal')
+    const parsedWb = JSON.parse(wbJson.data.result)
+    assert.equal(parsedWb.elements.length, 2)
+    assert.equal(parsedWb.elements[1].start.id, 's1')
+    assert.equal(parsedWb.elements[1].end, undefined)
+})

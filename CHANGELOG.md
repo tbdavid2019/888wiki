@@ -2,6 +2,11 @@
 
 ## [2026-12-01]
 
+- **全四種編輯器（Markdown / Block / Canvas / Whiteboard）全面導入 Google Docs 風格懸浮 AI 協作列**：
+  - **Markdown 編輯器**：新增 [static/js/markdown-ai-dock.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/static/js/markdown-ai-dock.mjs) 並整合至 [src/templates/base.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/base.js)（`#md-ai-dock`），空白筆記直接呈現快捷晶片（`建立大綱`、`會議記錄`、`待辦清單`、`更多`）與圓角膠囊輸入框，有內容時收合為右下角 `✦ AI 協作 ⌘J`，支援圈選文字自動切換作用範圍與就地 Markdown 預覽套用（並完整保留原有工具列按鈕與 `.ai-edit-modal`）。
+  - **Canvas 畫布 & Excalidraw 白板**：新增共用懸浮協作元件 [static/js/diagram-ai-dock.jsx](file:///Users/david/git/tbdavid2019/cf-notepad/static/js/diagram-ai-dock.jsx)，並於 [CanvasAiCollaborator.jsx](file:///Users/david/git/tbdavid2019/cf-notepad/static/js/canvas-v2/components/Toolbar/CanvasAiCollaborator.jsx) 與 [whiteboard-editor.jsx](file:///Users/david/git/tbdavid2019/cf-notepad/static/js/whiteboard-editor.jsx) 提供圖表專用快捷晶片（心智圖／流程圖／系統架構／腦力激盪便籤／延伸卡片／節點翻譯），支援「加入（不覆蓋既有圖形）」與「取代重建」以及 `Cmd+Z` 復原。
+  - **後端 AI 圖表驗證管線**：於 [src/ai_assistant_policy.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/src/ai_assistant_policy.mjs) 與 [src/index.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/index.js) `POST /:path/ai-format` 新增 `editorFormat: 'canvas'`（`normalizeAiCanvasGraph`）與 `'whiteboard'`（`normalizeAiWhiteboardSkeleton`）及 `parseDiagramAiEnvelope()` 結構安全正規化。
+
 - **新增本機內建字體 `Luciole Mono`（3 本機 + 9 Google Fonts，共 12 款預覽與閱讀字體）**：
   - 將 [Luciole Mono](https://scriptor-pro.github.io/luciole-mono/)（CC-BY 4.0）轉換為 WOFF2 四字重（`Regular` / `Italic` / `Bold` / `BoldItalic`，總計 ~154 KB）置於 [static/fonts/](file:///Users/david/git/tbdavid2019/cf-notepad/static/fonts/LucioleMono-Regular.woff2)，並註冊於 [src/font_data.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/font_data.js)（`id: 'luciole-mono'`）、[src/styles/base.css.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/styles/base.css.js) `@font-face` 與 [src/templates/common.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/common.js) 主題字體選單（完整填滿雙欄 6×2 網格，零外部 CDN 請求）。
 

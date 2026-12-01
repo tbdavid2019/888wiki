@@ -554,7 +554,7 @@ ${getShareFontBodyCss()}
                                 <div id="editor-line-mirror" class="editor-line-mirror" aria-hidden="true"></div>
                                 <div id="editor-line-numbers" class="editor-line-numbers" aria-hidden="true"></div>
                                 <textarea id="contents" class="contents" spellcheck="false" aria-label="${lang === 'zh-TW' ? '筆記內文編輯區' : 'Note content editor'}" placeholder="${SUPPORTED_LANG[lang].emptyPH}">${escapeHtml(content)}</textarea>
-                                ${isEdit && !isBlockDocument ? '<div id="editor-welcome" class="editor-welcome" aria-hidden="true" hidden></div>' : ''}
+                                ${isEdit && !isBlockDocument ? '<div id="editor-welcome" class="editor-welcome" aria-hidden="true" hidden></div><div id="md-ai-dock"></div>' : ''}
                             </div>
                             <div id="editor-status" class="editor-status" aria-live="polite"></div>
                         </div>`) : '<textarea id="contents" class="contents hide" spellcheck="false">' + textareaContent + '</textarea>')))}
@@ -7702,6 +7702,7 @@ ${getShareFontBodyCss()}
     ${showPwPrompt ? '<script>passwdPrompt()</script>' : ''}
     <script type="module" src="/js/offline-store.mjs"></script>
     ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument ? '<script type="module" src="/js/markdown-toolbar.mjs?v=20261130embed"></script>' : ''}
+    ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument ? '<script type="module" src="/js/markdown-ai-dock.mjs?v=20261201"></script>' : ''}
     ${isEdit && !isWhiteboardDocument ? '<script type="module" src="/js/ocr-client.mjs"></script>' : ''}
     ${isEdit && isBlockDocument ? '<script type="module" src="/js/block-editor.bundle.mjs?v=2.0"></script>' : ''}
     ${isBlockDocument && !isEdit ? '<script type="module" src="/js/block-view.mjs"></script>' : ''}

@@ -134,8 +134,13 @@ import { assertAccountFeatureReady, enforceAccountCsrf, enforceJsonContentType, 
 import {
     AI_BLOCK_FORMAT_CONSTRAINT,
     AI_BLOCK_GENERATION_SYSTEM_PROMPT,
+    AI_CANVAS_SYSTEM_PROMPT,
+    AI_WHITEBOARD_SYSTEM_PROMPT,
     AI_EDIT_CONVERSATION_PROMPT,
     AI_FORMAT_SYSTEM_PROMPT,
+    normalizeAiCanvasGraph,
+    normalizeAiWhiteboardSkeleton,
+    parseDiagramAiEnvelope,
     AUDIO_SMART_FORMAT_SYSTEM_PROMPT,
     buildAudioSmartFormatPrompt,
     buildAiUserPrompt,
@@ -4936,8 +4941,15 @@ router.post('/:path/ai-format', async (request, { env }) => {
     if (hasConversation && (!turns || userInstruction.length > 8000)) {
         return returnJSON(40004, 'Invalid AI edit conversation', { status: 400 })
     }
-    const model = aiMode === 'format' ? '@cf/openai/gpt-oss-20b' : '@cf/openai/gpt-oss-120b'
-    let systemContent = hasSelection
+    const isCanvasFormat = editorFormat === 'canvas'
+    const isWhiteboardFormat = editorFormat === 'whiteboard'
+    const isDiagramFormat = isCanvasFormat || isWhiteboardFormat
+    const model = aiMode === 'format' && !isDiagramFormat ? '@cf/openai/gpt-oss-20b' : '@cf/openai/gpt-oss-120b'
+    let systemContent = isCanvasFormat
+        ? AI_CANVAS_SYSTEM_PROMPT
+        : isWhiteboardFormat
+        ? AI_WHITEBOARD_SYSTEM_PROMPT
+        : hasSelection
         ? aiMode === 'format'
             ? `${AI_FORMAT_SYSTEM_PROMPT} Apply it only to the selected text. Return only the replacement text, with no markers, explanations, quotes, or unchanged surrounding text.`
             : aiMode === 'translate'
@@ -4950,6 +4962,9 @@ router.post('/:path/ai-format', async (request, { env }) => {
         : aiMode === 'translate'
         ? buildTranslationSystemPrompt({ targetLanguage: translationTargetLanguage, bilingual: bilingual === true })
         : AI_FORMAT_SYSTEM_PROMPT
+    if (isDiagramFormat && aiMode === 'translate') {
+        systemContent += ` Translate all text/label strings to ${translationTargetLanguage} while preserving IDs, coordinates, colors, and structure.`
+    }
     if (editorFormat === 'block' && aiMode !== 'generate') {
         systemContent += ' ' + AI_BLOCK_FORMAT_CONSTRAINT
     }
@@ -4995,6 +5010,20 @@ router.post('/:path/ai-format', async (request, { env }) => {
         }, 120000)
         const resultText = extractAiText(aiResponse)
         if (resultText) {
+            if (isCanvasFormat || isWhiteboardFormat) {
+                const normalizeDiagram = isCanvasFormat ? normalizeAiCanvasGraph : normalizeAiWhiteboardSkeleton
+                const diagramScope = aiMode === 'generate' ? 'insert' : 'document'
+                if (hasConversation) {
+                    const envelope = parseDiagramAiEnvelope(resultText, normalizeDiagram)
+                    if (!envelope) return returnJSON(50003, 'AI diagram returned an invalid reply. Please try again.')
+                    const data = { ...envelope, scope: diagramScope, modelUsed: model }
+                    return turnstileSetCookie ? returnJSON(0, data, { 'Set-Cookie': turnstileSetCookie }) : returnJSON(0, data)
+                }
+                const normalized = normalizeDiagram(resultText)
+                if (!normalized) return returnJSON(50003, 'AI diagram returned an invalid structure. Please try again.')
+                const data = { type: 'proposal', result: JSON.stringify(normalized), scope: diagramScope, modelUsed: model }
+                return turnstileSetCookie ? returnJSON(0, data, { 'Set-Cookie': turnstileSetCookie }) : returnJSON(0, data)
+            }
             const reply = hasConversation ? parseAiEditReply(resultText) : { result: resultText }
             if (!reply) return returnJSON(50003, 'AI edit returned an invalid reply. Please try again.')
             const formatSource = hasSelection ? normalizedText.slice(selectionStart, selectionEnd) : normalizedText

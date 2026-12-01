@@ -194,6 +194,8 @@ test('editor exposes one AI editing panel and a separate translation action', ()
     assert.match(baseTemplateSource, /runAiTranslation\(selectedRange\)/)
     assert.match(baseTemplateSource, /const defaultTargetLang = isChinese/)
     assert.match(baseTemplateSource, /\$textarea\.addEventListener\('mouseup', showSelectionAiMenu\)/)
+    assert.match(baseTemplateSource, /id="md-ai-dock"/)
+    assert.match(baseTemplateSource, /markdown-ai-dock\.mjs/)
     assert.match(indexSource, /router\.post\('\/:path\/ai-format'/)
 })
 

@@ -49,10 +49,10 @@ npx --yes skills add tbdavid2019/888wiki -g -y
 
 | Mode | Best for | What you get |
 | --- | --- | --- |
-| **Markdown** | Articles, research, and technical notes | Live preview, live voice dictation, math, ultra-fast Pele/Mermaid diagrams (sub-millisecond rendering with theme-aware PNG/SVG export), citations, imports, search and replace, and flexible layouts. |
+| **Markdown** | Articles, research, and technical notes | Live preview, Google Docs-style floating AI collaborator (`Cmd/Ctrl + J` with outline/meeting/checklist chips and inline preview), live voice dictation, math, ultra-fast Pele/Mermaid diagrams (sub-millisecond rendering with theme-aware PNG/SVG export), citations, imports, search and replace, and flexible layouts. |
 | **Block** | Structured pages and mixed media | Rich editable blocks with native Light/Dark mode, `--preview-max-width` columns, 20-theme palette styling, Google Docs-style floating AI collaborator (`Cmd/Ctrl + J` or `/ai` with outline/meeting/checklist quick chips and inline preview), live voice dictation (`/dictate`), slash commands, floating formatting toolbar, drag-to-reorder, editable embeds, and direct exports. |
-| **Canvas** | Maps, plans, and connected ideas | Eight kinds of thought cards, labeled relationships, media cards, undo/redo, and `.canvas` / PNG / SVG export. |
-| **Whiteboard** | Sketches and visual explanations | Excalidraw drawing tools, read-only sharing, and PNG / SVG export. |
+| **Canvas** | Maps, plans, and connected ideas | Eight kinds of thought cards, labeled relationships, media cards, floating AI diagram collaborator (`Cmd/Ctrl + J` for mind maps, flowcharts, sticky notes, and card expansion), undo/redo, and `.canvas` / PNG / SVG export. |
+| **Whiteboard** | Sketches and visual explanations | Excalidraw drawing tools, floating AI sketch collaborator (`Cmd/Ctrl + J` for flowcharts, architecture diagrams, mind maps, and sticky boards), read-only sharing, and PNG / SVG export. |
 
 ## Seal: publish on a schedule, or let a rule decide
 

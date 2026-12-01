@@ -6,6 +6,7 @@ import { TopFloatingBar } from './components/Toolbar/TopFloatingBar.jsx'
 import { fitView } from './components/Diagram/viewportHelpers.mjs'
 import { selectIsEdit } from './store/selectors.mjs'
 import { CanvasTitleEditor } from './components/Toolbar/CanvasTitleEditor.jsx'
+import { CanvasAiCollaborator } from './components/Toolbar/CanvasAiCollaborator.jsx'
 
 export function CanvasEditorView({ store }) {
     const isEdit = store(selectIsEdit)
@@ -55,6 +56,7 @@ export function CanvasEditorView({ store }) {
                 <CanvasTitleEditor isEdit={isEdit} />
                 <TopFloatingBar selectedNode={selectedNode} store={store} />
                 <Diagram store={store} />
+                <CanvasAiCollaborator store={store} />
                 <MainToolbar store={store} onFitView={() => fitView({ padding: 0.2, duration: 400 })} />
             </div>
         </ReactFlowProvider>

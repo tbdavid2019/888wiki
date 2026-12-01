@@ -273,8 +273,8 @@
     },
     {
       "id": "block-ai-collaborator",
-      "zh-TW": "小訣竅：在 Block 編輯器按下「Cmd/Ctrl + J」或輸入「/ai」，即可開啟懸浮 AI 協作列與快速指令晶片（建立大綱、會議記錄、待辦清單、整理排版、翻譯），生成後可先預覽再插入或取代選取區塊。",
-      "en-US": "Tip: Press 'Cmd/Ctrl + J' or type '/ai' in the Block Editor to open the floating AI collaborator with quick chips (Outline, Meeting notes, Action items, Format, Translate) and previewable block insertion."
+      "zh-TW": "小訣竅：在 Markdown、Block、Canvas 畫布與 Excalidraw 白板中按下「Cmd/Ctrl + J」（或點擊右下角「✦ AI 協作」），即可開啟懸浮 AI 協作列與快速指令晶片，一鍵生成大綱、會議記錄、待辦清單、心智圖與手繪架構圖！",
+      "en-US": "Tip: Press 'Cmd/Ctrl + J' (or click '✦ AI Assist') in Markdown, Block, Canvas, or Whiteboard editors to open the floating AI collaborator with quick chips for outlines, meeting notes, action checklists, mind maps, and hand-drawn diagrams!"
     }
   ]
 }

@@ -379,6 +379,23 @@ html[data-ui-theme="dark"][data-preview-theme="x-ai"] { --block-theme-bg: #0a0b0
     align-items: flex-end;
     width: min(var(--preview-max-width, 920px), calc(100% - 32px));
 }
+.david-blocknote-ai-dock.is-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 14px;
+    margin: 0 auto;
+    z-index: 30;
+}
+.david-blocknote-ai-dock.is-overlay.is-canvas-dock {
+    bottom: 84px;
+}
+.david-blocknote-ai-dock.is-overlay.is-whiteboard-dock {
+    bottom: 72px;
+}
+.david-blocknote-ai-dock.is-markdown-dock .david-blocknote-ai-preview {
+    max-height: min(210px, 32dvh);
+}
 .david-blocknote-ai-dock > * { pointer-events: auto; }
 .david-blocknote-ai-trigger {
     display: inline-flex;
@@ -788,6 +805,8 @@ html[data-ui-theme="dark"] .david-blocknote-ai-chip {
     .david-blocknote-dialog-card { max-height: min(82dvh, calc(100dvh - 24px)); padding: 18px; border-radius: 16px; }
     .david-blocknote-dialog-card button { min-height: 44px; }
     .david-blocknote-ai-dock { width: calc(100% - 20px); bottom: 12px; }
+    .david-blocknote-ai-dock.is-overlay.is-canvas-dock { bottom: 68px; }
+    .david-blocknote-ai-dock.is-overlay.is-whiteboard-dock { bottom: 64px; }
     .david-blocknote-ai-chips { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
     .david-blocknote-ai-chips::-webkit-scrollbar { display: none; }
     .david-blocknote-ai-chip { flex: 0 0 auto; }
