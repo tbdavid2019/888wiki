@@ -19,11 +19,19 @@ function cloneSnapshot(nodes, edges) {
             ...n,
             position: { ...n.position },
             style: { ...(n.style || {}) },
-            data: { ...(n.data || {}) },
+            data: {
+                ...(n.data || {}),
+                ...(n.data?.david888 ? { david888: { ...n.data.david888 } } : {}),
+                ...(n.data?.rawNode ? { rawNode: { ...n.data.rawNode } } : {}),
+            },
         })),
         edges: edges.map(e => ({
             ...e,
-            data: { ...(e.data || {}) },
+            ...(e.markerEnd && typeof e.markerEnd === 'object' ? { markerEnd: { ...e.markerEnd } } : {}),
+            data: {
+                ...(e.data || {}),
+                ...(e.data?.rawEdge ? { rawEdge: { ...e.data.rawEdge } } : {}),
+            },
         })),
     }
 }
@@ -83,6 +91,24 @@ export function createCanvasStore(initialDoc = { nodes: [], edges: [] }, { isEdi
             history: recordHistoryStep(state.history, snapshotBefore),
             dirty: true,
         })),
+
+        // Atomic document update with single history snapshot, dirty flag, and optional selection reset
+        applyDocumentUpdate: (nextNodes, nextEdges, { recordHistory = true, clearSelection = true } = {}) => set(state => {
+            const snapshotBefore = cloneSnapshot(state.nodes, state.edges)
+            const nextHistory = recordHistory ? recordHistoryStep(state.history, snapshotBefore) : state.history
+            return {
+                nodes: nextNodes,
+                edges: nextEdges,
+                history: nextHistory,
+                dirty: true,
+                ...(clearSelection ? {
+                    selectedNodeIds: [],
+                    selectedEdgeIds: [],
+                    editingNodeId: null,
+                    editingEdgeId: null,
+                } : {}),
+            }
+        }),
 
         // Selection
         setSelection: ({ nodeIds = [], edgeIds = [] }) => set(state => {

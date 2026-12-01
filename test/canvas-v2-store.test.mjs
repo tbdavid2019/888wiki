@@ -379,3 +379,42 @@ test('Ameliorate node types and causes relation connect correctly', () => {
     assert.doesNotThrow(() => validateCanvasDocument(json))
 })
 
+test('applyDocumentUpdate atomically updates graph, records history, sets dirty, and clears selection/editing state', () => {
+    const store = createCanvasStore({
+        nodes: [
+            { id: 'n1', type: 'text', x: 0, y: 0, width: 200, height: 100, text: 'Original' },
+            { id: 'n2', type: 'text', x: 300, y: 0, width: 200, height: 100, text: 'Second' },
+        ],
+        edges: [],
+    })
+    store.getState().setSelection({ nodeIds: ['n1', 'n2'], edgeIds: [] })
+    store.getState().setEditingNodeId('n1')
+
+    let notifications = 0
+    const unsub = store.subscribe(() => { notifications += 1 })
+
+    store.getState().applyDocumentUpdate(
+        [{ id: 'ai-1', type: 'text', position: { x: 10, y: 10 }, style: { width: 240, height: 120 }, data: { text: 'Replaced', nodeType: 'problem' } }],
+        [],
+        { recordHistory: true, clearSelection: true }
+    )
+    unsub()
+
+    const after = store.getState()
+    assert.equal(notifications, 1)
+    assert.equal(after.nodes.length, 1)
+    assert.equal(after.nodes[0].id, 'ai-1')
+    assert.equal(after.dirty, true)
+    assert.deepEqual(after.selectedNodeIds, [])
+    assert.deepEqual(after.selectedEdgeIds, [])
+    assert.equal(after.editingNodeId, null)
+    assert.equal(after.editingEdgeId, null)
+
+    store.getState().undo()
+    assert.equal(store.getState().nodes.length, 2)
+    assert.equal(store.getState().nodes[0].id, 'n1')
+    store.getState().redo()
+    assert.equal(store.getState().nodes.length, 1)
+    assert.equal(store.getState().nodes[0].id, 'ai-1')
+})
+

@@ -95,15 +95,15 @@ export function CanvasAiCollaborator({ store }) {
         }
     }, [])
 
-    const applyProposal = useCallback((proposalStr) => {
+    const applyProposal = useCallback((proposalStr, meta = {}) => {
         const parsed = JSON.parse(proposalStr)
         const state = store.getState()
-        const snapshotBefore = {
-            nodes: state.nodes.map(n => ({ ...n, position: { ...n.position }, style: { ...(n.style || {}) }, data: { ...(n.data || {}) } })),
-            edges: state.edges.map(e => ({ ...e, data: { ...(e.data || {}) } })),
-        }
         const curDoc = state.toJsonCanvas()
-        const shouldReplace = scopeMode === 'replace' || (curDoc.nodes || []).length === 0
+        const shouldReplace = scopeMode === 'replace'
+            || meta?.mode === 'translate'
+            || meta?.mode === 'edit'
+            || meta?.scope === 'document'
+            || (curDoc.nodes || []).length === 0
 
         let nextDoc
         if (shouldReplace) {
@@ -133,9 +133,10 @@ export function CanvasAiCollaborator({ store }) {
         }
 
         const converted = jsonCanvasToStoreState(nextDoc)
-        state.commitTransaction(snapshotBefore)
-        state.setNodes(converted.nodes)
-        state.setEdges(converted.edges)
+        state.applyDocumentUpdate(converted.nodes, converted.edges, {
+            recordHistory: true,
+            clearSelection: shouldReplace,
+        })
         setTimeout(() => fitView({ padding: 0.2, duration: 400 }), 60)
         const zh = (document.documentElement.getAttribute('lang') || 'zh-TW').startsWith('zh')
         window.showToast?.(zh ? '已更新 Canvas 畫布卡片' : 'Canvas updated with AI cards')
@@ -148,10 +149,11 @@ export function CanvasAiCollaborator({ store }) {
 
     return (
         <DiagramAiDock
-            dockClassName="is-canvas-dock"
+            dockClassName={selectedNodeIds.length >= 2 ? 'is-canvas-dock has-selection-toolbar' : 'is-canvas-dock'}
             isEdit={isEdit}
             isEmpty={isEmpty}
             editorFormat="canvas"
+            scopeMode={scopeMode}
             chips={chips}
             scopeLabel={scopeLabel}
             onCycleScope={isEmpty ? undefined : () => setScopeMode(m => (m === 'insert' ? 'replace' : 'insert'))}

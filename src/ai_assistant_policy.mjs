@@ -19,6 +19,12 @@ export const AI_BLOCK_GENERATION_SYSTEM_PROMPT = [
     AI_BLOCK_FORMAT_CONSTRAINT,
 ].join(' ')
 
+export const AI_MARKDOWN_GENERATION_SYSTEM_PROMPT = [
+    'You are an intelligent collaborative writing assistant inside a Markdown document editor.',
+    'Generate clear, well-structured GitHub-Flavored Markdown content that directly fulfills the user prompt (such as outlines, meeting notes, action plans, checklists, summaries, or tables).',
+    'Match the language of the user prompt unless asked otherwise. Output only the final Markdown with no conversational preamble.',
+].join(' ')
+
 export const AI_CANVAS_SYSTEM_PROMPT = [
     'You are an expert 2D diagram and knowledge-map architect creating JSON Canvas 1.0 documents.',
     'Output ONLY a single JSON object with keys "nodes" (array) and "edges" (array), with no Markdown fences or explanation.',
@@ -41,6 +47,28 @@ export const AI_WHITEBOARD_SYSTEM_PROMPT = [
 
 const CANVAS_SIDES = new Set(['top', 'right', 'bottom', 'left'])
 const WHITEBOARD_TYPES = new Set(['rectangle', 'ellipse', 'diamond', 'text', 'arrow', 'line'])
+const CANVAS_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$|^[1-6]$/
+const WHITEBOARD_HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
+const WHITEBOARD_NAMED_COLORS = new Set([
+    'transparent', 'black', 'white', 'gray', 'grey', 'red', 'orange', 'yellow',
+    'green', 'blue', 'indigo', 'violet', 'purple', 'pink', 'cyan', 'teal',
+    'brown', 'lime', 'navy', 'silver', 'maroon', 'olive', 'aqua', 'fuchsia',
+    'coral', 'gold',
+])
+
+function validateCanvasColor(value) {
+    if (typeof value !== 'string') return ''
+    const trimmed = value.trim()
+    return CANVAS_COLOR_RE.test(trimmed) ? trimmed : ''
+}
+
+function validateWhiteboardColor(value) {
+    if (typeof value !== 'string') return ''
+    const trimmed = value.trim()
+    if (WHITEBOARD_HEX_COLOR_RE.test(trimmed)) return trimmed
+    if (WHITEBOARD_NAMED_COLORS.has(trimmed.toLowerCase())) return trimmed.toLowerCase()
+    return ''
+}
 
 function stripJsonFence(raw) {
     return String(raw || '').trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1').trim()
@@ -70,7 +98,8 @@ export function normalizeAiCanvasGraph(raw) {
         const width = Number.isFinite(Number(n.width)) && Number(n.width) >= 80 ? Math.min(1600, Math.round(Number(n.width))) : (type === 'group' ? 640 : 280)
         const height = Number.isFinite(Number(n.height)) && Number(n.height) >= 60 ? Math.min(1600, Math.round(Number(n.height))) : (type === 'group' ? 420 : 150)
         const out = { id, type, x, y, width, height }
-        if (typeof n.color === 'string' && n.color.trim()) out.color = n.color.trim().slice(0, 32)
+        const validColor = validateCanvasColor(n.color)
+        if (validColor) out.color = validColor
         if (type === 'group') {
             if (typeof n.label === 'string') out.label = n.label.slice(0, 400)
         } else {
@@ -124,9 +153,10 @@ export function normalizeAiWhiteboardSkeleton(raw) {
     for (let i = 0; i < Math.min(rawList.length, 120); i++) {
         const el = rawList[i]
         if (!el || typeof el !== 'object' || !WHITEBOARD_TYPES.has(el.type)) continue
-        let id = typeof el.id === 'string' && el.id.trim() ? el.id.trim().slice(0, 64) : `wb-ai-${i + 1}`
-        while (seenIds.has(id)) id = `${id}-${i + 1}`
-        seenIds.add(id)
+        const baseId = typeof el.id === 'string' && el.id.trim() ? el.id.trim().slice(0, 64) : `wb-ai-${i + 1}`
+        let id = baseId
+        let suffix = 2
+        while (seenIds.has(id)) id = `${baseId}-${suffix++}`
         const out = {
             id,
             type: el.type,
@@ -138,12 +168,15 @@ export function normalizeAiWhiteboardSkeleton(raw) {
             if (!textVal.trim()) continue
             out.text = textVal.slice(0, 4000)
             if (Number.isFinite(Number(el.fontSize))) out.fontSize = Math.min(64, Math.max(12, Math.round(Number(el.fontSize))))
-            if (typeof el.strokeColor === 'string' && el.strokeColor.trim()) out.strokeColor = el.strokeColor.trim().slice(0, 32)
+            const strokeColor = validateWhiteboardColor(el.strokeColor)
+            if (strokeColor) out.strokeColor = strokeColor
         } else {
             out.width = Number.isFinite(Number(el.width)) ? Math.round(Number(el.width)) : (el.type === 'arrow' || el.type === 'line' ? 120 : 200)
             out.height = Number.isFinite(Number(el.height)) ? Math.round(Number(el.height)) : (el.type === 'arrow' || el.type === 'line' ? 0 : 90)
-            if (typeof el.strokeColor === 'string' && el.strokeColor.trim()) out.strokeColor = el.strokeColor.trim().slice(0, 32)
-            if (typeof el.backgroundColor === 'string' && el.backgroundColor.trim()) out.backgroundColor = el.backgroundColor.trim().slice(0, 32)
+            const strokeColor = validateWhiteboardColor(el.strokeColor)
+            if (strokeColor) out.strokeColor = strokeColor
+            const backgroundColor = validateWhiteboardColor(el.backgroundColor)
+            if (backgroundColor) out.backgroundColor = backgroundColor
             if (el.label && typeof el.label === 'object' && typeof el.label.text === 'string' && el.label.text.trim()) {
                 out.label = { text: el.label.text.trim().slice(0, 1000) }
             }
@@ -152,12 +185,16 @@ export function normalizeAiWhiteboardSkeleton(raw) {
                 if (el.end && typeof el.end.id === 'string' && el.end.id.trim()) out.end = { id: el.end.id.trim().slice(0, 64) }
             }
         }
+        seenIds.add(id)
         elements.push(out)
     }
     if (!elements.length) return null
+    const keptBindableIds = new Set(
+        elements.filter(e => e.type !== 'arrow' && e.type !== 'line').map(e => e.id)
+    )
     for (const el of elements) {
-        if (el.start?.id && !seenIds.has(el.start.id)) delete el.start
-        if (el.end?.id && !seenIds.has(el.end.id)) delete el.end
+        if (el.start?.id && !keptBindableIds.has(el.start.id)) delete el.start
+        if (el.end?.id && !keptBindableIds.has(el.end.id)) delete el.end
     }
     return { elements }
 }

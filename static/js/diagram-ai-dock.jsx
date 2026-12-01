@@ -1,33 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-
-const TRANSLATE_PRESETS = [
-    { zh: '英文', en: 'English' },
-    { zh: '繁體中文', en: 'Traditional Chinese' },
-    { zh: '日文', en: 'Japanese' },
-]
-
-async function callDiagramAiFormat(payload, isActive) {
-    if (typeof window.__requestAiEdit === 'function') {
-        return window.__requestAiEdit(payload, isActive)
-    }
-    const path = window.APP_STATE?.path || ''
-    const response = await fetch('/' + encodeURIComponent(path) + '/ai-format', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-    })
-    const json = await response.json()
-    if (!response.ok || json?.err !== 0 || !json?.data) {
-        throw new Error(json?.msg || 'AI request failed')
-    }
-    return json.data
-}
-
+import {
+    TRANSLATE_PRESETS,
+    callAiFormatEndpoint,
+    formatAiDockError,
+    getShortcutBadgeLabel,
+    isModalBlockingShortcut,
+} from './ai-dock-shared.mjs'
 export function DiagramAiDock({
     dockClassName = '',
     isEdit = true,
     isEmpty = false,
     editorFormat,
+    scopeMode = 'insert',
     chips = [],
     scopeLabel = '',
     onCycleScope,
@@ -49,6 +33,7 @@ export function DiagramAiDock({
     const [turns, setTurns] = useState([])
     const [questionState, setQuestionState] = useState(null)
     const [proposal, setProposal] = useState('')
+    const [proposalMeta, setProposalMeta] = useState({ mode: 'generate', scope: 'insert' })
     const [isZh, setIsZh] = useState(() => {
         if (typeof document === 'undefined') return true
         return (document.documentElement.getAttribute('lang') || window.APP_STATE?.lang || 'zh-TW').startsWith('zh')
@@ -62,19 +47,17 @@ export function DiagramAiDock({
             const zh = (document.documentElement.getAttribute('lang') || window.APP_STATE?.lang || 'zh-TW').startsWith('zh')
             setIsZh(zh)
         }
-        window.addEventListener('cf-notepad-lang-change', syncLang)
         const observer = new MutationObserver(syncLang)
         observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
-        return () => {
-            window.removeEventListener('cf-notepad-lang-change', syncLang)
-            observer.disconnect()
-        }
+        return () => observer.disconnect()
     }, [])
 
     useEffect(() => {
         if (!isEdit) return
         const onKeyDown = event => {
-            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'j' && !event.shiftKey && !event.altKey) {
+            if (event.repeat) return
+            if ((event.metaKey || event.ctrlKey) && event.key?.toLowerCase() === 'j' && !event.shiftKey && !event.altKey) {
+                if (isModalBlockingShortcut()) return
                 event.preventDefault()
                 setUserToggled(prev => {
                     const next = !(prev !== null ? prev : isEmpty)
@@ -97,8 +80,8 @@ export function DiagramAiDock({
         setTurns([])
         setQuestionState(null)
         setProposal('')
+        setProposalMeta({ mode: 'generate', scope: 'insert' })
     }, [])
-
     const runAi = useCallback(async ({ mode = 'generate', promptText = '', translateLang = '', resetTurns = false }) => {
         if (pending) return
         const basePrompt = String(promptText || instruction).trim()
@@ -118,7 +101,18 @@ export function DiagramAiDock({
         setStatusText(isZh ? 'AI 正在繪製結構與內容…' : 'AI is designing the diagram…')
 
         try {
-            const contextText = String(getContextText?.() || '')
+            const contextText = String(getContextText?.(mode) || '')
+            if (mode === 'translate' && editorFormat === 'whiteboard') {
+                try {
+                    const parsedCtx = JSON.parse(contextText)
+                    if (!Array.isArray(parsedCtx?.elements) || parsedCtx.elements.length === 0) {
+                        setErrorText(isZh ? '白板目前沒有可翻譯的文字元素。' : 'No text elements found on the whiteboard to translate.')
+                        setStatusText('')
+                        setPending(false)
+                        return
+                    }
+                } catch {}
+            }
             const payload = {
                 text: contextText,
                 mode,
@@ -127,7 +121,7 @@ export function DiagramAiDock({
                 ...(mode === 'edit' || mode === 'generate' ? { conversation: currentTurns.slice(-6) } : {}),
                 ...(mode === 'translate' ? { targetLanguage: translateLang || targetLanguage, bilingual: false } : {}),
             }
-            const data = await callDiagramAiFormat(payload, isActive)
+            const data = await callAiFormatEndpoint(payload, isActive)
             if (!isActive()) return
             if (!data) {
                 setStatusText(isZh ? '已取消安全驗證，請再試一次。' : 'Verification canceled. Try again.')
@@ -144,6 +138,10 @@ export function DiagramAiDock({
                 setTurns(prev => [...(resetTurns ? [] : prev), { instruction: recorded, type: 'proposal', reply: data.result }])
                 setQuestionState(null)
                 setProposal(data.result)
+                setProposalMeta({
+                    mode,
+                    scope: data.scope || (mode === 'generate' ? 'insert' : 'document'),
+                })
                 setStatusText(isZh ? '已產生草稿，預覽後即可套用' : 'Draft ready to preview and apply')
             } else {
                 throw new Error('Invalid AI response')
@@ -151,9 +149,12 @@ export function DiagramAiDock({
             setInstruction('')
         } catch (error) {
             if (!isActive()) return
-            setErrorText(error?.message === 'Request timeout'
-                ? (isZh ? 'AI 回應逾時，請再試一次。' : 'AI request timed out. Try again.')
-                : (isZh ? 'AI 暫時無法產生有效結構，請換個說法再試。' : 'AI could not generate a valid diagram. Try refining your prompt.'))
+            setErrorText(formatAiDockError(
+                error,
+                isZh,
+                'AI 暫時無法產生有效結構，請換個說法再試。',
+                'AI could not generate a valid diagram. Try refining your prompt.'
+            ))
             setStatusText('')
         } finally {
             if (isActive()) setPending(false)
@@ -177,7 +178,7 @@ export function DiagramAiDock({
                 >
                     <span className="david-blocknote-ai-sparkle" aria-hidden="true">✦</span>
                     <span>{isZh ? 'AI 協作' : 'AI Assist'}</span>
-                    <kbd>⌘J</kbd>
+                    <kbd>{getShortcutBadgeLabel()}</kbd>
                 </button>
             </div>
         )
@@ -201,7 +202,7 @@ export function DiagramAiDock({
                             {questionState.options.length > 0 && (
                                 <div className="david-blocknote-ai-question-options">
                                     {questionState.options.map(option => (
-                                        <button key={option} type="button" className="david-blocknote-ai-chip" disabled={pending} onClick={() => runAi({ mode: 'generate', promptText: option })}>
+                                        <button key={option} type="button" className="david-blocknote-ai-chip" disabled={pending} onClick={() => runAi({ mode: isEmpty || scopeMode === 'insert' ? 'generate' : 'edit', promptText: option })}>
                                             {option}
                                         </button>
                                     ))}
@@ -228,7 +229,7 @@ export function DiagramAiDock({
                                         className="david-blocknote-ai-btn is-primary"
                                         onClick={() => {
                                             try {
-                                                onApply?.(proposal)
+                                                onApply?.(proposal, proposalMeta)
                                                 resetSession()
                                                 setUserToggled(false)
                                             } catch (err) {
@@ -236,7 +237,13 @@ export function DiagramAiDock({
                                             }
                                         }}
                                     >
-                                        {isZh ? applyLabelZh : applyLabelEn}
+                                        {proposalMeta.mode === 'translate'
+                                            ? (editorFormat === 'whiteboard'
+                                                ? (isZh ? '就地更新文字' : 'Update text')
+                                                : (isZh ? '取代並套用翻譯' : 'Replace with translation'))
+                                            : ((proposalMeta.mode === 'edit' || proposalMeta.scope === 'document') && !isEmpty && scopeMode === 'insert'
+                                                ? (isZh ? '取代並套用' : 'Replace & apply')
+                                                : (isZh ? applyLabelZh : applyLabelEn))}
                                     </button>
                                 </div>
                             </footer>
@@ -251,7 +258,7 @@ export function DiagramAiDock({
                     {TRANSLATE_PRESETS.map(item => {
                         const val = isZh ? item.zh : item.en
                         return (
-                            <button key={val} type="button" className={`david-blocknote-ai-subchip ${targetLanguage === val ? 'is-active' : ''}`} onClick={() => setTargetLanguage(val)}>
+                            <button key={val} type="button" className={`david-blocknote-ai-subchip ${targetLanguage === val ? 'is-active' : ''}`} aria-pressed={targetLanguage === val} onClick={() => setTargetLanguage(val)}>
                                 {val}
                             </button>
                         )
@@ -262,6 +269,7 @@ export function DiagramAiDock({
                         value={targetLanguage}
                         onChange={e => setTargetLanguage(e.target.value)}
                         placeholder={isZh ? '其他語言' : 'Other'}
+                        aria-label={isZh ? '翻譯目標語言' : 'Target language'}
                     />
                     <button
                         type="button"
@@ -283,6 +291,7 @@ export function DiagramAiDock({
                         key={chip.id}
                         type="button"
                         className={`david-blocknote-ai-chip ${chip.id === 'translate' && showTranslate ? 'is-active' : ''}`}
+                        aria-pressed={chip.id === 'translate' ? showTranslate : undefined}
                         disabled={pending}
                         onClick={() => {
                             if (chip.id === 'translate') {
@@ -317,7 +326,7 @@ export function DiagramAiDock({
                 onSubmit={e => {
                     e.preventDefault()
                     if (!instruction.trim() || pending) return
-                    runAi({ mode: isEmpty ? 'generate' : 'edit', promptText: instruction })
+                    runAi({ mode: isEmpty || scopeMode === 'insert' ? 'generate' : 'edit', promptText: instruction })
                 }}
             >
                 <button

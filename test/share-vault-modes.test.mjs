@@ -702,3 +702,108 @@ test('Seal timelock converts naive datetime using selected timezone accurately',
         globalThis.SCN_SALT = prevSalt
     }
 })
+
+test('Seal timezone & SSR helpers validate calendar overflow, year < 100, DST gaps, invalid TZ, and non-UTC runtime formatting', async () => {
+    const { zonedDatetimeToUnixSeconds, parseUnlockTimestamp, formatUtcTimestamp } = await import('../src/note_meta.js')
+    const { ShareTimeLocked, ShareDeadmanLocked } = await import('../src/templates/pages.js')
+    const { HTML } = await import('../src/templates/base.js')
+
+    // 1. Calendar and clock field overflow must return 0 (no silent rollover)
+    assert.equal(zonedDatetimeToUnixSeconds('2026-02-31T12:00:00', 'UTC'), 0)
+    assert.equal(zonedDatetimeToUnixSeconds('2025-02-29T12:00:00', 'UTC'), 0)
+    assert.equal(zonedDatetimeToUnixSeconds('2026-13-40T12:00:00', 'UTC'), 0)
+    assert.equal(zonedDatetimeToUnixSeconds('2026-12-01T99:99:99', 'UTC'), 0)
+    assert.equal(zonedDatetimeToUnixSeconds('2026-12-01T24:00:00', 'UTC'), 0)
+    assert.equal(parseUnlockTimestamp('2026-02-31T12:00:00', 'Asia/Taipei'), 0)
+
+    // 2. Year 0001..0099 must not map to 1901..1999
+    assert.ok(zonedDatetimeToUnixSeconds('0099-12-01T12:00:00', 'UTC') < 0)
+    assert.equal(parseUnlockTimestamp('0099-12-01T12:00:00', 'UTC'), 0)
+
+    // 3. Optional milliseconds supported
+    const expectedSec = Math.floor(Date.UTC(2026, 11, 1, 4, 0, 0) / 1000)
+    assert.equal(zonedDatetimeToUnixSeconds('2026-12-01T12:00:00.250', 'Asia/Taipei'), expectedSec)
+    assert.equal(parseUnlockTimestamp('2026-12-01T12:00:00.250Z'), Math.floor(Date.UTC(2026, 11, 1, 12, 0, 0) / 1000))
+
+    // 4. DST spring-forward nonexistent wall-clock time (2026-03-08 02:30 America/New_York) returns 0
+    assert.equal(zonedDatetimeToUnixSeconds('2026-03-08T02:30:00', 'America/New_York'), 0)
+    assert.equal(parseUnlockTimestamp('2026-03-08T02:30:00', 'America/New_York'), 0)
+    // Valid post-jump time works
+    assert.equal(zonedDatetimeToUnixSeconds('2026-03-08T03:30:00', 'America/New_York'), Math.floor(Date.UTC(2026, 2, 8, 7, 30, 0) / 1000))
+
+    // 5. Naive datetime with invalid timezone must not fall back to local TZ Date.parse
+    assert.equal(parseUnlockTimestamp('2026-12-01T12:00:00', 'Invalid/Timezone'), 0)
+
+    // 6. formatUtcTimestamp is safe against invalid/out-of-range inputs and independent of process TZ
+    assert.equal(formatUtcTimestamp(expectedSec), '2026-12-01 04:00:00 UTC')
+    assert.equal(formatUtcTimestamp('not-a-number'), '')
+    assert.equal(formatUtcTimestamp(1e20), '')
+
+    const prevTz = process.env.TZ
+    process.env.TZ = 'Asia/Taipei'
+    try {
+        const tlHtml = ShareTimeLocked({ lang: 'en-US', shareId: 's1', ext: { shareUnlockAt: expectedSec } })
+        assert.match(tlHtml, /2026-12-01 04:00:00 UTC/)
+        const dmHtml = ShareDeadmanLocked({ lang: 'en-US', shareId: 's2', ext: { sharePulseDueAt: expectedSec } })
+        assert.match(dmHtml, /2026-12-01 04:00:00 UTC/)
+        // Out-of-range shareUnlockAt in base.js author banner never throws RangeError
+        const safeBanner = HTML({
+            lang: 'en-US',
+            isEdit: false,
+            shareId: 's3',
+            ext: { sharePath: 's3', isAuthor: true, shareMode: 'timelock', shareUnlockAt: 'bad-ts' },
+        })
+        assert.match(safeBanner, /share-author-preview-banner/)
+    } finally {
+        if (prevTz === undefined) delete process.env.TZ
+        else process.env.TZ = prevTz
+    }
+
+    // 7. POST /:path/setting clears stale shareUnlockTimezone when switching to shareUnlockIn or invalid TZ
+    const kvStore = new Map()
+    const prevNotes = globalThis.NOTES
+    const prevDriver = globalThis.SCN_STORAGE_DRIVER
+    const prevSalt = globalThis.SCN_SALT
+    const mockNotes = {
+        get: async k => kvStore.get(k)?.value ?? null,
+        put: async (k, v, options = {}) => kvStore.set(k, { value: v, metadata: options.metadata || {} }),
+        delete: async k => kvStore.delete(k),
+        getWithMetadata: async k => {
+            const item = kvStore.get(k)
+            return item ? { value: item.value, metadata: item.metadata } : { value: null, metadata: null }
+        },
+    }
+    globalThis.NOTES = mockNotes
+    globalThis.SCN_STORAGE_DRIVER = 'kv'
+    globalThis.SCN_SALT = 'test-salt'
+    const env = { NOTES: mockNotes, SCN_STORAGE_DRIVER: 'kv', SCN_SALT: 'test-salt' }
+    try {
+        const { default: worker } = await import('../src/index.js')
+        await worker.fetch(new Request('https://wiki.david888.com/tz-clear-test/setting', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                sealMode: 'timelock',
+                shareMode: 'timelock',
+                sealUnlockAt: '2026-12-01T12:00:00',
+                sealUnlockTimezone: 'Asia/Taipei',
+            }),
+        }), env, { waitUntil: () => {} })
+        assert.equal(kvStore.get('tz-clear-test').metadata.shareUnlockTimezone, 'Asia/Taipei')
+
+        await worker.fetch(new Request('https://wiki.david888.com/tz-clear-test/setting', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                sealMode: 'timelock',
+                shareMode: 'timelock',
+                shareUnlockIn: '1d',
+            }),
+        }), env, { waitUntil: () => {} })
+        assert.equal(kvStore.get('tz-clear-test').metadata.shareUnlockTimezone, undefined)
+    } finally {
+        globalThis.NOTES = prevNotes
+        globalThis.SCN_STORAGE_DRIVER = prevDriver
+        globalThis.SCN_SALT = prevSalt
+    }
+})

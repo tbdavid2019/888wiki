@@ -316,3 +316,78 @@ test('POST /:path/ai-format generates validated JSON Canvas graphs and Excalidra
     assert.equal(parsedWb.elements[1].start.id, 's1')
     assert.equal(parsedWb.elements[1].end, undefined)
 })
+
+test('POST /:path/ai-format enforces instruction/text caps, editorFormat allowlist, markdown prompt, and diagram selection isolation', async () => {
+    let capturedMessages = null
+    const env = {
+        AI: {
+            run: async (_model, { messages }) => {
+                capturedMessages = messages
+                return { response: '# Markdown Note\n\nGenerated content.' }
+            },
+        },
+    }
+    const ctx = { waitUntil: () => {} }
+
+    // 1. Overlong instruction rejected even without conversation
+    const resLongInstr = await worker.fetch(new Request('https://wiki.david888.com/cap-note/ai-format', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: '', mode: 'generate', instruction: 'a'.repeat(8001) }),
+    }), env, ctx)
+    assert.equal(resLongInstr.status, 400)
+
+    // 2. Overlong text rejected
+    const resLongText = await worker.fetch(new Request('https://wiki.david888.com/cap-note/ai-format', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'x'.repeat(200001), mode: 'format' }),
+    }), env, ctx)
+    assert.equal(resLongText.status, 400)
+
+    // 3. Unknown editorFormat rejected
+    const resBadFmt = await worker.fetch(new Request('https://wiki.david888.com/cap-note/ai-format', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'hello', mode: 'format', editorFormat: 'spreadsheet' }),
+    }), env, ctx)
+    assert.equal(resBadFmt.status, 400)
+
+    // 4. Markdown generate uses Markdown prompt instead of Block prompt
+    const resMdGen = await worker.fetch(new Request('https://wiki.david888.com/cap-note/ai-format', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: '', mode: 'generate', editorFormat: 'markdown', instruction: 'Write an outline' }),
+    }), env, ctx)
+    assert.equal(resMdGen.status, 200)
+    assert.match(capturedMessages[0].content, /Markdown document editor/)
+    assert.doesNotMatch(capturedMessages[0].content, /structured Block editor/)
+
+    // 5. Diagram format ignores selectionStart/selectionEnd (does not slice JSON)
+    const canvasText = JSON.stringify({
+        nodes: [{ id: 'n1', type: 'text', x: 0, y: 0, width: 200, height: 100, text: 'Hello' }],
+        edges: [],
+    })
+    const resCanvasSel = await worker.fetch(new Request('https://wiki.david888.com/cap-note/ai-format', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            text: canvasText,
+            mode: 'translate',
+            editorFormat: 'canvas',
+            targetLanguage: 'Traditional Chinese',
+            selectionStart: 0,
+            selectionEnd: 10,
+        }),
+    }), {
+        AI: {
+            run: async (_m, { messages }) => {
+                capturedMessages = messages
+                return { response: JSON.stringify({ nodes: [{ id: 'n1', type: 'text', x: 0, y: 0, width: 200, height: 100, text: '你好' }], edges: [] }) }
+            },
+        },
+    }, ctx)
+    assert.equal(resCanvasSel.status, 200)
+    assert.doesNotMatch(capturedMessages[1].content, /Selected text to translate/)
+    assert.match(capturedMessages[1].content, /Full note:/)
+})

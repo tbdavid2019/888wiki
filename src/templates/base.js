@@ -10,14 +10,14 @@ import { getBaseCss } from '../styles/base.css.js'
 import { getEditorCss } from '../styles/editor.css.js'
 import { getMarkdownCss } from '../styles/markdown.css.js'
 import { AUTOSAVE_IDLE_MS } from '../save_policy.mjs'
-import { resolveAnnotationsEnabled, resolveEditorFormat, isCanvasContent, formatShareRemainingTime, isBurnProtected, safeJsonForInlineScript } from '../note_meta.js'
+import { resolveAnnotationsEnabled, resolveEditorFormat, isCanvasContent, formatShareRemainingTime, isBurnProtected, safeJsonForInlineScript, formatUtcTimestamp } from '../note_meta.js'
 
 const PUBLIC_ICON_SVG_URL = '/icon.svg'
 const PUBLIC_ICON_PNG_URL = '/icon.png'
 const DEFAULT_OG_SITE_NAME = 'DAVID888 WIKI'
 const WEB_AWESOME_VERSION = '3.10.0'
 
-const escapeHtml = value => String(value || '')
+const escapeHtml = value => String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -459,9 +459,9 @@ ${getShareFontBodyCss()}
                             <div class="share-author-preview-banner">
                                 <span class="author-banner-badge">👑 ${
                                     ext.shareMode === 'timelock'
-                                        ? escapeHtml(SUPPORTED_LANG[lang].authorTimeLockPreview || 'Time-Locked Capsule Preview: unlocks at {time}').replace('{time}', ext.shareUnlockAt ? `<span class="seal-local-time" data-timestamp="${escapeHtml(ext.shareUnlockAt)}">${escapeHtml(new Date(ext.shareUnlockAt * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC')}</span>` : '')
+                                        ? escapeHtml(SUPPORTED_LANG[lang].authorTimeLockPreview || 'Time-Locked Capsule Preview: unlocks at {time}').replace('{time}', (() => { const formatted = formatUtcTimestamp(ext.shareUnlockAt); return formatted ? `<span class="seal-local-time" data-timestamp="${escapeHtml(ext.shareUnlockAt)}">${escapeHtml(formatted)}</span>` : '' })())
                                         : ext.shareMode === 'deadman'
-                                        ? escapeHtml(SUPPORTED_LANG[lang].authorDeadmanPreview || "Dead Man's Switch Preview: next pulse due {time}").replace('{time}', ext.sharePulseDueAt ? `<span class="seal-local-time" data-timestamp="${escapeHtml(ext.sharePulseDueAt)}">${escapeHtml(new Date(ext.sharePulseDueAt * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC')}</span>` : '')
+                                        ? escapeHtml(SUPPORTED_LANG[lang].authorDeadmanPreview || "Dead Man's Switch Preview: next pulse due {time}").replace('{time}', (() => { const formatted = formatUtcTimestamp(ext.sharePulseDueAt); return formatted ? `<span class="seal-local-time" data-timestamp="${escapeHtml(ext.sharePulseDueAt)}">${escapeHtml(formatted)}</span>` : '' })())
                                         : escapeHtml(SUPPORTED_LANG[lang].authorPreviewNotice || 'Author Preview')
                                 }</span>
                                 ${ext.shareExpiresAt ? `<span class="author-banner-time">⏳ ${formatShareRemainingTime(ext.shareExpiresAt, lang)}</span>` : ''}
@@ -554,7 +554,7 @@ ${getShareFontBodyCss()}
                                 <div id="editor-line-mirror" class="editor-line-mirror" aria-hidden="true"></div>
                                 <div id="editor-line-numbers" class="editor-line-numbers" aria-hidden="true"></div>
                                 <textarea id="contents" class="contents" spellcheck="false" aria-label="${lang === 'zh-TW' ? '筆記內文編輯區' : 'Note content editor'}" placeholder="${SUPPORTED_LANG[lang].emptyPH}">${escapeHtml(content)}</textarea>
-                                ${isEdit && !isBlockDocument ? '<div id="editor-welcome" class="editor-welcome" aria-hidden="true" hidden></div><div id="md-ai-dock"></div>' : ''}
+                                ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument ? '<div id="editor-welcome" class="editor-welcome" aria-hidden="true" hidden></div>' : ''}${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument && (ext.mode || 'md') === 'md' ? '<div id="md-ai-dock"></div>' : ''}
                             </div>
                             <div id="editor-status" class="editor-status" aria-live="polite"></div>
                         </div>`) : '<textarea id="contents" class="contents hide" spellcheck="false">' + textareaContent + '</textarea>')))}
@@ -3232,7 +3232,11 @@ ${getShareFontBodyCss()}
                 headers['cf-turnstile-response'] = token
                 response = await send()
             }
-            if (response.err !== 0 || !response.data) throw new Error(response.msg || 'Invalid AI response')
+            if (response.err !== 0 || !response.data) {
+                const err = new Error(response.msg || 'Invalid AI response')
+                err.code = response.err
+                throw err
+            }
             markTurnstileCleared()
             return response.data
         }
@@ -6409,6 +6413,9 @@ ${getShareFontBodyCss()}
             for (const part of parts) {
                 if (part.type !== 'literal') map[part.type] = Number(part.value);
             }
+            const dt = new Date(0);
+            dt.setUTCFullYear(map.year, map.month - 1, map.day);
+            dt.setUTCHours(map.hour, map.minute, map.second, 0);
             return {
                 year: map.year,
                 month: map.month,
@@ -6416,7 +6423,7 @@ ${getShareFontBodyCss()}
                 hour: map.hour,
                 minute: map.minute,
                 second: map.second,
-                utcMs: Date.UTC(map.year, map.month - 1, map.day, map.hour, map.minute, map.second),
+                utcMs: dt.getTime(),
             };
         };
 
@@ -6447,25 +6454,46 @@ ${getShareFontBodyCss()}
 
         const zonedDatetimeToUnixSeconds = (datetimeStr, timeZone) => {
             const trimmed = String(datetimeStr || '').trim();
-            const match = trimmed.match(/^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})(?::(\\d{2}))?$/);
+            const match = trimmed.match(/^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.\\d{1,3})?)?$/);
             if (!match) {
-                const parsedMs = Date.parse(trimmed);
-                return Number.isFinite(parsedMs) && parsedMs > 0 ? Math.floor(parsedMs / 1000) : 0;
+                if (/(?:Z|[+-]\\d{2}:?\\d{2}|GMT|UTC)$/i.test(trimmed)) {
+                    const parsedMs = Date.parse(trimmed);
+                    return Number.isFinite(parsedMs) && parsedMs > 0 ? Math.floor(parsedMs / 1000) : 0;
+                }
+                return 0;
             }
             if (!isValidClientTimeZone(timeZone)) {
-                const parsedMs = new Date(trimmed).getTime();
-                return Number.isFinite(parsedMs) && parsedMs > 0 ? Math.floor(parsedMs / 1000) : 0;
+                return 0;
             }
-            const targetWallUtcMs = Date.UTC(
-                Number(match[1]),
-                Number(match[2]) - 1,
-                Number(match[3]),
-                Number(match[4]),
-                Number(match[5]),
-                Number(match[6] || '0')
-            );
+            const y = Number(match[1]);
+            const m = Number(match[2]);
+            const d = Number(match[3]);
+            const hr = Number(match[4]);
+            const min = Number(match[5]);
+            const sec = Number(match[6] || '0');
+            if (y < 1 || m < 1 || m > 12 || d < 1 || d > 31 || hr < 0 || hr > 23 || min < 0 || min > 59 || sec < 0 || sec > 59) {
+                return 0;
+            }
+            const checkDt = new Date(0);
+            checkDt.setUTCFullYear(y, m - 1, d);
+            checkDt.setUTCHours(hr, min, sec, 0);
+            const targetWallUtcMs = checkDt.getTime();
+            if (
+                Number.isNaN(targetWallUtcMs)
+                || checkDt.getUTCFullYear() !== y
+                || checkDt.getUTCMonth() !== m - 1
+                || checkDt.getUTCDate() !== d
+                || checkDt.getUTCHours() !== hr
+                || checkDt.getUTCMinutes() !== min
+                || checkDt.getUTCSeconds() !== sec
+            ) {
+                return 0;
+            }
             const firstPassMs = targetWallUtcMs - (getTimeZoneWallClockParts(targetWallUtcMs, timeZone).utcMs - targetWallUtcMs);
             const secondPassMs = targetWallUtcMs - (getTimeZoneWallClockParts(firstPassMs, timeZone).utcMs - firstPassMs);
+            if (getTimeZoneWallClockParts(secondPassMs, timeZone).utcMs !== targetWallUtcMs) {
+                return 0;
+            }
             return Math.floor(secondPassMs / 1000);
         };
 
@@ -6525,8 +6553,8 @@ ${getShareFontBodyCss()}
                 return;
             }
             const unixSec = zonedDatetimeToUnixSeconds(val, selectedTz);
-            if (!unixSec) {
-                previewEl.textContent = '';
+            if (!unixSec || unixSec <= 0) {
+                previewEl.textContent = isZh ? '無效或不存在的時區本地時間（例如夏令時跳時）' : 'Invalid or nonexistent local time in selected timezone';
                 return;
             }
             const dt = new Date(unixSec * 1000);
@@ -6597,7 +6625,8 @@ ${getShareFontBodyCss()}
             syncSealModalState();
         };
 
-        const syncSealModalState = () => {
+        const syncSealModalState = (options = {}) => {
+            const resetInputs = options?.resetInputs === true;
             const modal = document.getElementById('vault-presets-modal');
             const isZh = (modal?.querySelector('.vault-pref-lang-btn.is-active')?.getAttribute('data-vault-lang') || APP_STATE.lang) === 'zh-TW';
             const modeSelect = modal ? modal.querySelector('#seal-mode-select') : document.getElementById('seal-mode-select');
@@ -6632,7 +6661,7 @@ ${getShareFontBodyCss()}
 
             if (!modal) return;
 
-            if (modeSelect && (!modeSelect.value || modeSelect.value === 'none' || modeSelect.value === currentMode)) {
+            if (modeSelect && (resetInputs || !modeSelect.value || modeSelect.value === 'none' || modeSelect.value === currentMode)) {
                 modeSelect.value = isSealed ? currentMode : 'none';
             }
 
@@ -6674,10 +6703,10 @@ ${getShareFontBodyCss()}
 
             // Populate form values if empty
             if (activeMode === 'timelock') {
-                initSealTimezoneSelect();
+                initSealTimezoneSelect(resetInputs ? APP_STATE.shareUnlockTimezone : undefined);
                 const selectedTz = getSelectedSealTimeZone();
                 const unlockInput = modal.querySelector('#seal-unlock-at');
-                if (unlockInput && !unlockInput.value) {
+                if (unlockInput && (resetInputs || !unlockInput.value)) {
                     if (APP_STATE.shareUnlockAt) {
                         unlockInput.value = formatDateInTimeZone(new Date(APP_STATE.shareUnlockAt * 1000), selectedTz);
                     } else {
@@ -6687,12 +6716,12 @@ ${getShareFontBodyCss()}
                 updateSealTimezonePreview();
             } else if (activeMode === 'burn') {
                 const maxViewsInput = modal.querySelector('#seal-max-views');
-                if (maxViewsInput && !maxViewsInput.value) {
+                if (maxViewsInput && (resetInputs || !maxViewsInput.value)) {
                     maxViewsInput.value = APP_STATE.shareMaxViews || 1;
                 }
             } else if (activeMode === 'deadman') {
                 const pulseInput = modal.querySelector('#seal-pulse-minutes');
-                if (pulseInput && (!pulseInput.value || pulseInput.value === '10080')) {
+                if (pulseInput && (resetInputs || !pulseInput.value || pulseInput.value === '10080')) {
                     const mins = Math.round((APP_STATE.sharePulseInterval || 604800) / 60);
                     pulseInput.value = mins || 10080;
                 }
@@ -6874,6 +6903,7 @@ ${getShareFontBodyCss()}
                         APP_STATE.sharePulseDueAt = null;
                         APP_STATE.shareExpiresIn = 'none';
                         delete APP_STATE.shareMaxViews;
+                        delete APP_STATE.shareUnlockTimezone;
                     } else if (mode === 'timelock') {
                         APP_STATE.sealMode = 'timelock';
                         APP_STATE.shareMode = 'timelock';
@@ -6942,10 +6972,11 @@ ${getShareFontBodyCss()}
                 e.preventDefault();
                 const modal = document.getElementById('vault-presets-modal');
                 if (modal) {
+                    delete modal.dataset.presetExpires;
                     if (typeof updateVaultModalLanguage === 'function') {
                         updateVaultModalLanguage(APP_STATE.lang || 'zh-TW');
                     }
-                    syncSealModalState();
+                    syncSealModalState({ resetInputs: true });
                     const firstOption = modal.querySelector('.seal-mode-select') || modal.querySelector('.vault-preset-btn');
                     openModal(modal, { initialFocus: firstOption || openPresetsBtn, trigger: openPresetsBtn });
                 }
@@ -7702,7 +7733,7 @@ ${getShareFontBodyCss()}
     ${showPwPrompt ? '<script>passwdPrompt()</script>' : ''}
     <script type="module" src="/js/offline-store.mjs"></script>
     ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument ? '<script type="module" src="/js/markdown-toolbar.mjs?v=20261130embed"></script>' : ''}
-    ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument ? '<script type="module" src="/js/markdown-ai-dock.mjs?v=20261201"></script>' : ''}
+    ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument && (ext.mode || 'md') === 'md' ? '<script type="module" src="/js/markdown-ai-dock.mjs?v=20261201"></script>' : ''}
     ${isEdit && !isWhiteboardDocument ? '<script type="module" src="/js/ocr-client.mjs"></script>' : ''}
     ${isEdit && isBlockDocument ? '<script type="module" src="/js/block-editor.bundle.mjs?v=2.0"></script>' : ''}
     ${isBlockDocument && !isEdit ? '<script type="module" src="/js/block-view.mjs"></script>' : ''}

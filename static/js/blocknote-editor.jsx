@@ -59,11 +59,7 @@ function useBlockNoteLang() {
         const syncLang = () => setLang(resolveBlockNoteLang())
         const observer = new MutationObserver(syncLang)
         observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
-        window.addEventListener('cf-notepad-lang-change', syncLang)
-        return () => {
-            observer.disconnect()
-            window.removeEventListener('cf-notepad-lang-change', syncLang)
-        }
+        return () => observer.disconnect()
     }, [])
 
     return lang

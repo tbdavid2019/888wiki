@@ -806,6 +806,7 @@ html[data-ui-theme="dark"] .david-blocknote-ai-chip {
     .david-blocknote-dialog-card button { min-height: 44px; }
     .david-blocknote-ai-dock { width: calc(100% - 20px); bottom: 12px; }
     .david-blocknote-ai-dock.is-overlay.is-canvas-dock { bottom: 68px; }
+    .david-blocknote-ai-dock.is-overlay.is-canvas-dock.has-selection-toolbar { bottom: 120px; }
     .david-blocknote-ai-dock.is-overlay.is-whiteboard-dock { bottom: 64px; }
     .david-blocknote-ai-chips { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
     .david-blocknote-ai-chips::-webkit-scrollbar { display: none; }

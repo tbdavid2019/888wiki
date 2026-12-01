@@ -253,4 +253,12 @@ test('jsonCanvasAdapter preserves Ameliorate nodeType across deserialization and
     assert.equal(reExported.nodes[1].david888.nodeType, 'solution')
 })
 
+test('resolveColorHex rejects invalid CSS strings and injection payloads', () => {
+    assert.equal(resolveColorHex('url(https://evil.test/x)'), '')
+    assert.equal(resolveColorHex('#fff; background: red'), '')
+    assert.equal(resolveColorHex('rgb(1,2,3)'), '')
+    assert.equal(resolveColorHex('notacolor'), '')
+    assert.equal(resolveColorHex('#abc'), '#abc')
+    assert.equal(resolveColorHex('#11223344'), '#11223344')
+})
 

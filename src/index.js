@@ -134,6 +134,7 @@ import { assertAccountFeatureReady, enforceAccountCsrf, enforceJsonContentType, 
 import {
     AI_BLOCK_FORMAT_CONSTRAINT,
     AI_BLOCK_GENERATION_SYSTEM_PROMPT,
+    AI_MARKDOWN_GENERATION_SYSTEM_PROMPT,
     AI_CANVAS_SYSTEM_PROMPT,
     AI_WHITEBOARD_SYSTEM_PROMPT,
     AI_EDIT_CONVERSATION_PROMPT,
@@ -4710,6 +4711,8 @@ router.post('/:path/setting', async request => {
                             nextMetadata.shareUnlockIn = `${Math.max(1, Math.round((targetSec - dayjs().unix()) / 60))}m`
                             if (isValidTimeZone(effectiveUnlockTimezone)) {
                                 nextMetadata.shareUnlockTimezone = effectiveUnlockTimezone.trim()
+                            } else {
+                                delete nextMetadata.shareUnlockTimezone
                             }
                         }
                     } else if (shareUnlockIn !== undefined || (nextMetadata.shareMode === 'timelock' && !nextMetadata.shareUnlockAt)) {
@@ -4717,6 +4720,7 @@ router.post('/:path/setting', async request => {
                         const unlockSec = parseExpirationSeconds(effectiveUnlockIn) || 86400
                         nextMetadata.shareUnlockIn = effectiveUnlockIn
                         nextMetadata.shareUnlockAt = dayjs().unix() + unlockSec
+                        delete nextMetadata.shareUnlockTimezone
                     }
 
                     const effectivePulseMins = sealPulseMinutes !== undefined ? sealPulseMinutes : sharePulseMinutes
@@ -4915,6 +4919,15 @@ router.post('/:path/ai-format', async (request, { env }) => {
     if (mode !== 'format' && mode !== 'edit' && mode !== 'translate' && mode !== 'generate') {
         return returnJSON(40003, 'Unsupported AI mode', { status: 400 })
     }
+    if (editorFormat !== undefined && editorFormat !== '' && !['markdown', 'block', 'canvas', 'whiteboard'].includes(editorFormat)) {
+        return returnJSON(40003, 'Unsupported editor format', { status: 400 })
+    }
+    if (normalizedText.length > 200000) {
+        return returnJSON(40004, 'Document text is too long', { status: 400 })
+    }
+    if (userInstruction.length > 8000) {
+        return returnJSON(40004, 'AI instruction is too long', { status: 400 })
+    }
 
     if (mode === 'generate') {
         if (!userInstruction) {
@@ -4929,7 +4942,11 @@ router.post('/:path/ai-format', async (request, { env }) => {
         return returnJSON(40005, 'A target language is required for translation', { status: 400 })
     }
 
-    const hasSelection = (mode === 'format' || mode === 'edit' || mode === 'translate')
+    const isCanvasFormat = editorFormat === 'canvas'
+    const isWhiteboardFormat = editorFormat === 'whiteboard'
+    const isDiagramFormat = isCanvasFormat || isWhiteboardFormat
+    const hasSelection = !isDiagramFormat
+        && (mode === 'format' || mode === 'edit' || mode === 'translate')
         && Number.isInteger(selectionStart)
         && Number.isInteger(selectionEnd)
         && selectionStart >= 0
@@ -4938,12 +4955,9 @@ router.post('/:path/ai-format', async (request, { env }) => {
     const aiMode = mode === 'edit' && !userInstruction ? 'format' : mode
     const hasConversation = (aiMode === 'edit' || aiMode === 'generate') && conversation !== undefined
     const turns = hasConversation ? normalizeAiEditConversation(conversation) : []
-    if (hasConversation && (!turns || userInstruction.length > 8000)) {
+    if (hasConversation && !turns) {
         return returnJSON(40004, 'Invalid AI edit conversation', { status: 400 })
     }
-    const isCanvasFormat = editorFormat === 'canvas'
-    const isWhiteboardFormat = editorFormat === 'whiteboard'
-    const isDiagramFormat = isCanvasFormat || isWhiteboardFormat
     const model = aiMode === 'format' && !isDiagramFormat ? '@cf/openai/gpt-oss-20b' : '@cf/openai/gpt-oss-120b'
     let systemContent = isCanvasFormat
         ? AI_CANVAS_SYSTEM_PROMPT
@@ -4956,7 +4970,7 @@ router.post('/:path/ai-format', async (request, { env }) => {
             ? buildTranslationSystemPrompt({ targetLanguage: translationTargetLanguage, bilingual: bilingual === true, selectionOnly: true })
             : 'You are a careful Markdown editing assistant. Rewrite only the selected text according to the user requirements. Use the surrounding text only as context. Return only the replacement text for the selection, with no markers, explanations, quotes, or unchanged surrounding text.'
         : aiMode === 'generate'
-        ? AI_BLOCK_GENERATION_SYSTEM_PROMPT
+        ? (editorFormat === 'markdown' ? AI_MARKDOWN_GENERATION_SYSTEM_PROMPT : AI_BLOCK_GENERATION_SYSTEM_PROMPT)
         : aiMode === 'edit'
         ? 'You are a careful Markdown editing assistant. Apply the user requirements precisely, whether they request inserting a passage, editing part of the note, or refining the full note. Preserve all untouched content, facts, links, Markdown structure, and the original language unless explicitly asked otherwise. Return the complete edited note, not a summary or patch. Output only the final Markdown with no explanations.'
         : aiMode === 'translate'

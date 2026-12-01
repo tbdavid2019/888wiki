@@ -12,6 +12,8 @@ import {
     getNodeTypeConfig,
 } from './canvasTypes.mjs'
 
+const VALID_COLOR_HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
+
 export function resolveColorHex(color) {
     if (!color) return ''
     const str = String(color).trim()
@@ -23,7 +25,8 @@ export function resolveColorHex(color) {
         '5': '#3b82f6',
         '6': '#8b5cf6',
     }
-    return map[str] || str
+    if (map[str]) return map[str]
+    return VALID_COLOR_HEX_RE.test(str) ? str : ''
 }
 
 export function isAssetUrlOrExtension(file) {

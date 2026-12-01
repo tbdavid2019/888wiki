@@ -7230,6 +7230,8 @@ body.preview-device-mobile:not(.share-view) #preview-md.markdown-body > table {
     .tiptap-bubble-menu,
     .david-blocknote-view .bn-side-menu,
     .david-blocknote-view .bn-toolbar,
+    .david-blocknote-ai-dock,
+    #md-ai-dock,
     webtalk-widget,
     [class*="webtalk"],
     [id*="webtalk"] {

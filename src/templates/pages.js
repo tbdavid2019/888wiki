@@ -2,7 +2,7 @@
  * src/templates/pages.js
  * NeedPasswd and Page404 template functions
  */
-import dayjs from 'dayjs'
+import { formatUtcTimestamp } from '../note_meta.js'
 import { SUPPORTED_LANG, getFlowTrackerScript } from '../constant.js'
 import { HTML } from './base.js'
 import { EDITOR_PREFERENCE_MODAL } from './common.js'
@@ -153,7 +153,7 @@ export const ShareTimeLocked = data => {
     const isAuthor = data?.ext?.isAuthor === true
     const unlockAt = Number(data?.ext?.shareUnlockAt) || 0
     const editUrl = isAuthor && data?.path ? `/${data.path}` : '/'
-    const formattedUnlockTime = unlockAt ? `${dayjs(unlockAt * 1000).format('YYYY-MM-DD HH:mm:ss')} UTC` : ''
+    const formattedUnlockTime = formatUtcTimestamp(unlockAt)
     const noteIdentifier = getSealNoteIdentifier(data, lang)
     const pageTitle = t.shareTimeLockedTitle || 'Time-Locked Capsule'
     return HTML(buildSealPageData(data, {
@@ -260,7 +260,7 @@ export const ShareDeadmanLocked = data => {
     const pulseDueAt = Number(data?.ext?.sharePulseDueAt) || 0
     const editUrl = isAuthor && data?.path ? `/${data.path}` : '/'
     const shareId = data?.shareId
-    const formattedPulseDue = pulseDueAt ? `${dayjs(pulseDueAt * 1000).format('YYYY-MM-DD HH:mm:ss')} UTC` : ''
+    const formattedPulseDue = formatUtcTimestamp(pulseDueAt)
     const noteIdentifier = getSealNoteIdentifier(data, lang)
     const pageTitle = t.shareDeadmanTitle || "Dead Man's Switch Active"
     return HTML(buildSealPageData(data, {

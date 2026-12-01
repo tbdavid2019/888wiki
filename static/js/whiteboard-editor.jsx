@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@excalidraw/excalidraw/index.css'
-import { Excalidraw, convertToExcalidrawElements } from '@excalidraw/excalidraw'
+import { Excalidraw, convertToExcalidrawElements, CaptureUpdateAction } from '@excalidraw/excalidraw'
 import { DiagramAiDock } from './diagram-ai-dock.jsx'
 
 if (typeof window !== 'undefined' && !window.EXCALIDRAW_ASSET_PATH) {
@@ -145,19 +145,38 @@ export function WhiteboardApp({ contentsEl, isEdit }) {
         }] : []),
     ], [isEmptyScene])
 
-    const getWhiteboardContext = useCallback(() => {
+    const getWhiteboardContext = useCallback((mode = 'generate') => {
         const api = apiRef.current
         const elements = (api?.getSceneElements?.() || []).filter(el => el && !el.isDeleted)
-        const summary = elements.map(el => ({
-            id: el.id,
-            type: el.type,
-            x: Math.round(el.x || 0),
-            y: Math.round(el.y || 0),
-            width: Math.round(el.width || 0),
-            height: Math.round(el.height || 0),
-            ...(el.text ? { text: el.text } : {}),
-            ...(el.backgroundColor ? { backgroundColor: el.backgroundColor } : {}),
-        }))
+        if (mode === 'translate') {
+            const textItems = elements
+                .filter(el => el.type === 'text' && typeof el.text === 'string' && el.text.trim())
+                .map(el => ({ id: el.id, type: 'text', text: el.text }))
+            return JSON.stringify({ elements: textItems })
+        }
+        const boundTextByContainer = new Map()
+        for (const el of elements) {
+            if (el.type === 'text' && el.containerId && typeof el.text === 'string') {
+                boundTextByContainer.set(el.containerId, el.text)
+            }
+        }
+        const summary = elements
+            .filter(el => !(el.type === 'text' && el.containerId && boundTextByContainer.has(el.containerId)))
+            .map(el => ({
+                id: el.id,
+                type: el.type,
+                x: Math.round(el.x || 0),
+                y: Math.round(el.y || 0),
+                width: Math.round(el.width || 0),
+                height: Math.round(el.height || 0),
+                ...(el.strokeColor ? { strokeColor: el.strokeColor } : {}),
+                ...(el.backgroundColor ? { backgroundColor: el.backgroundColor } : {}),
+                ...(el.type === 'text' && el.fontSize ? { fontSize: el.fontSize } : {}),
+                ...(el.text ? { text: el.text } : {}),
+                ...(boundTextByContainer.has(el.id) ? { label: { text: boundTextByContainer.get(el.id) } } : {}),
+                ...(el.startBinding?.elementId ? { start: { id: el.startBinding.elementId } } : {}),
+                ...(el.endBinding?.elementId ? { end: { id: el.endBinding.elementId } } : {}),
+            }))
         return JSON.stringify({ elements: summary })
     }, [])
 
@@ -186,31 +205,89 @@ export function WhiteboardApp({ contentsEl, isEdit }) {
         }
     }, [])
 
-    const applyWhiteboardProposal = useCallback((proposalStr) => {
+    const applyWhiteboardProposal = useCallback((proposalStr, meta = {}) => {
         const api = apiRef.current
         if (!api) throw new Error('Whiteboard is still loading')
         const parsed = JSON.parse(proposalStr)
         const skeletons = Array.isArray(parsed.elements) ? parsed.elements : []
         if (!skeletons.length) throw new Error('No elements generated')
 
-        const existing = (api.getSceneElements() || []).filter(el => el && !el.isDeleted)
-        const shouldReplace = scopeMode === 'replace' || existing.length === 0
+        const allSceneElements = api.getSceneElements() || []
+        const existing = allSceneElements.filter(el => el && !el.isDeleted)
+
+        if (meta?.mode === 'translate') {
+            const translationMap = new Map()
+            for (const item of skeletons) {
+                if (!item || typeof item.id !== 'string') continue
+                const textVal = typeof item.text === 'string'
+                    ? item.text
+                    : (typeof item.label?.text === 'string' ? item.label.text : '')
+                if (textVal.trim()) translationMap.set(item.id, textVal)
+            }
+            if (!translationMap.size) throw new Error('No translated text returned')
+            const nextElements = allSceneElements.map(el => {
+                if (el && !el.isDeleted && el.type === 'text' && translationMap.has(el.id)) {
+                    const nextText = translationMap.get(el.id)
+                    return {
+                        ...el,
+                        text: nextText,
+                        originalText: nextText,
+                        version: (el.version || 1) + 1,
+                        versionNonce: Math.floor(Math.random() * 2147483647),
+                    }
+                }
+                return el
+            })
+            api.updateScene({
+                elements: nextElements,
+                captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+            })
+            window.showToast?.(isZh() ? '已就地更新白板翻譯文字' : 'Whiteboard text translated in place')
+            return
+        }
+
+        const shouldReplace = scopeMode === 'replace' || meta?.mode === 'edit' || meta?.scope === 'document' || existing.length === 0
 
         let adjustedSkeletons = skeletons
-        if (!shouldReplace) {
+        if (shouldReplace) {
+            const existingById = new Map(existing.map(el => [el.id, el]))
+            adjustedSkeletons = skeletons.map(skel => {
+                const prev = existingById.get(skel.id)
+                if (!prev) return skel
+                return {
+                    ...skel,
+                    ...(prev.strokeColor && !skel.strokeColor ? { strokeColor: prev.strokeColor } : {}),
+                    ...(prev.backgroundColor && !skel.backgroundColor ? { backgroundColor: prev.backgroundColor } : {}),
+                    ...(prev.fontSize && !skel.fontSize ? { fontSize: prev.fontSize } : {}),
+                    ...(prev.fontFamily ? { fontFamily: prev.fontFamily } : {}),
+                    ...(prev.strokeWidth ? { strokeWidth: prev.strokeWidth } : {}),
+                    ...(prev.roughness !== undefined ? { roughness: prev.roughness } : {}),
+                    ...(prev.fillStyle ? { fillStyle: prev.fillStyle } : {}),
+                }
+            })
+        } else {
             const maxY = existing.reduce((m, el) => Math.max(m, (el.y || 0) + (el.height || 0)), 0)
             const minNewY = skeletons.reduce((m, el) => Math.min(m, el.y || 0), Infinity)
             const offsetY = Number.isFinite(minNewY) ? (maxY + 90 - minNewY) : 0
             adjustedSkeletons = skeletons.map(el => ({ ...el, y: Math.round((el.y || 0) + offsetY) }))
         }
 
-        const converted = convertToExcalidrawElements(adjustedSkeletons, { regenerateIds: true })
-        const nextElements = shouldReplace ? converted : [...existing, ...converted]
-        api.updateScene({ elements: nextElements })
+        const converted = convertToExcalidrawElements(adjustedSkeletons, { regenerateIds: !shouldReplace })
+        let nextElements
+        if (shouldReplace) {
+            const convertedIds = new Set(converted.map(el => el.id))
+            const preservedNonSkeleton = existing.filter(el => (el.type === 'freedraw' || el.type === 'image') && !convertedIds.has(el.id))
+            nextElements = [...preservedNonSkeleton, ...converted]
+        } else {
+            nextElements = [...existing, ...converted]
+        }
+        api.updateScene({
+            elements: nextElements,
+            captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+        })
         setTimeout(() => api.scrollToContent?.(converted, { fitToContent: true, animate: true }), 60)
-        handleChange(nextElements, api.getAppState(), api.getFiles())
         window.showToast?.(isZh() ? '已將 AI 圖形繪製到白板' : 'AI sketch added to whiteboard')
-    }, [scopeMode, handleChange])
+    }, [scopeMode])
 
     const zh = isZh()
     const wbScopeLabel = (scopeMode === 'replace' || isEmptyScene)
@@ -243,6 +320,7 @@ export function WhiteboardApp({ contentsEl, isEdit }) {
                 isEdit={isEdit}
                 isEmpty={isEmptyScene}
                 editorFormat="whiteboard"
+                scopeMode={scopeMode}
                 chips={wbChips}
                 scopeLabel={wbScopeLabel}
                 onCycleScope={isEmptyScene ? undefined : () => setScopeMode(m => (m === 'insert' ? 'replace' : 'insert'))}

@@ -425,8 +425,24 @@ export function formatShareRemainingTime(expiresAt, param2 = Math.floor(Date.now
     return lang === 'zh-TW' ? `${days} 天 ${hrs} 小時` : `${days}d ${hrs}h`
 }
 
-const NAIVE_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/
+const NAIVE_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?$/
 const EXPLICIT_TZ_RE = /(?:Z|[+-]\d{2}:?\d{2})$/i
+const EXPLICIT_TZ_WORD_RE = /(?:GMT|UTC)$/i
+
+/** Safely format a Unix timestamp (seconds) as a UTC string without throwing RangeError. */
+export function formatUtcTimestamp(sec) {
+    const num = Number(sec)
+    if (!Number.isFinite(num) || num <= 0) return ''
+    const ms = num * 1000
+    if (!Number.isFinite(ms)) return ''
+    const dt = new Date(ms)
+    if (Number.isNaN(dt.getTime())) return ''
+    try {
+        return dt.toISOString().replace('T', ' ').slice(0, 19) + ' UTC'
+    } catch {
+        return ''
+    }
+}
 
 /** Check whether an IANA time zone identifier is supported by Intl.DateTimeFormat. */
 export function isValidTimeZone(timeZone) {
@@ -437,6 +453,13 @@ export function isValidTimeZone(timeZone) {
     } catch {
         return false
     }
+}
+
+function buildUtcMsFromParts(year, month, day, hour, minute, second) {
+    const dt = new Date(0)
+    dt.setUTCFullYear(year, month - 1, day)
+    dt.setUTCHours(hour, minute, second, 0)
+    return dt.getTime()
 }
 
 function getTimeZoneWallClockParts(utcMs, timeZone) {
@@ -454,7 +477,7 @@ function getTimeZoneWallClockParts(utcMs, timeZone) {
     for (const part of parts) {
         if (part.type !== 'literal') map[part.type] = Number(part.value)
     }
-    return Date.UTC(map.year, map.month - 1, map.day, map.hour, map.minute, map.second)
+    return buildUtcMsFromParts(map.year, map.month, map.day, map.hour, map.minute, map.second)
 }
 
 /** Convert a wall-clock datetime string in a specific IANA time zone to Unix seconds. */
@@ -462,18 +485,36 @@ export function zonedDatetimeToUnixSeconds(value, timeZone) {
     if (typeof value !== 'string') return 0
     const match = value.trim().match(NAIVE_DATETIME_RE)
     if (!match || !isValidTimeZone(timeZone)) return 0
-    const [, year, month, day, hour, minute, second = '00'] = match
-    const targetWallUtcMs = Date.UTC(
-        Number(year),
-        Number(month) - 1,
-        Number(day),
-        Number(hour),
-        Number(minute),
-        Number(second)
-    )
+    const y = Number(match[1])
+    const m = Number(match[2])
+    const d = Number(match[3])
+    const hr = Number(match[4])
+    const min = Number(match[5])
+    const sec = Number(match[6] || '0')
+    if (y < 1 || m < 1 || m > 12 || d < 1 || d > 31 || hr < 0 || hr > 23 || min < 0 || min > 59 || sec < 0 || sec > 59) {
+        return 0
+    }
+    const checkDt = new Date(0)
+    checkDt.setUTCFullYear(y, m - 1, d)
+    checkDt.setUTCHours(hr, min, sec, 0)
+    const targetWallUtcMs = checkDt.getTime()
+    if (
+        Number.isNaN(targetWallUtcMs)
+        || checkDt.getUTCFullYear() !== y
+        || checkDt.getUTCMonth() !== m - 1
+        || checkDt.getUTCDate() !== d
+        || checkDt.getUTCHours() !== hr
+        || checkDt.getUTCMinutes() !== min
+        || checkDt.getUTCSeconds() !== sec
+    ) {
+        return 0
+    }
     const tz = timeZone.trim()
     const firstPassMs = targetWallUtcMs - (getTimeZoneWallClockParts(targetWallUtcMs, tz) - targetWallUtcMs)
     const secondPassMs = targetWallUtcMs - (getTimeZoneWallClockParts(firstPassMs, tz) - firstPassMs)
+    if (getTimeZoneWallClockParts(secondPassMs, tz) !== targetWallUtcMs) {
+        return 0
+    }
     return Math.floor(secondPassMs / 1000)
 }
 
@@ -490,14 +531,16 @@ export function parseUnlockTimestamp(value, timeZone) {
                 return numeric > 1e11 ? Math.floor(numeric / 1000) : Math.floor(numeric)
             }
         }
-        if (EXPLICIT_TZ_RE.test(trimmed)) {
+        if (EXPLICIT_TZ_RE.test(trimmed) || EXPLICIT_TZ_WORD_RE.test(trimmed)) {
             const parsedMs = Date.parse(trimmed)
             return Number.isFinite(parsedMs) && parsedMs > 0 ? Math.floor(parsedMs / 1000) : 0
         }
-        const zonedSec = zonedDatetimeToUnixSeconds(trimmed, timeZone)
-        if (zonedSec > 0) return zonedSec
-        const fallbackMs = Date.parse(trimmed)
-        return Number.isFinite(fallbackMs) && fallbackMs > 0 ? Math.floor(fallbackMs / 1000) : 0
+        if (NAIVE_DATETIME_RE.test(trimmed)) {
+            const hasExplicitTzArg = timeZone !== undefined && timeZone !== null && String(timeZone).trim() !== ''
+            if (hasExplicitTzArg && !isValidTimeZone(timeZone)) return 0
+            const zonedSec = zonedDatetimeToUnixSeconds(trimmed, hasExplicitTzArg ? timeZone : 'UTC')
+            return zonedSec > 0 ? zonedSec : 0
+        }
     }
     return 0
 }

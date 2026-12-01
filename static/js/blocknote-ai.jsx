@@ -1,18 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-
-const STYLE_OPTIONS = [
-    { id: 'none', zh: '預設', en: 'Default', hint: '' },
-    { id: 'concise', zh: '精簡', en: 'Concise', hint: 'Keep the output concise and scannable.' },
-    { id: 'detailed', zh: '詳細', en: 'Detailed', hint: 'Provide thorough details, examples, and clear structure.' },
-    { id: 'bullets', zh: '條列', en: 'Bullets', hint: 'Prefer bullet lists and clear headings.' },
-    { id: 'table', zh: '表格', en: 'Table', hint: 'Organize structured comparisons or items into a Markdown table.' },
-]
-
-const TRANSLATE_PRESETS = [
-    { value: '英文', zh: '英文', en: 'English', enValue: 'English' },
-    { value: '繁體中文', zh: '繁體中文', en: 'Traditional Chinese', enValue: 'Traditional Chinese' },
-    { value: '日文', zh: '日文', en: 'Japanese', enValue: 'Japanese' },
-]
+import {
+    STYLE_OPTIONS,
+    TRANSLATE_PRESETS,
+    callAiFormatEndpoint,
+    formatAiDockError,
+    getShortcutBadgeLabel,
+    isModalBlockingShortcut,
+    mergePreservedEmbeds,
+    renderSafeMarkdownPreview,
+    sanitizeAiGeneratedBlocks,
+} from './ai-dock-shared.mjs'
 
 const inlineText = content => {
     if (typeof content === 'string') return content
@@ -28,36 +25,6 @@ function isDocumentEmpty(editor) {
     return !inlineText(first.content).trim() && (!Array.isArray(first.children) || first.children.length === 0)
 }
 
-function renderSafeMarkdownPreview(markdown) {
-    if (!markdown || typeof window === 'undefined') return null
-    if (window.marked?.parse && window.DOMPurify?.sanitize) {
-        const html = window.marked.parse(markdown)
-        return window.DOMPurify.sanitize(html, {
-            ALLOWED_TAGS: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'hr', 'strong', 'em', 'del', 'a', 'blockquote', 'ul', 'ol', 'li', 'pre', 'code', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'input'],
-            ALLOWED_ATTR: ['align', 'colspan', 'rowspan', 'start', 'type', 'checked', 'disabled'],
-            ALLOW_ARIA_ATTR: false,
-            ALLOW_DATA_ATTR: false,
-        })
-    }
-    return null
-}
-
-async function callAiFormatEndpoint(payload, isActive) {
-    if (typeof window.__requestAiEdit === 'function') {
-        return window.__requestAiEdit(payload, isActive)
-    }
-    const path = window.APP_STATE?.path || ''
-    const response = await fetch('/' + encodeURIComponent(path) + '/ai-format', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-    })
-    const json = await response.json()
-    if (!response.ok || json?.err !== 0 || !json?.data) {
-        throw new Error(json?.msg || 'AI request failed')
-    }
-    return json.data
-}
 
 export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedBlocks }) {
     const [isEmptyDoc, setIsEmptyDoc] = useState(() => isDocumentEmpty(editor))
@@ -82,7 +49,15 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
     const [proposalTargetIds, setProposalTargetIds] = useState([])
 
     const inputRef = useRef(null)
+    const moreWrapRef = useRef(null)
+    const moreBtnRef = useRef(null)
     const activeRequestRef = useRef(0)
+    const pendingRef = useRef(pending)
+    const proposalRef = useRef(proposal)
+    const scopeModeRef = useRef(scopeMode)
+    pendingRef.current = pending
+    proposalRef.current = proposal
+    scopeModeRef.current = scopeMode
 
     const isExpanded = userToggled !== null ? userToggled : isEmptyDoc
 
@@ -113,12 +88,12 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
         }
         const blockIds = nonEmbeds.map(b => b.id).filter(Boolean)
         setSelectionInfo({ blockIds, markdown, hasEmbeds: hasSelEmbeds })
-        if (blockIds.length > 0 && markdown && scopeMode === 'insert' && !pending && !proposal) {
+        if (blockIds.length > 0 && markdown && scopeModeRef.current === 'insert' && !pendingRef.current && !proposalRef.current) {
             setScopeMode('selection')
-        } else if (!blockIds.length && scopeMode === 'selection' && !pending && !proposal) {
-            setScopeMode(isDocumentEmpty(editor) ? 'insert' : 'insert')
+        } else if (!blockIds.length && scopeModeRef.current === 'selection' && !pendingRef.current && !proposalRef.current) {
+            setScopeMode('insert')
         }
-    }, [editor, pending, proposal, scopeMode])
+    }, [editor])
 
     useEffect(() => {
         if (!editor) return
@@ -137,7 +112,9 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
             setTimeout(() => inputRef.current?.focus(), 30)
         }
         const handleKeyDown = event => {
-            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'j' && !event.shiftKey && !event.altKey) {
+            if (event.repeat) return
+            if ((event.metaKey || event.ctrlKey) && event.key?.toLowerCase() === 'j' && !event.shiftKey && !event.altKey) {
+                if (isModalBlockingShortcut()) return
                 event.preventDefault()
                 setUserToggled(prev => {
                     const next = !(prev !== null ? prev : isDocumentEmpty(editor))
@@ -146,11 +123,18 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
                 })
             }
         }
+        const handlePointerDown = event => {
+            if (moreWrapRef.current && !moreWrapRef.current.contains(event.target)) {
+                setShowMoreChips(false)
+            }
+        }
         window.addEventListener('cf-notepad-block-ai-open', handleOpen)
         window.addEventListener('keydown', handleKeyDown)
+        document.addEventListener('pointerdown', handlePointerDown)
         return () => {
             window.removeEventListener('cf-notepad-block-ai-open', handleOpen)
             window.removeEventListener('keydown', handleKeyDown)
+            document.removeEventListener('pointerdown', handlePointerDown)
         }
     }, [editor])
 
@@ -238,7 +222,9 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
                 return
             }
 
-            const replyType = (mode === 'format' || mode === 'translate') ? 'proposal' : data.type
+            const replyType = (mode === 'format' || mode === 'translate')
+                ? 'proposal'
+                : (data.type || (typeof data.result === 'string' ? 'proposal' : ''))
             const replyContent = replyType === 'question' ? data.question : data.result
             if ((replyType !== 'question' && replyType !== 'proposal') || typeof replyContent !== 'string' || !replyContent.trim()) {
                 throw new Error('Invalid AI reply')
@@ -266,9 +252,12 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
             setInstruction('')
         } catch (error) {
             if (!isActive()) return
-            setErrorText(error?.message === 'Request timeout'
-                ? (isZh ? 'AI 回應逾時，請再試一次。' : 'AI request timed out. Try again.')
-                : (isZh ? 'AI 暫時無法完成請求，請稍後再試。' : 'AI could not complete the request. Try again.'))
+            setErrorText(formatAiDockError(
+                error,
+                isZh,
+                'AI 暫時無法完成請求，請稍後再試。',
+                'AI could not complete the request. Try again.'
+            ))
             setStatusText('')
         } finally {
             if (isActive()) setPending(false)
@@ -315,7 +304,7 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
         if (chipId === 'meeting') {
             runAiRequest({
                 mode: isEmptyDoc ? 'generate' : 'edit',
-                explicitScope: isEmptyDoc ? 'insert' : (selectionInfo.blockIds.length ? 'selection' : 'document'),
+                explicitScope: isEmptyDoc ? 'insert' : (scopeMode === 'document' ? 'document' : (selectionInfo.blockIds.length ? 'selection' : 'document')),
                 resetTurns: true,
                 promptText: isEmptyDoc
                     ? (isZh ? '建立一份實用的會議記錄範本，包含會議資訊、議程、討論重點、決議事項與待辦清單 (- [ ])。' : 'Create a clean meeting notes template with metadata, agenda, discussion points, decisions, and action items (- [ ]).')
@@ -342,7 +331,7 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
         if (chipId === 'format') {
             runAiRequest({
                 mode: 'format',
-                explicitScope: selectionInfo.blockIds.length ? 'selection' : 'document',
+                explicitScope: scopeMode === 'document' ? 'document' : (selectionInfo.blockIds.length ? 'selection' : 'document'),
                 resetTurns: true,
             })
             return
@@ -358,7 +347,8 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
     const applyProposalToBlocks = () => {
         if (!proposal || !editor) return
         try {
-            const parsedBlocks = normalizeImportedBlocks(editor.tryParseMarkdownToBlocks(proposal))
+            const rawParsedBlocks = editor.tryParseMarkdownToBlocks(proposal)
+            const parsedBlocks = sanitizeAiGeneratedBlocks(rawParsedBlocks, normalizeImportedBlocks)
             if (!parsedBlocks.length) throw new Error('No valid blocks')
 
             if (proposalScope === 'insert') {
@@ -379,8 +369,8 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
                     if (reference) editor.insertBlocks(parsedBlocks, reference.id, 'after')
                 }
             } else {
-                const embedBlocks = (editor.document || []).filter(b => b?.type === 'davidEmbed')
-                editor.replaceBlocks(editor.document, embedBlocks.length ? [...parsedBlocks, ...embedBlocks] : parsedBlocks)
+                const mergedBlocks = mergePreservedEmbeds(editor.document, parsedBlocks)
+                editor.replaceBlocks(editor.document, mergedBlocks)
             }
             save()
             resetSession()
@@ -425,14 +415,34 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
                 >
                     <span className="david-blocknote-ai-sparkle" aria-hidden="true">✦</span>
                     <span>{isZh ? 'AI 協作' : 'AI Assist'}</span>
-                    <kbd>⌘J</kbd>
+                    <kbd>{getShortcutBadgeLabel()}</kbd>
                 </button>
             </div>
         )
     }
 
     return (
-        <div className="david-blocknote-ai-dock is-expanded" role="region" aria-label={isZh ? 'Block AI 寫作協作' : 'Block AI Collaborator'}>
+        <div
+            className="david-blocknote-ai-dock is-expanded"
+            role="region"
+            aria-label={isZh ? 'Block AI 寫作協作' : 'Block AI Collaborator'}
+            onKeyDown={e => {
+                if (e.key !== 'Escape') return
+                if (showMoreChips) {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setShowMoreChips(false)
+                    moreBtnRef.current?.focus()
+                    return
+                }
+                if (showTranslateBar || showOptions) {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setShowTranslateBar(false)
+                    setShowOptions(false)
+                }
+            }}
+        >
             {(proposal || questionState || statusText || errorText) && (
                 <div className="david-blocknote-ai-card">
                     <header className="david-blocknote-ai-card-header">
@@ -513,6 +523,7 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
                                 key={item.value}
                                 type="button"
                                 className={`david-blocknote-ai-subchip ${targetLanguage === langVal ? 'is-active' : ''}`}
+                                aria-pressed={targetLanguage === langVal}
                                 onClick={() => setTargetLanguage(langVal)}
                             >
                                 {isZh ? item.zh : item.en}
@@ -539,7 +550,7 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
                             setShowTranslateBar(false)
                             runAiRequest({
                                 mode: 'translate',
-                                explicitScope: selectionInfo.blockIds.length ? 'selection' : 'document',
+                                explicitScope: scopeMode === 'document' ? 'document' : (selectionInfo.blockIds.length ? 'selection' : 'document'),
                                 translateLang: targetLanguage,
                                 isBilingual: bilingual,
                                 resetTurns: true,
@@ -559,6 +570,7 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
                             key={opt.id}
                             type="button"
                             className={`david-blocknote-ai-subchip ${styleId === opt.id ? 'is-active' : ''}`}
+                            aria-pressed={styleId === opt.id}
                             onClick={() => setStyleId(opt.id)}
                         >
                             {isZh ? opt.zh : opt.en}
@@ -587,23 +599,31 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
                     </button>
                 )}
                 {!isEmptyDoc && (
-                    <button type="button" className={`david-blocknote-ai-chip ${showTranslateBar ? 'is-active' : ''}`} disabled={pending} onClick={() => handleQuickChip('translate')}>
+                    <button type="button" className={`david-blocknote-ai-chip ${showTranslateBar ? 'is-active' : ''}`} aria-pressed={showTranslateBar} disabled={pending} onClick={() => handleQuickChip('translate')}>
                         <span aria-hidden="true">🌐</span>
                         <span>{isZh ? '翻譯' : 'Translate'}</span>
                     </button>
                 )}
-                <div className="david-blocknote-ai-more-wrap">
-                    <button type="button" className="david-blocknote-ai-chip" disabled={pending} onClick={() => setShowMoreChips(v => !v)}>
+                <div className="david-blocknote-ai-more-wrap" ref={moreWrapRef}>
+                    <button
+                        ref={moreBtnRef}
+                        type="button"
+                        className="david-blocknote-ai-chip"
+                        disabled={pending}
+                        aria-haspopup="menu"
+                        aria-expanded={showMoreChips}
+                        onClick={() => setShowMoreChips(v => !v)}
+                    >
                         <span aria-hidden="true">＋</span>
                         <span>{isZh ? '更多' : 'More'}</span>
                     </button>
                     {showMoreChips && (
-                        <div className="david-blocknote-ai-more-menu">
-                            <button type="button" onClick={() => handleQuickChip('brainstorm')}>
+                        <div className="david-blocknote-ai-more-menu" role="menu">
+                            <button type="button" role="menuitem" onClick={() => handleQuickChip('brainstorm')}>
                                 {isZh ? '💡 腦力激盪' : '💡 Brainstorm ideas'}
                             </button>
                             {!isEmptyDoc && (
-                                <button type="button" onClick={() => {
+                                <button type="button" role="menuitem" onClick={() => {
                                     setShowMoreChips(false)
                                     runAiRequest({
                                         mode: 'generate',
