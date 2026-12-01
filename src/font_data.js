@@ -1,7 +1,7 @@
 /**
  * src/font_data.js
  * Central font registry for preview/reader fonts:
- * - Local bundled fonts (JetBrains Mono, Maple Mono)
+ * - Local bundled fonts (JetBrains Mono, Maple Mono, Luciole Mono)
  * - On-demand Google Fonts CDN fonts (loaded lazily only when selected)
  */
 
@@ -22,6 +22,14 @@ export const SHARE_FONTS = Object.freeze([
         shortLabel: 'Maple',
         source: 'local',
         familyCss: '"GenJyuu Gothic CJK", "Maple Mono", "Menlo", "Monaco", "Courier New", monospace',
+        googleFontsUrl: '',
+    },
+    {
+        id: 'luciole-mono',
+        label: 'Luciole Mono',
+        shortLabel: 'Luciole',
+        source: 'local',
+        familyCss: '"GenJyuu Gothic CJK", "Luciole Mono", "SF Mono", "Monaco", "Menlo", monospace',
         googleFontsUrl: '',
     },
     {

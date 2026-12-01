@@ -630,8 +630,75 @@ test('templates/common.js & base.js & index.js: Seal Access Control integrates o
     assert.match(lockedPage, /David888 Wiki \/ Seal/)
     assert.match(lockedPage, /Seal 尚未解鎖/)
     assert.match(lockedPage, /class="seal-visitor-info-box"/)
+    assert.match(lockedPage, /id="tl-unlock-time"/)
+    assert.match(lockedPage, /UTC/)
 
     const deadmanPage = ShareDeadmanLocked({ lang: 'zh-TW', title: 'Test Note', ext: { sharePulseDueAt: 1800000000 } })
     assert.match(deadmanPage, /David888 Wiki \/ Seal/)
     assert.match(deadmanPage, /Dead Man/)
+    assert.match(deadmanPage, /id="dm-pulse-due-time"/)
+
+    // 6. Timezone selector and preview exist in Seal modal
+    assert.match(zhModal, /id="seal-timezone-select"/)
+    assert.match(zhModal, /id="seal-unlock-tz-preview"/)
+})
+
+test('Seal timelock converts naive datetime using selected timezone accurately', async () => {
+    const { zonedDatetimeToUnixSeconds, parseUnlockTimestamp } = await import('../src/note_meta.js')
+
+    // 2026-12-01 12:00:00 in Asia/Taipei (UTC+8) == 2026-12-01 04:00:00 UTC
+    const expectedTaipeiSec = Math.floor(Date.UTC(2026, 11, 1, 4, 0, 0) / 1000)
+    assert.equal(zonedDatetimeToUnixSeconds('2026-12-01T12:00:00', 'Asia/Taipei'), expectedTaipeiSec)
+    assert.equal(parseUnlockTimestamp('2026-12-01T12:00:00', 'Asia/Taipei'), expectedTaipeiSec)
+
+    // 2026-07-01 12:00:00 in America/New_York (EDT = UTC-4) == 2026-07-01 16:00:00 UTC
+    const expectedNySummerSec = Math.floor(Date.UTC(2026, 6, 1, 16, 0, 0) / 1000)
+    assert.equal(zonedDatetimeToUnixSeconds('2026-07-01T12:00:00', 'America/New_York'), expectedNySummerSec)
+
+    // Explicit ISO offset and numeric timestamps take precedence cleanly
+    assert.equal(parseUnlockTimestamp('2026-12-01T12:00:00+08:00', 'UTC'), expectedTaipeiSec)
+    assert.equal(parseUnlockTimestamp(expectedTaipeiSec), expectedTaipeiSec)
+    assert.equal(parseUnlockTimestamp(expectedTaipeiSec * 1000), expectedTaipeiSec)
+
+    // POST /:path/setting stores exact UTC unix timestamp when sealUnlockTimezone is provided
+    const kvStore = new Map()
+    const prevNotes = globalThis.NOTES
+    const prevDriver = globalThis.SCN_STORAGE_DRIVER
+    const prevSalt = globalThis.SCN_SALT
+    const mockNotes = {
+        get: async k => kvStore.get(k)?.value ?? null,
+        put: async (k, v, options = {}) => kvStore.set(k, { value: v, metadata: options.metadata || {} }),
+        delete: async k => kvStore.delete(k),
+        getWithMetadata: async k => {
+            const item = kvStore.get(k)
+            return item ? { value: item.value, metadata: item.metadata } : { value: null, metadata: null }
+        },
+    }
+    globalThis.NOTES = mockNotes
+    globalThis.SCN_STORAGE_DRIVER = 'kv'
+    globalThis.SCN_SALT = 'test-salt'
+    const env = { NOTES: mockNotes, SCN_STORAGE_DRIVER: 'kv', SCN_SALT: 'test-salt' }
+    try {
+        const { default: worker } = await import('../src/index.js')
+        const req = new Request('https://wiki.david888.com/tz-seal-test/setting', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                sealMode: 'timelock',
+                shareMode: 'timelock',
+                sealUnlockAt: '2026-12-01T12:00:00',
+                sealUnlockTimezone: 'Asia/Taipei',
+            }),
+        })
+        const res = await worker.fetch(req, env, { waitUntil: () => {} })
+        assert.equal(res.status, 200)
+        const savedRaw = kvStore.get('tz-seal-test')
+        assert.ok(savedRaw)
+        assert.equal(savedRaw.metadata.shareUnlockAt, expectedTaipeiSec)
+        assert.equal(savedRaw.metadata.shareUnlockTimezone, 'Asia/Taipei')
+    } finally {
+        globalThis.NOTES = prevNotes
+        globalThis.SCN_STORAGE_DRIVER = prevDriver
+        globalThis.SCN_SALT = prevSalt
+    }
 })

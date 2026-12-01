@@ -228,4 +228,44 @@ test('POST /:path/ai-format validates invalid parameters cleanly', async () => {
         body: JSON.stringify({ text: 'sample text', mode: 'translate' }),
     }), env, ctx)
     assert.equal(res3.status, 400)
+
+    // Generate mode without instruction
+    const res4 = await worker.fetch(new Request('https://wiki.david888.com/my-note/ai-format', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: '', mode: 'generate', instruction: '   ' }),
+    }), env, ctx)
+    assert.equal(res4.status, 400)
+})
+
+test('POST /:path/ai-format supports generate mode for empty BlockNote documents with multi-turn support', async () => {
+    let capturedMessages = null
+    const env = {
+        AI: {
+            run: async (_model, { messages }) => {
+                capturedMessages = messages
+                return { response: JSON.stringify({ type: 'proposal', result: '# Edge AI Outline\n\n- [ ] Setup Workers' }) }
+            },
+        },
+    }
+    const req = new Request('https://wiki.david888.com/my-block-note/ai-format', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            text: '',
+            mode: 'generate',
+            editorFormat: 'block',
+            instruction: '建立關於邊緣 AI 的大綱',
+            conversation: [],
+        }),
+    })
+    const res = await worker.fetch(req, env, { waitUntil: () => {} })
+    assert.equal(res.status, 200)
+    const json = await res.json()
+    assert.equal(json.err, 0)
+    assert.equal(json.data.scope, 'insert')
+    assert.equal(json.data.type, 'proposal')
+    assert.match(json.data.result, /Edge AI Outline/)
+    assert.match(capturedMessages[0].content, /structured Block editor/)
+    assert.equal(capturedMessages.at(-1).content, '建立關於邊緣 AI 的大綱')
 })

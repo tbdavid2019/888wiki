@@ -361,6 +361,308 @@ html[data-ui-theme="dark"][data-preview-theme="x-ai"] { --block-theme-bg: #0a0b0
 .david-blocknote-dialog-card footer button[type="submit"] { border-color: var(--toolbar-accent, #c8654b); background: var(--toolbar-accent, #c8654b); color: #fff; }
 .david-blocknote-dialog-card :is(button, input, textarea):focus-visible { outline: 2px solid var(--toolbar-accent, #c8654b); outline-offset: 2px; }
 .david-blocknote-dialog-error { min-height: 1.3em; margin: -4px 0 0; color: #b42318; font-size: 13px; }
+/* Google Docs-style Floating AI Collaborator for BlockNote */
+.david-blocknote-app { position: relative; }
+.david-blocknote-ai-dock {
+    position: sticky;
+    bottom: 18px;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: min(760px, calc(100% - 32px));
+    margin: 12px auto 0;
+    pointer-events: none;
+}
+.david-blocknote-ai-dock.is-collapsed {
+    align-items: flex-end;
+    width: min(var(--preview-max-width, 920px), calc(100% - 32px));
+}
+.david-blocknote-ai-dock > * { pointer-events: auto; }
+.david-blocknote-ai-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--toolbar-border, #d0d7de);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--editor-surface, #fff) 92%, transparent);
+    color: var(--block-theme-text, var(--text-color, #24292f));
+    font: 600 12.5px/1 var(--editor-font-family);
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
+    backdrop-filter: blur(12px);
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.david-blocknote-ai-trigger:hover,
+.david-blocknote-ai-trigger:focus-visible {
+    transform: translateY(-1px);
+    border-color: var(--block-theme-accent, var(--toolbar-accent, #c8654b));
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+    outline: none;
+}
+.david-blocknote-ai-trigger kbd {
+    padding: 2px 5px;
+    border-radius: 5px;
+    border: 1px solid color-mix(in srgb, var(--toolbar-border, #d0d7de) 80%, transparent);
+    font: 500 10.5px/1 var(--editor-font-family);
+    opacity: 0.72;
+}
+.david-blocknote-ai-sparkle { color: var(--block-theme-accent, var(--toolbar-accent, #c8654b)); font-size: 13px; }
+.david-blocknote-ai-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    max-width: 100%;
+}
+.david-blocknote-ai-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 13px;
+    border: 1px solid color-mix(in srgb, var(--toolbar-border, #d0d7de) 85%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--editor-surface, #fff) 94%, var(--block-theme-accent, #c8654b) 4%);
+    color: var(--block-theme-text, var(--text-color, #24292f));
+    font: 500 13px/1 var(--editor-font-family);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+.david-blocknote-ai-chip:hover:not(:disabled),
+.david-blocknote-ai-chip.is-active {
+    border-color: var(--block-theme-accent, var(--toolbar-accent, #c8654b));
+    background: color-mix(in srgb, var(--editor-surface, #fff) 86%, var(--block-theme-accent, #c8654b) 14%);
+    transform: translateY(-1px);
+}
+.david-blocknote-ai-chip:disabled { opacity: 0.55; cursor: not-allowed; }
+.david-blocknote-ai-more-wrap { position: relative; }
+.david-blocknote-ai-more-menu {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    right: 0;
+    min-width: 180px;
+    display: grid;
+    gap: 2px;
+    padding: 6px;
+    border: 1px solid var(--toolbar-border, #d0d7de);
+    border-radius: 12px;
+    background: var(--modal-bg, var(--editor-surface, #fff));
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.18);
+    z-index: 30;
+}
+.david-blocknote-ai-more-menu button {
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--modal-text, var(--block-theme-text, #24292f));
+    font: 500 13px/1.3 var(--editor-font-family);
+    text-align: left;
+    cursor: pointer;
+}
+.david-blocknote-ai-more-menu button:hover {
+    background: var(--modal-surface-hover, var(--toolbar-bg-hover, #f0f2f4));
+}
+.david-blocknote-ai-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 6px 8px 6px 10px;
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--block-theme-accent, #c8654b) 35%, var(--toolbar-border, #d0d7de));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--editor-surface, #fff) 96%, transparent);
+    color: var(--block-theme-text, var(--text-color, #24292f));
+    box-shadow: 0 8px 28px rgba(15, 23, 42, 0.12), 0 0 0 3px color-mix(in srgb, var(--block-theme-accent, #3b82f6) 10%, transparent);
+    backdrop-filter: blur(14px);
+}
+.david-blocknote-ai-pill:focus-within {
+    border-color: var(--block-theme-accent, var(--toolbar-accent, #c8654b));
+    box-shadow: 0 10px 32px rgba(15, 23, 42, 0.16), 0 0 0 4px color-mix(in srgb, var(--block-theme-accent, #3b82f6) 18%, transparent);
+}
+.david-blocknote-ai-scope-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid color-mix(in srgb, var(--toolbar-border, #d0d7de) 80%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--editor-surface, #fff) 88%, var(--block-theme-accent, #c8654b) 10%);
+    color: inherit;
+    font: 600 11.5px/1 var(--editor-font-family);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.david-blocknote-ai-scope-btn.is-static { opacity: 0.8; cursor: default; }
+.david-blocknote-ai-icon-btn {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--toolbar-muted, #57606a);
+    font-size: 16px;
+    cursor: pointer;
+}
+.david-blocknote-ai-icon-btn:hover,
+.david-blocknote-ai-icon-btn.is-active {
+    background: var(--toolbar-bg-hover, rgba(128, 128, 128, 0.14));
+    color: var(--block-theme-accent, var(--toolbar-accent, #c8654b));
+}
+.david-blocknote-ai-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 34px;
+    padding: 0 6px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: 400 14.5px/1.4 var(--editor-font-family);
+    outline: none;
+}
+.david-blocknote-ai-input::placeholder { color: var(--toolbar-muted, #6e7781); opacity: 0.85; }
+.david-blocknote-ai-send {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--block-theme-accent, var(--toolbar-accent, #c8654b));
+    color: #fff;
+    font: 700 16px/1 var(--editor-font-family);
+    cursor: pointer;
+    transition: opacity 0.14s ease, transform 0.12s ease;
+}
+.david-blocknote-ai-send:disabled {
+    background: color-mix(in srgb, var(--toolbar-border, #d0d7de) 80%, transparent);
+    color: var(--toolbar-muted, #6e7781);
+    cursor: not-allowed;
+}
+.david-blocknote-ai-send:not(:disabled):hover { transform: scale(1.04); }
+.david-blocknote-ai-subbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 8px 12px;
+    box-sizing: border-box;
+    border: 1px solid var(--toolbar-border, #d0d7de);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--editor-surface, #fff) 96%, transparent);
+    color: var(--block-theme-text, var(--text-color, #24292f));
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+    backdrop-filter: blur(12px);
+    font-size: 12.5px;
+}
+.david-blocknote-ai-subbar-label { font-weight: 600; color: var(--toolbar-muted, #57606a); }
+.david-blocknote-ai-subchip {
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--toolbar-border, #d0d7de);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: 500 12px/1 var(--editor-font-family);
+    cursor: pointer;
+}
+.david-blocknote-ai-subchip.is-active {
+    border-color: var(--block-theme-accent, var(--toolbar-accent, #c8654b));
+    background: color-mix(in srgb, var(--block-theme-accent, #c8654b) 14%, transparent);
+    color: var(--block-theme-accent, var(--toolbar-accent, #c8654b));
+}
+.david-blocknote-ai-lang-input {
+    width: 110px;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid var(--toolbar-border, #d0d7de);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: 400 12px/1 var(--editor-font-family);
+}
+.david-blocknote-ai-bilingual { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; }
+.david-blocknote-ai-card {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid var(--toolbar-border, #d0d7de);
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--editor-surface, #fff) 97%, transparent);
+    color: var(--block-theme-text, var(--text-color, #24292f));
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+    backdrop-filter: blur(14px);
+    display: grid;
+    gap: 10px;
+}
+.david-blocknote-ai-card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.david-blocknote-ai-card-title { font-size: 13px; font-weight: 700; color: var(--block-theme-accent, var(--toolbar-accent, #c8654b)); }
+.david-blocknote-ai-embed-note { font-weight: 500; color: var(--toolbar-muted, #57606a); margin-left: 4px; }
+.david-blocknote-ai-card-close {
+    width: 26px; height: 26px; border: 0; border-radius: 999px;
+    background: transparent; color: var(--toolbar-muted, #57606a); font-size: 18px; cursor: pointer;
+}
+.david-blocknote-ai-status { font-size: 12.5px; color: var(--toolbar-muted, #57606a); }
+.david-blocknote-ai-error { font-size: 12.5px; color: #dc2626; font-weight: 500; }
+.david-blocknote-ai-question p { margin: 0 0 8px; font-size: 13.5px; font-weight: 500; }
+.david-blocknote-ai-question-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.david-blocknote-ai-preview {
+    max-height: min(260px, 38dvh);
+    overflow-y: auto;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--toolbar-border, #d0d7de) 75%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--editor-surface, #fff) 90%, #64748b 6%);
+    font-size: 14px;
+    line-height: 1.65;
+}
+.david-blocknote-ai-preview pre { margin: 0; white-space: pre-wrap; font-size: 12.5px; }
+.david-blocknote-ai-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.david-blocknote-ai-card-hint { font-size: 11.5px; color: var(--toolbar-muted, #57606a); }
+.david-blocknote-ai-card-btns { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.david-blocknote-ai-btn {
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--toolbar-border, #d0d7de);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: 600 12.5px/1 var(--editor-font-family);
+    cursor: pointer;
+}
+.david-blocknote-ai-btn.is-primary {
+    border-color: var(--block-theme-accent, var(--toolbar-accent, #c8654b));
+    background: var(--block-theme-accent, var(--toolbar-accent, #c8654b));
+    color: #fff;
+}
+html[data-ui-theme="dark"] .david-blocknote-ai-pill,
+html[data-ui-theme="dark"] .david-blocknote-ai-card,
+html[data-ui-theme="dark"] .david-blocknote-ai-subbar,
+html[data-ui-theme="dark"] .david-blocknote-ai-trigger,
+html[data-ui-theme="dark"] .david-blocknote-ai-chip {
+    background: color-mix(in srgb, var(--block-theme-bg, #1a1b26) 92%, #0f172a);
+    border-color: color-mix(in srgb, var(--modal-border, #334155) 85%, transparent);
+}
 .tiptap-editor-shell { position: relative; width: min(920px, 100%); min-height: 100%; margin: 0 auto; padding: 38px 28px 72px; }
 .tiptap-editor-toolbar {
     position: absolute; top: 10px; right: 28px; z-index: 5; display: flex; align-items: center; gap: 2px;
@@ -485,6 +787,13 @@ html[data-ui-theme="dark"][data-preview-theme="x-ai"] { --block-theme-bg: #0a0b0
     .david-blocknote-dialog { align-items: end; padding: 12px; }
     .david-blocknote-dialog-card { max-height: min(82dvh, calc(100dvh - 24px)); padding: 18px; border-radius: 16px; }
     .david-blocknote-dialog-card button { min-height: 44px; }
+    .david-blocknote-ai-dock { width: calc(100% - 20px); bottom: 12px; }
+    .david-blocknote-ai-chips { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .david-blocknote-ai-chips::-webkit-scrollbar { display: none; }
+    .david-blocknote-ai-chip { flex: 0 0 auto; }
+    .david-blocknote-ai-trigger kbd { display: none; }
+    .david-blocknote-ai-pill { border-radius: 22px; }
+    .david-blocknote-ai-scope-btn span:last-child { max-width: 72px; overflow: hidden; text-overflow: ellipsis; }
 }
 
 .editor-status {

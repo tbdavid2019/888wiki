@@ -424,3 +424,80 @@ export function formatShareRemainingTime(expiresAt, param2 = Math.floor(Date.now
     const hrs = Math.floor((diff % 86400) / 3600)
     return lang === 'zh-TW' ? `${days} 天 ${hrs} 小時` : `${days}d ${hrs}h`
 }
+
+const NAIVE_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/
+const EXPLICIT_TZ_RE = /(?:Z|[+-]\d{2}:?\d{2})$/i
+
+/** Check whether an IANA time zone identifier is supported by Intl.DateTimeFormat. */
+export function isValidTimeZone(timeZone) {
+    if (typeof timeZone !== 'string' || !timeZone.trim()) return false
+    try {
+        new Intl.DateTimeFormat('en-US', { timeZone: timeZone.trim() })
+        return true
+    } catch {
+        return false
+    }
+}
+
+function getTimeZoneWallClockParts(utcMs, timeZone) {
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+    }).formatToParts(new Date(utcMs))
+    const map = {}
+    for (const part of parts) {
+        if (part.type !== 'literal') map[part.type] = Number(part.value)
+    }
+    return Date.UTC(map.year, map.month - 1, map.day, map.hour, map.minute, map.second)
+}
+
+/** Convert a wall-clock datetime string in a specific IANA time zone to Unix seconds. */
+export function zonedDatetimeToUnixSeconds(value, timeZone) {
+    if (typeof value !== 'string') return 0
+    const match = value.trim().match(NAIVE_DATETIME_RE)
+    if (!match || !isValidTimeZone(timeZone)) return 0
+    const [, year, month, day, hour, minute, second = '00'] = match
+    const targetWallUtcMs = Date.UTC(
+        Number(year),
+        Number(month) - 1,
+        Number(day),
+        Number(hour),
+        Number(minute),
+        Number(second)
+    )
+    const tz = timeZone.trim()
+    const firstPassMs = targetWallUtcMs - (getTimeZoneWallClockParts(targetWallUtcMs, tz) - targetWallUtcMs)
+    const secondPassMs = targetWallUtcMs - (getTimeZoneWallClockParts(firstPassMs, tz) - firstPassMs)
+    return Math.floor(secondPassMs / 1000)
+}
+
+/** Parse a Seal unlock timestamp from Unix seconds/ms, offset ISO string, or naive string + timezone. */
+export function parseUnlockTimestamp(value, timeZone) {
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+        return value > 1e11 ? Math.floor(value / 1000) : Math.floor(value)
+    }
+    if (typeof value === 'string' && value.trim()) {
+        const trimmed = value.trim()
+        if (/^\d+$/.test(trimmed)) {
+            const numeric = Number(trimmed)
+            if (Number.isFinite(numeric) && numeric > 0) {
+                return numeric > 1e11 ? Math.floor(numeric / 1000) : Math.floor(numeric)
+            }
+        }
+        if (EXPLICIT_TZ_RE.test(trimmed)) {
+            const parsedMs = Date.parse(trimmed)
+            return Number.isFinite(parsedMs) && parsedMs > 0 ? Math.floor(parsedMs / 1000) : 0
+        }
+        const zonedSec = zonedDatetimeToUnixSeconds(trimmed, timeZone)
+        if (zonedSec > 0) return zonedSec
+        const fallbackMs = Date.parse(trimmed)
+        return Number.isFinite(fallbackMs) && fallbackMs > 0 ? Math.floor(fallbackMs / 1000) : 0
+    }
+    return 0
+}

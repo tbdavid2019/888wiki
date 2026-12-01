@@ -7,6 +7,18 @@ export const AI_FORMAT_SYSTEM_PROMPT = [
     'Return only the final Markdown with no explanations.',
 ].join(' ')
 
+export const AI_BLOCK_FORMAT_CONSTRAINT = [
+    'The target editor is a structured Block editor (headings, paragraphs, bullet lists, numbered lists, task checklists `- [ ]`, code blocks, quotes, and Markdown tables).',
+    'Output clean, standard GitHub-Flavored Markdown only. Do not use raw HTML tags, multi-column directives, footnotes, or unsupported custom shortcodes.',
+].join(' ')
+
+export const AI_BLOCK_GENERATION_SYSTEM_PROMPT = [
+    'You are an intelligent collaborative writing assistant inside a block-based Markdown document editor.',
+    'Generate clear, well-structured content that directly fulfills the user prompt (such as outlines, meeting notes, action plans, checklists, summaries, or tables).',
+    'Match the language of the user prompt unless asked otherwise. Output only the final Markdown with no conversational preamble.',
+    AI_BLOCK_FORMAT_CONSTRAINT,
+].join(' ')
+
 export const AI_EDIT_CONVERSATION_PROMPT = [
     'Follow the latest instruction in the conversation. Earlier proposals are drafts, and the original note remains the source of truth for content outside the requested changes.',
     'When a choice would materially change the result and the user has not resolved it, ask one specific clarification in the language of their instructions. Otherwise make the edit.',
@@ -118,6 +130,17 @@ export const buildAiUserPrompt = ({
 }) => {
     const source = String(text || '')
     const requirements = String(instruction || '').trim()
+
+    if (mode === 'generate') {
+        const contextSection = source.trim()
+            ? ['', 'Existing document context (for reference only; generate new blocks to insert):', source]
+            : []
+        return [
+            'Task: generate new Markdown content to insert into the document.',
+            `User request: ${requirements}`,
+            ...contextSection,
+        ].join('\n')
+    }
 
     if (hasSelection && mode === 'translate') {
         return [

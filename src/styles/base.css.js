@@ -22,6 +22,39 @@ export const getBaseCss = () => `
     font-display: swap;
 }
 
+/* Luciole Mono (CC-BY 4.0 derivative of Luciole © Laurent Bourcellier & Jonathan Perez) */
+@font-face {
+    font-family: "Luciole Mono";
+    src: url("/fonts/LucioleMono-Regular.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Luciole Mono";
+    src: url("/fonts/LucioleMono-Italic.woff2") format("woff2");
+    font-style: italic;
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Luciole Mono";
+    src: url("/fonts/LucioleMono-Bold.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Luciole Mono";
+    src: url("/fonts/LucioleMono-BoldItalic.woff2") format("woff2");
+    font-style: italic;
+    font-weight: 700;
+    font-display: swap;
+}
+
 @font-face {
     font-family: "GenJyuu Gothic CJK";
     src: url("/fonts/GenJyuuGothic-Medium.woff2") format("woff2");
@@ -2587,6 +2620,39 @@ html[data-ui-theme="dark"] .seal-chip-btn:hover {
     font-size: 11.5px;
     color: var(--modal-muted, #7c7670);
     line-height: 1.4;
+}
+.seal-timezone-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+.seal-timezone-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--modal-muted, #64748b);
+    white-space: nowrap;
+}
+.seal-timezone-select {
+    flex: 1 1 220px;
+    min-width: 180px;
+    max-width: 100%;
+    height: 32px;
+    font-size: 12px;
+}
+.seal-tz-preview {
+    font-size: 11.5px;
+    color: var(--modal-accent, #c8654b);
+    font-weight: 500;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+html[data-ui-theme="dark"] .seal-timezone-label {
+    color: var(--modal-muted, #94a3b8);
+}
+html[data-ui-theme="dark"] .seal-tz-preview {
+    color: var(--modal-accent, #38bdf8);
 }
 html[data-ui-theme="dark"] .seal-field-hint {
     color: var(--modal-muted, #94a3b8);

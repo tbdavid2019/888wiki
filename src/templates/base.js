@@ -457,13 +457,13 @@ ${getShareFontBodyCss()}
                         ${ext.sharePath && !isEdit ? `<h1 class="sr-only">${escapeHtml(effectiveTitle || APP_NAME)}</h1>` : ''}
                         ${isSharePage && ext.isAuthor ? `
                             <div class="share-author-preview-banner">
-                                <span class="author-banner-badge">👑 ${escapeHtml(
+                                <span class="author-banner-badge">👑 ${
                                     ext.shareMode === 'timelock'
-                                        ? (SUPPORTED_LANG[lang].authorTimeLockPreview || 'Time-Locked Capsule Preview: unlocks at {time}').replace('{time}', ext.shareUnlockAt ? new Date(ext.shareUnlockAt * 1000).toLocaleString() : '')
+                                        ? escapeHtml(SUPPORTED_LANG[lang].authorTimeLockPreview || 'Time-Locked Capsule Preview: unlocks at {time}').replace('{time}', ext.shareUnlockAt ? `<span class="seal-local-time" data-timestamp="${escapeHtml(ext.shareUnlockAt)}">${escapeHtml(new Date(ext.shareUnlockAt * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC')}</span>` : '')
                                         : ext.shareMode === 'deadman'
-                                        ? (SUPPORTED_LANG[lang].authorDeadmanPreview || "Dead Man's Switch Preview: next pulse due {time}").replace('{time}', ext.sharePulseDueAt ? new Date(ext.sharePulseDueAt * 1000).toLocaleString() : '')
-                                        : (SUPPORTED_LANG[lang].authorPreviewNotice || 'Author Preview')
-                                )}</span>
+                                        ? escapeHtml(SUPPORTED_LANG[lang].authorDeadmanPreview || "Dead Man's Switch Preview: next pulse due {time}").replace('{time}', ext.sharePulseDueAt ? `<span class="seal-local-time" data-timestamp="${escapeHtml(ext.sharePulseDueAt)}">${escapeHtml(new Date(ext.sharePulseDueAt * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC')}</span>` : '')
+                                        : escapeHtml(SUPPORTED_LANG[lang].authorPreviewNotice || 'Author Preview')
+                                }</span>
                                 ${ext.shareExpiresAt ? `<span class="author-banner-time">⏳ ${formatShareRemainingTime(ext.shareExpiresAt, lang)}</span>` : ''}
                                 ${ext.shareMode === 'deadman' ? `<button type="button" class="opt-button opt-button-accent author-pulse-btn" data-share-id="${escapeHtml(shareId)}" style="height:26px;font-size:12px;padding:0 8px;margin-left:8px;">${escapeHtml(SUPPORTED_LANG[lang].pulseNowBtn || 'Pulse Now')}</button>` : ''}
                                 ${path ? `<a href="/${escapeHtml(path)}" class="author-banner-edit">✏️ ${lang === 'zh-TW' ? '返回編輯' : 'Back to Editor'}</a>` : ''}
@@ -1534,6 +1534,7 @@ ${getShareFontBodyCss()}
         shareMode: ext.shareMode || (isBurnProtected(ext) ? 'burn' : 'standard'),
         shareUnlockIn: ext.shareUnlockIn || '1d',
         shareUnlockAt: Number.isFinite(Number(ext.shareUnlockAt)) ? Number(ext.shareUnlockAt) : null,
+        shareUnlockTimezone: typeof ext.shareUnlockTimezone === 'string' ? ext.shareUnlockTimezone : '',
         sharePulseInterval: Number.isFinite(Number(ext.sharePulseInterval)) ? Number(ext.sharePulseInterval) : 604800,
         sharePulseDueAt: Number.isFinite(Number(ext.sharePulseDueAt)) ? Number(ext.sharePulseDueAt) : null,
         sharePulseToken: ext.isAuthor === true ? (ext.sharePulseToken || '') : '',
@@ -3235,6 +3236,7 @@ ${getShareFontBodyCss()}
             markTurnstileCleared()
             return response.data
         }
+        window.__requestAiEdit = requestAiEdit
 
         const applyAiEdit = (source, result) => {
             const { text, selectionStart, selectionEnd, hasSelection } = source
@@ -6359,6 +6361,184 @@ ${getShareFontBodyCss()}
             return y + '-' + m + '-' + d + 'T' + h + ':' + min + ':' + s;
         };
 
+        const SEAL_TIMEZONE_LIST = [
+            'Asia/Taipei',
+            'Asia/Hong_Kong',
+            'Asia/Tokyo',
+            'Asia/Seoul',
+            'Asia/Singapore',
+            'Asia/Bangkok',
+            'UTC',
+            'America/Los_Angeles',
+            'America/New_York',
+            'Europe/London',
+            'Europe/Berlin',
+            'Australia/Sydney',
+        ];
+
+        const getBrowserTimeZone = () => {
+            try {
+                return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+            } catch {
+                return 'UTC';
+            }
+        };
+
+        const isValidClientTimeZone = (tz) => {
+            if (!tz || typeof tz !== 'string') return false;
+            try {
+                new Intl.DateTimeFormat('en-US', { timeZone: tz });
+                return true;
+            } catch {
+                return false;
+            }
+        };
+
+        const getTimeZoneWallClockParts = (utcMs, timeZone) => {
+            const parts = new Intl.DateTimeFormat('en-US', {
+                timeZone,
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hourCycle: 'h23',
+            }).formatToParts(new Date(utcMs));
+            const map = {};
+            for (const part of parts) {
+                if (part.type !== 'literal') map[part.type] = Number(part.value);
+            }
+            return {
+                year: map.year,
+                month: map.month,
+                day: map.day,
+                hour: map.hour,
+                minute: map.minute,
+                second: map.second,
+                utcMs: Date.UTC(map.year, map.month - 1, map.day, map.hour, map.minute, map.second),
+            };
+        };
+
+        const formatTimeZoneOffsetLabel = (timeZone, refDate = new Date()) => {
+            if (!isValidClientTimeZone(timeZone)) return '';
+            if (timeZone === 'UTC') return 'UTC+0';
+            try {
+                const refMs = refDate.getTime();
+                const wallMs = getTimeZoneWallClockParts(refMs, timeZone).utcMs;
+                const diffMins = Math.round((wallMs - refMs) / 60000);
+                const sign = diffMins >= 0 ? '+' : '-';
+                const absMins = Math.abs(diffMins);
+                const hrs = Math.floor(absMins / 60);
+                const mins = absMins % 60;
+                return 'UTC' + sign + hrs + (mins ? ':' + String(mins).padStart(2, '0') : '');
+            } catch {
+                return '';
+            }
+        };
+
+        const formatDateInTimeZone = (dateObj, timeZone, separator = 'T') => {
+            if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return '';
+            if (!isValidClientTimeZone(timeZone)) return toLocalDatetimeValue(dateObj);
+            const pad = (n) => String(n).padStart(2, '0');
+            const p = getTimeZoneWallClockParts(dateObj.getTime(), timeZone);
+            return p.year + '-' + pad(p.month) + '-' + pad(p.day) + separator + pad(p.hour) + ':' + pad(p.minute) + ':' + pad(p.second);
+        };
+
+        const zonedDatetimeToUnixSeconds = (datetimeStr, timeZone) => {
+            const trimmed = String(datetimeStr || '').trim();
+            const match = trimmed.match(/^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})(?::(\\d{2}))?$/);
+            if (!match) {
+                const parsedMs = Date.parse(trimmed);
+                return Number.isFinite(parsedMs) && parsedMs > 0 ? Math.floor(parsedMs / 1000) : 0;
+            }
+            if (!isValidClientTimeZone(timeZone)) {
+                const parsedMs = new Date(trimmed).getTime();
+                return Number.isFinite(parsedMs) && parsedMs > 0 ? Math.floor(parsedMs / 1000) : 0;
+            }
+            const targetWallUtcMs = Date.UTC(
+                Number(match[1]),
+                Number(match[2]) - 1,
+                Number(match[3]),
+                Number(match[4]),
+                Number(match[5]),
+                Number(match[6] || '0')
+            );
+            const firstPassMs = targetWallUtcMs - (getTimeZoneWallClockParts(targetWallUtcMs, timeZone).utcMs - targetWallUtcMs);
+            const secondPassMs = targetWallUtcMs - (getTimeZoneWallClockParts(firstPassMs, timeZone).utcMs - firstPassMs);
+            return Math.floor(secondPassMs / 1000);
+        };
+
+        const hydrateSealLocalTimes = () => {
+            const browserTz = getBrowserTimeZone();
+            document.querySelectorAll('.seal-local-time[data-timestamp]').forEach(el => {
+                const ts = Number(el.getAttribute('data-timestamp'));
+                if (!Number.isFinite(ts) || ts <= 0) return;
+                const dt = new Date(ts * 1000);
+                if (isNaN(dt.getTime())) return;
+                const offset = formatTimeZoneOffsetLabel(browserTz, dt);
+                el.textContent = formatDateInTimeZone(dt, browserTz, ' ') + (offset ? ' (' + browserTz + ', ' + offset + ')' : '');
+            });
+        };
+        hydrateSealLocalTimes();
+
+        const getSelectedSealTimeZone = () => {
+            const select = document.getElementById('seal-timezone-select');
+            const val = select?.value;
+            if (isValidClientTimeZone(val)) return val;
+            if (isValidClientTimeZone(APP_STATE.shareUnlockTimezone)) return APP_STATE.shareUnlockTimezone;
+            return getBrowserTimeZone();
+        };
+
+        const initSealTimezoneSelect = (preferredTz) => {
+            const select = document.getElementById('seal-timezone-select');
+            if (!select) return;
+            const browserTz = getBrowserTimeZone();
+            const chosen = isValidClientTimeZone(preferredTz)
+                ? preferredTz
+                : (isValidClientTimeZone(APP_STATE.shareUnlockTimezone) ? APP_STATE.shareUnlockTimezone : browserTz);
+            const isZh = (document.getElementById('vault-presets-modal')?.querySelector('.vault-pref-lang-btn.is-active')?.getAttribute('data-vault-lang') || APP_STATE.lang) === 'zh-TW';
+            const zones = [...new Set([browserTz, chosen, ...SEAL_TIMEZONE_LIST].filter(isValidClientTimeZone))];
+            select.replaceChildren();
+            zones.forEach(tz => {
+                const opt = document.createElement('option');
+                opt.value = tz;
+                const offset = formatTimeZoneOffsetLabel(tz);
+                const suffix = tz === browserTz ? (isZh ? ' · 瀏覽器時區' : ' · Browser') : '';
+                opt.textContent = tz + (offset ? ' (' + offset + ')' : '') + suffix;
+                select.appendChild(opt);
+            });
+            select.value = chosen;
+        };
+
+        const updateSealTimezonePreview = () => {
+            const previewEl = document.getElementById('seal-unlock-tz-preview');
+            const unlockInput = document.getElementById('seal-unlock-at');
+            if (!previewEl) return;
+            const isZh = (document.getElementById('vault-presets-modal')?.querySelector('.vault-pref-lang-btn.is-active')?.getAttribute('data-vault-lang') || APP_STATE.lang) === 'zh-TW';
+            const selectedTz = getSelectedSealTimeZone();
+            const browserTz = getBrowserTimeZone();
+            const val = unlockInput?.value;
+            if (!val) {
+                const offset = formatTimeZoneOffsetLabel(selectedTz);
+                previewEl.textContent = (isZh ? '目前時區：' : 'Active timezone: ') + selectedTz + (offset ? ' (' + offset + ')' : '');
+                return;
+            }
+            const unixSec = zonedDatetimeToUnixSeconds(val, selectedTz);
+            if (!unixSec) {
+                previewEl.textContent = '';
+                return;
+            }
+            const dt = new Date(unixSec * 1000);
+            const selectedOffset = formatTimeZoneOffsetLabel(selectedTz, dt);
+            let text = (isZh ? '生效時間：' : 'Unlocks at: ') + formatDateInTimeZone(dt, selectedTz, ' ') + ' (' + selectedTz + (selectedOffset ? ', ' + selectedOffset : '') + ')';
+            if (selectedTz !== browserTz) {
+                const localOffset = formatTimeZoneOffsetLabel(browserTz, dt);
+                text += ' · ' + (isZh ? '你的本地：' : 'Your local: ') + formatDateInTimeZone(dt, browserTz, ' ') + ' (' + localOffset + ')';
+            }
+            previewEl.textContent = text;
+        };
+
         const updateVaultModalLanguage = (targetLang) => {
             const isZh = targetLang === 'zh-TW';
             const modal = document.getElementById('vault-presets-modal');
@@ -6375,6 +6555,11 @@ ${getShareFontBodyCss()}
             if (modeLabel) modeLabel.textContent = isZh ? '模式' : 'Mode';
             const unlockTimeLabel = modal.querySelector('[data-i18n-key="unlockTimeLabel"]');
             if (unlockTimeLabel) unlockTimeLabel.textContent = isZh ? '解鎖時間' : 'Unlock Time';
+            const unlockTimezoneLabel = modal.querySelector('[data-i18n-key="unlockTimezoneLabel"]');
+            if (unlockTimezoneLabel) unlockTimezoneLabel.textContent = isZh ? '時區' : 'Timezone';
+            const currentTzSelectVal = modal.querySelector('#seal-timezone-select')?.value;
+            initSealTimezoneSelect(currentTzSelectVal);
+            updateSealTimezonePreview();
             const maxViewsLabel = modal.querySelector('[data-i18n-key="maxViewsLabel"]');
             if (maxViewsLabel) maxViewsLabel.textContent = isZh ? '最大瀏覽次數' : 'Max Views';
             const pulseIntervalLabel = modal.querySelector('[data-i18n-key="pulseIntervalLabel"]');
@@ -6489,14 +6674,17 @@ ${getShareFontBodyCss()}
 
             // Populate form values if empty
             if (activeMode === 'timelock') {
+                initSealTimezoneSelect();
+                const selectedTz = getSelectedSealTimeZone();
                 const unlockInput = modal.querySelector('#seal-unlock-at');
                 if (unlockInput && !unlockInput.value) {
                     if (APP_STATE.shareUnlockAt) {
-                        unlockInput.value = toLocalDatetimeValue(new Date(APP_STATE.shareUnlockAt * 1000));
+                        unlockInput.value = formatDateInTimeZone(new Date(APP_STATE.shareUnlockAt * 1000), selectedTz);
                     } else {
-                        unlockInput.value = toLocalDatetimeValue(new Date(Date.now() + 86400 * 1000));
+                        unlockInput.value = formatDateInTimeZone(new Date(Date.now() + 86400 * 1000), selectedTz);
                     }
                 }
+                updateSealTimezonePreview();
             } else if (activeMode === 'burn') {
                 const maxViewsInput = modal.querySelector('#seal-max-views');
                 if (maxViewsInput && !maxViewsInput.value) {
@@ -6537,6 +6725,13 @@ ${getShareFontBodyCss()}
         document.addEventListener('change', (e) => {
             if (e.target && e.target.id === 'seal-mode-select') {
                 syncSealModalState();
+            } else if (e.target && (e.target.id === 'seal-timezone-select' || e.target.id === 'seal-unlock-at')) {
+                updateSealTimezonePreview();
+            }
+        });
+        document.addEventListener('input', (e) => {
+            if (e.target && e.target.id === 'seal-unlock-at') {
+                updateSealTimezonePreview();
             }
         });
 
@@ -6560,7 +6755,8 @@ ${getShareFontBodyCss()}
                 else if (addStr === '30d') addMs = 30 * 86400 * 1000;
                 const targetDate = new Date(Date.now() + addMs);
                 const input = document.getElementById('seal-unlock-at');
-                if (input) input.value = toLocalDatetimeValue(targetDate);
+                if (input) input.value = formatDateInTimeZone(targetDate, getSelectedSealTimeZone());
+                updateSealTimezonePreview();
                 return;
             }
             const pulseChip = e.target.closest('[data-pulse-mins]');
@@ -6638,9 +6834,16 @@ ${getShareFontBodyCss()}
                         window.showToast?.(isZh ? '請選擇解鎖時間' : 'Please specify an unlock time');
                         return;
                     }
+                    const selectedTz = getSelectedSealTimeZone();
+                    const parsedSec = zonedDatetimeToUnixSeconds(unlockVal, selectedTz);
+                    if (!parsedSec || parsedSec <= 0) {
+                        window.showToast?.(isZh ? '解鎖時間格式無效' : 'Invalid unlock time');
+                        return;
+                    }
                     settingPayload.sealMode = 'timelock';
                     settingPayload.shareMode = 'timelock';
-                    settingPayload.sealUnlockAt = unlockVal;
+                    settingPayload.sealUnlockAt = parsedSec;
+                    settingPayload.sealUnlockTimezone = selectedTz;
                 } else if (mode === 'burn') {
                     const views = parseInt(document.getElementById('seal-max-views')?.value, 10) || 1;
                     settingPayload.sealMode = 'burn';
@@ -6675,8 +6878,8 @@ ${getShareFontBodyCss()}
                         APP_STATE.sealMode = 'timelock';
                         APP_STATE.shareMode = 'timelock';
                         APP_STATE.shareBurnAfterReading = false;
-                        const parsedSec = Math.floor(new Date(document.getElementById('seal-unlock-at')?.value).getTime() / 1000);
-                        if (parsedSec > 0) APP_STATE.shareUnlockAt = parsedSec;
+                        if (settingPayload.sealUnlockAt > 0) APP_STATE.shareUnlockAt = settingPayload.sealUnlockAt;
+                        if (settingPayload.sealUnlockTimezone) APP_STATE.shareUnlockTimezone = settingPayload.sealUnlockTimezone;
                     } else if (mode === 'burn') {
                         APP_STATE.sealMode = 'burn';
                         APP_STATE.shareMode = 'burn';
@@ -6779,7 +6982,8 @@ ${getShareFontBodyCss()}
                     else if (unlock === '7d') unlockMs = 7 * 86400 * 1000;
                     else if (unlock === '30d') unlockMs = 30 * 86400 * 1000;
                     const unlockInput = document.getElementById('seal-unlock-at');
-                    if (unlockInput) unlockInput.value = toLocalDatetimeValue(new Date(Date.now() + unlockMs));
+                    if (unlockInput) unlockInput.value = formatDateInTimeZone(new Date(Date.now() + unlockMs), getSelectedSealTimeZone());
+                    updateSealTimezonePreview();
                 } else if (mode === 'burn') {
                     const maxViewsInput = document.getElementById('seal-max-views');
                     if (maxViewsInput) maxViewsInput.value = 1;

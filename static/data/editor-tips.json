@@ -270,6 +270,11 @@
       "id": "agent-skill-npx",
       "zh-TW": "小訣竅：讓 AI 代理（Claude Code / Codex / Gemini / OpenCode）操作本站時，每次使用前建議先執行 npx --yes 888wiki-skill update --global -y，即可同步最新 Markdown、Block、Canvas 與 Excalidraw 技能！",
       "en-US": "Tip: Before having an AI agent (Claude Code / Codex / Gemini / OpenCode) interact with this wiki, run `npx --yes 888wiki-skill update --global -y` to keep your skill synced with the latest Canvas, Excalidraw, and Markdown tools!"
+    },
+    {
+      "id": "block-ai-collaborator",
+      "zh-TW": "小訣竅：在 Block 編輯器按下「Cmd/Ctrl + J」或輸入「/ai」，即可開啟懸浮 AI 協作列與快速指令晶片（建立大綱、會議記錄、待辦清單、整理排版、翻譯），生成後可先預覽再插入或取代選取區塊。",
+      "en-US": "Tip: Press 'Cmd/Ctrl + J' or type '/ai' in the Block Editor to open the floating AI collaborator with quick chips (Outline, Meeting notes, Action items, Format, Translate) and previewable block insertion."
     }
   ]
 }

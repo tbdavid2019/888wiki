@@ -480,7 +480,7 @@ export const THEME_DROPDOWN_MENU = (lang, currentTheme, getThemeLabel, { width =
                         <div class="theme-appearance-row theme-appearance-row-stack">
                             <div class="theme-appearance-header">
                                 <span class="theme-appearance-label">${isZh ? '預覽字體' : 'Preview Font'}</span>
-                                <span class="theme-appearance-hint">${isZh ? '2 本機 + 9 Google Fonts 按需載入' : '2 Local + 9 Google Fonts on demand'}</span>
+                                <span class="theme-appearance-hint">${isZh ? `${SHARE_FONTS.filter(f => f.source === 'local').length} 本機 + ${SHARE_FONTS.filter(f => f.source === 'google-fonts').length} Google Fonts 按需載入` : `${SHARE_FONTS.filter(f => f.source === 'local').length} Local + ${SHARE_FONTS.filter(f => f.source === 'google-fonts').length} Google Fonts on demand`}</span>
                             </div>
                             <div class="cp-font-grid" role="group" aria-label="${isZh ? '預覽字體' : 'Preview Font'}">
                                 ${SHARE_FONTS.map(font => `
@@ -1759,6 +1759,11 @@ export const VAULT_PRESETS_MODAL = (lang) => {
                                     <button type="button" class="seal-chip-btn" data-time-add="30d">+30d</button>
                                 </div>
                             </div>
+                            <div class="seal-timezone-row">
+                                <label for="seal-timezone-select" class="seal-timezone-label" data-i18n-key="unlockTimezoneLabel">${zh ? '時區' : 'Timezone'}</label>
+                                <select id="seal-timezone-select" class="opt-select seal-timezone-select" aria-label="${zh ? '解鎖時間時區' : 'Unlock timezone'}"></select>
+                            </div>
+                            <div class="seal-tz-preview" id="seal-unlock-tz-preview" aria-live="polite"></div>
                             <small class="seal-field-hint" data-i18n-key="timelockHint">${zh ? '解鎖時間到達前訪客只能查看倒數封印頁面，時間到達時自動公開內容。' : 'Visitors see a countdown lock page until unlock time arrives, then note is released.'}</small>
                         </div>
                     </div>

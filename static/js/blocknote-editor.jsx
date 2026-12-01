@@ -8,6 +8,7 @@ import { BlockNoteView } from '@blocknote/mantine'
 import '@blocknote/mantine/style.css'
 import { blockNoteToTiptapDocument, tiptapToBlockNoteDocument } from '../../src/blocknote_document.mjs'
 import { checkAsrHealth, initDictationController } from './dictation-service.mjs'
+import { BlockNoteAiCollaborator } from './blocknote-ai.jsx'
 
 const root = document.querySelector('#block-editor')
 const source = document.querySelector('#contents')
@@ -771,6 +772,16 @@ function BlockNoteEditorApp() {
     const items = useMemo(() => {
         const embedKinds = getEmbedKinds(isZh)
         return [
+            {
+                title: isZh ? 'AI 寫作協作' : 'AI Collaborator',
+                subtext: isZh ? '開啟底部懸浮 AI 協作列，生成大綱、會議記錄或改寫區塊' : 'Open floating AI bar to draft outlines, meeting notes, or edit blocks',
+                aliases: isZh ? ['ai', 'ask', 'write', 'outline', '協作', 'ai寫作', '大綱', '會議記錄'] : ['ai', 'ask', 'write', 'outline', 'draft'],
+                group: isZh ? 'DAVID888 語音與嵌入' : 'DAVID888 Voice & Embeds',
+                icon: <span className="david-blocknote-menu-icon">✦</span>,
+                onItemClick: () => {
+                    window.dispatchEvent(new CustomEvent('cf-notepad-block-ai-open'))
+                },
+            },
             ...(isAsrOnline ? [{
                 title: isZh ? '即時聽打' : 'Live Voice Dictation',
                 subtext: isZh ? '透過 ASR 即時語音串流，隨說隨打直接輸入文字至目前區塊' : 'Real-time ASR voice typing directly into current block',
@@ -813,6 +824,7 @@ function BlockNoteEditorApp() {
                 <BlockNoteView editor={editor} theme={blockNoteTheme} slashMenu={false} onChange={save} className="david-blocknote-view">
                     <SuggestionMenuController triggerCharacter="/" getItems={async query => filterSuggestionItems(items, query)} />
                 </BlockNoteView>
+                <BlockNoteAiCollaborator editor={editor} isZh={isZh} save={save} normalizeImportedBlocks={normalizeImportedBlocks} />
                 {dialog && <EmbedDialog state={dialog} editor={editor} onClose={() => setDialog(null)} isZh={isZh} />}
             </div>
         </BlockNoteErrorBoundary>

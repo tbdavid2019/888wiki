@@ -1,5 +1,20 @@
 # Changelog
 
+## [2026-12-01]
+
+- **新增本機內建字體 `Luciole Mono`（3 本機 + 9 Google Fonts，共 12 款預覽與閱讀字體）**：
+  - 將 [Luciole Mono](https://scriptor-pro.github.io/luciole-mono/)（CC-BY 4.0）轉換為 WOFF2 四字重（`Regular` / `Italic` / `Bold` / `BoldItalic`，總計 ~154 KB）置於 [static/fonts/](file:///Users/david/git/tbdavid2019/cf-notepad/static/fonts/LucioleMono-Regular.woff2)，並註冊於 [src/font_data.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/font_data.js)（`id: 'luciole-mono'`）、[src/styles/base.css.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/styles/base.css.js) `@font-face` 與 [src/templates/common.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/common.js) 主題字體選單（完整填滿雙欄 6×2 網格，零外部 CDN 請求）。
+
+- **Block 編輯器新增 Google Docs 風格懸浮 AI 協作列（BlockNote Floating AI Collaborator）**：
+  - 新增 [static/js/blocknote-ai.jsx](file:///Users/david/git/tbdavid2019/cf-notepad/static/js/blocknote-ai.jsx) 並整合至 [static/js/blocknote-editor.jsx](file:///Users/david/git/tbdavid2019/cf-notepad/static/js/blocknote-editor.jsx) 與 [src/styles/editor.css.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/styles/editor.css.js)：空白筆記自動展開底部膠囊輸入框與快速情境晶片（`建立大綱`、`會議記錄`、`待辦清單`、`整理排版`、`翻譯`、`更多`），有內容時自動收合為右下角 `✦ AI 協作 (⌘J)` 浮動膠囊（亦支援 Slash 指令 `/ai` 與 `Cmd/Ctrl + J` 喚起）。
+  - 支援 **游標插入（Insert）**、**選取區塊改寫（Selection）** 與 **整份文字區塊整理（Whole doc）**，內建風格微調（精簡／詳細／條列／表格）、內嵌語言與雙語翻譯列、多輪釐清問答、Markdown 預覽卡片與 `davidEmbed` 嵌入／圖片區塊保護機制，並複用 `window.__requestAiEdit` 與 Turnstile 驗證管線。
+  - 後端 [src/ai_assistant_policy.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/src/ai_assistant_policy.mjs) 與 [src/index.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/index.js) `POST /:path/ai-format` 新增 `mode: 'generate'`（允許空白文件生成，回傳 `scope: 'insert'`）與 `editorFormat: 'block'` 標準 Markdown 輸出約束。
+
+- **修復 Seal 定時解鎖（Time Lock）時區偏移 Bug 並新增時區選擇器與本地時間顯示**：
+  - 於 [src/note_meta.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/note_meta.js) 新增 `isValidTimeZone()`、`zonedDatetimeToUnixSeconds()` 與 `parseUnlockTimestamp()`，修正過去前端直接傳送無時區 `datetime-local` 字串導致 Cloudflare Workers（UTC）以 UTC 解析而偏移使用者本地時區（如 UTC+8 差 8 小時）的問題。
+  - 於 [src/templates/common.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/common.js)、[src/templates/base.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/base.js) 與 [src/styles/base.css.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/styles/base.css.js) 的 `#seal-param-panel-timelock` 自動偵測瀏覽器時區並提供 `#seal-timezone-select` 時區選單與即時生效時間預覽（`#seal-unlock-tz-preview`），儲存時換算為精確 Unix timestamp 並記錄 `shareUnlockTimezone`。
+  - 於 [src/templates/pages.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/pages.js)（`ShareTimeLocked` / `ShareDeadmanLocked`）與 [src/templates/base.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/base.js) 作者預覽橫幅補上明確 `UTC` 後備標示及瀏覽器端本地時區自動轉換顯示。
+
 ## [2026-11-30]
 
 - **整合 Markdown 工具列的媒體按鈕（Media toolbar grouping）**。將「嵌入內容」移到右側，和「上傳圖片」「上傳附件」相鄰。

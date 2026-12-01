@@ -40,6 +40,8 @@ import {
     isShareTimeLocked,
     isShareDeadmanLocked,
     formatShareRemainingTime,
+    isValidTimeZone,
+    parseUnlockTimestamp,
 } from './note_meta.js'
 import { renderBlockToHtml, blockToMarkdown, parseBlockDocument, validateBlockDocument } from './block_renderer.mjs'
 import { canvasToMarkdown, validateCanvasDocument, parseCanvasDocument } from './canvas_document.mjs'
@@ -130,6 +132,8 @@ import { handleAccountRoutes, mapAccountErrorResponse } from './account_routes.m
 import { handleCircleRoutes } from './circle_routes.mjs'
 import { assertAccountFeatureReady, enforceAccountCsrf, enforceJsonContentType, readBoundedJsonBody, resolveAccountSession, upsertSpaceActivity, reconcilePendingImportFinalizations } from './account_data.mjs'
 import {
+    AI_BLOCK_FORMAT_CONSTRAINT,
+    AI_BLOCK_GENERATION_SYSTEM_PROMPT,
     AI_EDIT_CONVERSATION_PROMPT,
     AI_FORMAT_SYSTEM_PROMPT,
     AUDIO_SMART_FORMAT_SYSTEM_PROMPT,
@@ -4560,8 +4564,8 @@ router.post('/:path/setting', async request => {
             const body = await request.json().catch(() => ({}))
             const {
                 mode, shareMode, shareExpiresIn, shareBurnAfterReading,
-                shareUnlockIn, shareUnlockAt, sharePulseInterval, sharePulseMinutes,
-                shareMaxViews, removeSeal, sealMode, sealUnlockAt, sealMaxViews, sealPulseMinutes,
+                shareUnlockIn, shareUnlockAt, shareUnlockTimezone, sharePulseInterval, sharePulseMinutes,
+                shareMaxViews, removeSeal, sealMode, sealUnlockAt, sealUnlockTimezone, sealMaxViews, sealPulseMinutes,
                 share, theme, title, width, shareFont, publicIndex, content, autosave, annotationsEnabled,
             } = body
 
@@ -4649,6 +4653,7 @@ router.post('/:path/setting', async request => {
                         delete nextMetadata.shareBurnedAt
                         delete nextMetadata.shareUnlockAt
                         delete nextMetadata.shareUnlockIn
+                        delete nextMetadata.shareUnlockTimezone
                         delete nextMetadata.sharePulseDueAt
                         delete nextMetadata.sharePulseInterval
                         delete nextMetadata.shareMaxViews
@@ -4662,6 +4667,7 @@ router.post('/:path/setting', async request => {
                             if (effectiveMode === 'standard') {
                                 delete nextMetadata.shareUnlockAt
                                 delete nextMetadata.shareUnlockIn
+                                delete nextMetadata.shareUnlockTimezone
                                 delete nextMetadata.sharePulseDueAt
                                 delete nextMetadata.sharePulseInterval
                             }
@@ -4691,17 +4697,15 @@ router.post('/:path/setting', async request => {
                     }
 
                     const effectiveUnlockAt = sealUnlockAt !== undefined ? sealUnlockAt : shareUnlockAt
+                    const effectiveUnlockTimezone = sealUnlockTimezone !== undefined ? sealUnlockTimezone : shareUnlockTimezone
                     if (effectiveUnlockAt !== undefined && effectiveUnlockAt !== null && effectiveUnlockAt !== '') {
-                        let targetSec = 0
-                        if (typeof effectiveUnlockAt === 'number' && effectiveUnlockAt > 0) {
-                            targetSec = effectiveUnlockAt > 1e11 ? Math.floor(effectiveUnlockAt / 1000) : effectiveUnlockAt
-                        } else if (typeof effectiveUnlockAt === 'string' && effectiveUnlockAt.trim()) {
-                            const parsed = dayjs(effectiveUnlockAt)
-                            if (parsed.isValid()) targetSec = parsed.unix()
-                        }
+                        const targetSec = parseUnlockTimestamp(effectiveUnlockAt, effectiveUnlockTimezone)
                         if (targetSec > 0) {
                             nextMetadata.shareUnlockAt = targetSec
                             nextMetadata.shareUnlockIn = `${Math.max(1, Math.round((targetSec - dayjs().unix()) / 60))}m`
+                            if (isValidTimeZone(effectiveUnlockTimezone)) {
+                                nextMetadata.shareUnlockTimezone = effectiveUnlockTimezone.trim()
+                            }
                         }
                     } else if (shareUnlockIn !== undefined || (nextMetadata.shareMode === 'timelock' && !nextMetadata.shareUnlockAt)) {
                         const effectiveUnlockIn = shareUnlockIn || nextMetadata.shareUnlockIn || '1d'
@@ -4899,16 +4903,20 @@ router.post('/:path/ai-format', async (request, { env }) => {
         return returnJSON(40001, 'Invalid JSON body', { status: 400 })
     }
 
-    const { text, mode, instruction, selectionStart, selectionEnd, targetLanguage, bilingual, conversation } = json || {}
-    if (!text || typeof text !== 'string') {
-        return returnJSON(40002, 'Text content is required', { status: 400 })
-    }
-
+    const { text, mode, instruction, selectionStart, selectionEnd, targetLanguage, bilingual, conversation, editorFormat } = json || {}
     const normalizedText = typeof text === 'string' ? text.replace(/\u0000/g, '') : ''
     const userInstruction = typeof instruction === 'string' ? instruction.replace(/\u0000/g, '').trim() : ''
 
-    if (mode !== 'format' && mode !== 'edit' && mode !== 'translate') {
+    if (mode !== 'format' && mode !== 'edit' && mode !== 'translate' && mode !== 'generate') {
         return returnJSON(40003, 'Unsupported AI mode', { status: 400 })
+    }
+
+    if (mode === 'generate') {
+        if (!userInstruction) {
+            return returnJSON(40002, 'Instruction is required for AI generation', { status: 400 })
+        }
+    } else if (!text || typeof text !== 'string') {
+        return returnJSON(40002, 'Text content is required', { status: 400 })
     }
 
     const translationTargetLanguage = normalizeTranslationTargetLanguage(targetLanguage)
@@ -4923,26 +4931,32 @@ router.post('/:path/ai-format', async (request, { env }) => {
         && selectionEnd > selectionStart
         && selectionEnd <= normalizedText.length
     const aiMode = mode === 'edit' && !userInstruction ? 'format' : mode
-    const hasConversation = aiMode === 'edit' && conversation !== undefined
+    const hasConversation = (aiMode === 'edit' || aiMode === 'generate') && conversation !== undefined
     const turns = hasConversation ? normalizeAiEditConversation(conversation) : []
     if (hasConversation && (!turns || userInstruction.length > 8000)) {
         return returnJSON(40004, 'Invalid AI edit conversation', { status: 400 })
     }
     const model = aiMode === 'format' ? '@cf/openai/gpt-oss-20b' : '@cf/openai/gpt-oss-120b'
+    let systemContent = hasSelection
+        ? aiMode === 'format'
+            ? `${AI_FORMAT_SYSTEM_PROMPT} Apply it only to the selected text. Return only the replacement text, with no markers, explanations, quotes, or unchanged surrounding text.`
+            : aiMode === 'translate'
+            ? buildTranslationSystemPrompt({ targetLanguage: translationTargetLanguage, bilingual: bilingual === true, selectionOnly: true })
+            : 'You are a careful Markdown editing assistant. Rewrite only the selected text according to the user requirements. Use the surrounding text only as context. Return only the replacement text for the selection, with no markers, explanations, quotes, or unchanged surrounding text.'
+        : aiMode === 'generate'
+        ? AI_BLOCK_GENERATION_SYSTEM_PROMPT
+        : aiMode === 'edit'
+        ? 'You are a careful Markdown editing assistant. Apply the user requirements precisely, whether they request inserting a passage, editing part of the note, or refining the full note. Preserve all untouched content, facts, links, Markdown structure, and the original language unless explicitly asked otherwise. Return the complete edited note, not a summary or patch. Output only the final Markdown with no explanations.'
+        : aiMode === 'translate'
+        ? buildTranslationSystemPrompt({ targetLanguage: translationTargetLanguage, bilingual: bilingual === true })
+        : AI_FORMAT_SYSTEM_PROMPT
+    if (editorFormat === 'block' && aiMode !== 'generate') {
+        systemContent += ' ' + AI_BLOCK_FORMAT_CONSTRAINT
+    }
     const messages = [
         {
             role: 'system',
-            content: hasSelection
-                ? aiMode === 'format'
-                    ? `${AI_FORMAT_SYSTEM_PROMPT} Apply it only to the selected text. Return only the replacement text, with no markers, explanations, quotes, or unchanged surrounding text.`
-                    : aiMode === 'translate'
-                    ? buildTranslationSystemPrompt({ targetLanguage: translationTargetLanguage, bilingual: bilingual === true, selectionOnly: true })
-                    : 'You are a careful Markdown editing assistant. Rewrite only the selected text according to the user requirements. Use the surrounding text only as context. Return only the replacement text for the selection, with no markers, explanations, quotes, or unchanged surrounding text.'
-                : aiMode === 'edit'
-                ? 'You are a careful Markdown editing assistant. Apply the user requirements precisely, whether they request inserting a passage, editing part of the note, or refining the full note. Preserve all untouched content, facts, links, Markdown structure, and the original language unless explicitly asked otherwise. Return the complete edited note, not a summary or patch. Output only the final Markdown with no explanations.'
-                : aiMode === 'translate'
-                ? buildTranslationSystemPrompt({ targetLanguage: translationTargetLanguage, bilingual: bilingual === true })
-                : AI_FORMAT_SYSTEM_PROMPT
+            content: systemContent
         },
         {
             role: 'user',
@@ -4987,7 +5001,8 @@ router.post('/:path/ai-format', async (request, { env }) => {
             if (aiMode === 'format' && !preservesFormatLanguage(formatSource, resultText)) {
                 return returnJSON(40006, 'AI formatting changed the document language. The original content was kept unchanged.', { status: 422 })
             }
-            const data = { ...reply, scope: hasSelection ? 'selection' : 'document', modelUsed: model }
+            const responseScope = aiMode === 'generate' ? 'insert' : (hasSelection ? 'selection' : 'document')
+            const data = { ...reply, scope: responseScope, modelUsed: model }
             return turnstileSetCookie
                 ? returnJSON(0, data, { 'Set-Cookie': turnstileSetCookie })
                 : returnJSON(0, data)

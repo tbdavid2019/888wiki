@@ -128,13 +128,32 @@ export const ShareBurned = data => {
     }))
 }
 
+const buildLocalTimeHydrationScript = (elementId, targetExpr) => `
+                    var timeEl = document.getElementById('${elementId}');
+                    if (timeEl && ${targetExpr} > 0) {
+                        var dt = new Date(${targetExpr} * 1000);
+                        if (!isNaN(dt.getTime())) {
+                            var pad = function(n) { return n < 10 ? '0' + n : String(n); };
+                            var localStr = dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate()) + ' ' + pad(dt.getHours()) + ':' + pad(dt.getMinutes()) + ':' + pad(dt.getSeconds());
+                            var offsetMins = -dt.getTimezoneOffset();
+                            var sign = offsetMins >= 0 ? '+' : '-';
+                            var absMins = Math.abs(offsetMins);
+                            var oh = pad(Math.floor(absMins / 60));
+                            var om = pad(absMins % 60);
+                            var offsetStr = 'UTC' + sign + oh + (om !== '00' ? ':' + om : '');
+                            var tzName = '';
+                            try { tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+                            timeEl.textContent = localStr + ' (' + (tzName ? tzName + ', ' : '') + offsetStr + ')';
+                        }
+                    }`
+
 export const ShareTimeLocked = data => {
     const lang = data?.lang || 'zh-TW'
     const t = SUPPORTED_LANG[lang] || SUPPORTED_LANG['zh-TW']
     const isAuthor = data?.ext?.isAuthor === true
     const unlockAt = Number(data?.ext?.shareUnlockAt) || 0
     const editUrl = isAuthor && data?.path ? `/${data.path}` : '/'
-    const formattedUnlockTime = unlockAt ? dayjs(unlockAt * 1000).format('YYYY-MM-DD HH:mm:ss') : ''
+    const formattedUnlockTime = unlockAt ? `${dayjs(unlockAt * 1000).format('YYYY-MM-DD HH:mm:ss')} UTC` : ''
     const noteIdentifier = getSealNoteIdentifier(data, lang)
     const pageTitle = t.shareTimeLockedTitle || 'Time-Locked Capsule'
     return HTML(buildSealPageData(data, {
@@ -158,7 +177,7 @@ export const ShareTimeLocked = data => {
                     ${formattedUnlockTime ? `
                     <div class="seal-info-row">
                         <span class="seal-info-label">${lang === 'zh-TW' ? '解鎖時間' : 'Unlock Time'}</span>
-                        <span class="seal-info-value">${escapeHtml(formattedUnlockTime)}</span>
+                        <span class="seal-info-value" id="tl-unlock-time" data-timestamp="${unlockAt}">${escapeHtml(formattedUnlockTime)}</span>
                     </div>
                     ` : ''}
                 </div>
@@ -199,6 +218,7 @@ export const ShareTimeLocked = data => {
                     var wrap = document.querySelector('.share-countdown-wrapper');
                     var target = wrap ? Number(wrap.getAttribute('data-target-timestamp')) : 0;
                     var isZh = ${lang === 'zh-TW' ? 'true' : 'false'};
+                    ${buildLocalTimeHydrationScript('tl-unlock-time', 'target')}
                     function update() {
                         var now = Math.floor(Date.now() / 1000);
                         var diff = target - now;
@@ -240,7 +260,7 @@ export const ShareDeadmanLocked = data => {
     const pulseDueAt = Number(data?.ext?.sharePulseDueAt) || 0
     const editUrl = isAuthor && data?.path ? `/${data.path}` : '/'
     const shareId = data?.shareId
-    const formattedPulseDue = pulseDueAt ? dayjs(pulseDueAt * 1000).format('YYYY-MM-DD HH:mm:ss') : ''
+    const formattedPulseDue = pulseDueAt ? `${dayjs(pulseDueAt * 1000).format('YYYY-MM-DD HH:mm:ss')} UTC` : ''
     const noteIdentifier = getSealNoteIdentifier(data, lang)
     const pageTitle = t.shareDeadmanTitle || "Dead Man's Switch Active"
     return HTML(buildSealPageData(data, {
@@ -264,7 +284,7 @@ export const ShareDeadmanLocked = data => {
                     ${formattedPulseDue ? `
                     <div class="seal-info-row">
                         <span class="seal-info-label">${lang === 'zh-TW' ? '下次簽到截止' : 'Pulse Deadline'}</span>
-                        <span class="seal-info-value">${escapeHtml(formattedPulseDue)}</span>
+                        <span class="seal-info-value" id="dm-pulse-due-time" data-timestamp="${pulseDueAt}">${escapeHtml(formattedPulseDue)}</span>
                     </div>
                     ` : ''}
                 </div>
@@ -314,6 +334,7 @@ export const ShareDeadmanLocked = data => {
                     var wrap = document.querySelector('.share-countdown-wrapper');
                     var target = wrap ? Number(wrap.getAttribute('data-target-timestamp')) : 0;
                     var isZh = ${lang === 'zh-TW' ? 'true' : 'false'};
+                    ${buildLocalTimeHydrationScript('dm-pulse-due-time', 'target')}
                     function update() {
                         var now = Math.floor(Date.now() / 1000);
                         var diff = target - now;

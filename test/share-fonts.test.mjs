@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import {
     DEFAULT_SHARE_FONT,
@@ -15,14 +15,17 @@ import { HTML } from '../src/templates/base.js'
 
 const indexSource = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8')
 
-test('font registry includes 2 local fonts and 9 Google Fonts CDN fonts without self-hosted additions or commercial fonts', () => {
+test('font registry includes 3 local fonts and 9 Google Fonts CDN fonts without commercial fonts', () => {
     assert.equal(DEFAULT_SHARE_FONT, 'jetbrains')
-    assert.equal(SHARE_FONTS.length, 11)
+    assert.equal(SHARE_FONTS.length, 12)
 
     const localFonts = SHARE_FONTS.filter(font => font.source === 'local')
     const googleFonts = SHARE_FONTS.filter(font => font.source === 'google-fonts')
 
-    assert.deepEqual(localFonts.map(font => font.id), ['jetbrains', 'maple'])
+    assert.deepEqual(localFonts.map(font => font.id), ['jetbrains', 'maple', 'luciole-mono'])
+    for (const file of ['LucioleMono-Regular.woff2', 'LucioleMono-Bold.woff2', 'LucioleMono-Italic.woff2', 'LucioleMono-BoldItalic.woff2']) {
+        assert.equal(existsSync(new URL(`../static/fonts/${file}`, import.meta.url)), true)
+    }
     assert.deepEqual(googleFonts.map(font => font.id), [
         'fira-code',
         'google-sans-code',
@@ -51,9 +54,11 @@ test('normalizeShareFont and isValidShareFont handle legacy values and invalid i
     assert.equal(normalizeShareFont('true'), 'maple')
     assert.equal(normalizeShareFont(true), 'maple')
     assert.equal(normalizeShareFont('fira-code'), 'fira-code')
+    assert.equal(normalizeShareFont('luciole-mono'), 'luciole-mono')
     assert.equal(normalizeShareFont('unknown-font'), 'jetbrains')
 
     assert.equal(isValidShareFont('jetbrains'), true)
+    assert.equal(isValidShareFont('luciole-mono'), true)
     assert.equal(isValidShareFont('google-sans-code'), true)
     assert.equal(isValidShareFont('true'), true)
     assert.equal(isValidShareFont('monolisa'), false)
@@ -89,8 +94,9 @@ test('Google Fonts stylesheet links are omitted for local fonts and injected on 
     assert.match(cdnHtml, /--share-font-fira-code-family:/)
 })
 
-test('theme dropdown and share footer expose all 11 font options', () => {
+test('theme dropdown and share footer expose all 12 font options', () => {
     const themeHtml = THEME_DROPDOWN_MENU('zh-TW', 'claude-canvas', name => name)
+    assert.match(themeHtml, /3 本機 \+ 9 Google Fonts 按需載入/)
     const themeDom = new JSDOM(themeHtml)
     const cpFontIds = [...themeDom.window.document.querySelectorAll('#theme-dropdown [data-cp-font]')]
         .map(btn => btn.getAttribute('data-cp-font'))
