@@ -145,3 +145,27 @@ test('table paste uses the text after the selection instead of an undeclared var
     assert.match(baseSource, /var after = \$textarea\.value\.substring\(endPos\)/)
     assert.doesNotMatch(baseSource, /var suffixNewline = \(after\.length > 0[\s\S]{0,100}var after/)
 })
+
+test('image action dialog supports localStorage preference persistence and Command Palette cycling', () => {
+    const zh = MODAL('zh-TW', {})
+    const en = MODAL('en-US', {})
+    const commonSource = readFileSync(new URL('../src/templates/common.js', import.meta.url), 'utf8')
+    const toolbarSource = readFileSync(new URL('../static/js/markdown-toolbar.mjs', import.meta.url), 'utf8')
+
+    assert.match(zh, /id="image-ocr-remember"/)
+    assert.match(zh, /記住我的選擇/)
+    assert.match(en, /id="image-ocr-remember"/)
+    assert.match(en, /Remember my choice/)
+
+    assert.match(commonSource, /id="cp-image-action-pref"/)
+    assert.match(commonSource, /data-cp-action="cycle-image-action"/)
+    assert.match(commonSource, /id="cp-image-action-badge"/)
+
+    assert.match(baseSource, /IMAGE_ACTION_STORAGE_KEY = 'cf-notepad:image-action'/)
+    assert.match(baseSource, /IMAGE_ACTION_LAST_STORAGE_KEY = 'cf-notepad:image-action-last'/)
+    assert.match(baseSource, /getSavedImageActionPreference/)
+    assert.match(baseSource, /setSavedImageActionPreference/)
+    assert.match(baseSource, /action === 'cycle-image-action'/)
+    assert.match(baseSource, /rememberCheckbox\.checked/)
+    assert.match(toolbarSource, /cf-notepad:image-action/)
+})

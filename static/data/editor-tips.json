@@ -173,8 +173,8 @@
     },
     {
       "id": "image-local-ocr",
-      "zh-TW": "小訣竅：貼上或拖曳圖片後，可選擇「OCR 轉文字」在本機辨識，或選「辨識表格（後端）」重構成 GFM 表格；首次本機 OCR 會顯示模型下載狀態，後端表格模式會明確上傳圖片。",
-      "en-US": "Tip: After pasting or dropping an image, choose 'Run local OCR' for on-device text, or 'Recognize table (server)' to reconstruct a GFM table. The first local OCR run shows model download status; server table mode explicitly uploads the image."
+      "zh-TW": "小訣竅：貼上或拖曳圖片後，可選擇「上傳圖片」、「OCR 轉文字」或「辨識表格」，並勾選「記住我的選擇」儲存至瀏覽器偏好；隨時可按 Cmd/Ctrl + Shift + P 變更或重設為每次詢問。",
+      "en-US": "Tip: After pasting or dropping an image, pick 'Upload image', 'Run local OCR', or 'Recognize table', and check 'Remember my choice' to save your preference in localStorage. You can switch or reset it anytime via Cmd/Ctrl + Shift + P."
     },
     {
       "id": "currency-protection",

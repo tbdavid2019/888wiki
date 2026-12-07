@@ -1,7 +1,7 @@
 /**
  * High-Availability Multi-Tier LLM Gateway with Anti-Thundering Herd Protection
  *
- * Tier 1: https://llm.aiurl.tw/v1 (OpenAI-compatible Magpie gateway, e.g. antigravity/gemini-3-flash)
+ * Tier 1: https://llm.glsoft.ai/v1 (OpenAI-compatible Magpie gateway, e.g. antigravity/gemini-3-flash)
  * Tier 2: Groq API (openai/gpt-oss-120b, openai/gpt-oss-20b)
  * Tier 3: Cloudflare Workers AI (@cf/openai/gpt-oss-120b, @cf/openai/gpt-oss-20b)
  *
@@ -12,7 +12,7 @@
  * 4. Per-Tier Tight Timeout Budget: Rapid failover to backup tiers without stalling client.
  */
 
-export const DEFAULT_AIURL_BASE_URL = 'https://llm.aiurl.tw/v1'
+export const DEFAULT_AIURL_BASE_URL = 'https://llm.glsoft.ai/v1'
 export const DEFAULT_AIURL_API_KEY = ''
 export const DEFAULT_AIURL_MODEL = 'group/talk'
 export const DEFAULT_AIURL_SERVICE_TIER = 'priority'
@@ -198,7 +198,7 @@ export function extractAiText(payload) {
 }
 
 /**
- * Execute Tier 1: aiurl.tw OpenAI-compatible gateway
+ * Execute Tier 1: llm.glsoft.ai OpenAI-compatible gateway
  */
 async function callTierAiUrl({ messages, mode, env, maxTokens, temperature, timeoutMs }) {
     const baseUrl = (env?.SCN_AIURL_LLM_BASE_URL || env?.AIURL_LLM_BASE_URL || DEFAULT_AIURL_BASE_URL).replace(/\/+$/, '')

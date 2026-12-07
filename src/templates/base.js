@@ -5341,6 +5341,45 @@ ${getShareFontBodyCss()}
             modal?.addEventListener('keydown', onKeyDown);
         });
 
+        const IMAGE_ACTION_STORAGE_KEY = 'cf-notepad:image-action';
+        const IMAGE_ACTION_LAST_STORAGE_KEY = 'cf-notepad:image-action-last';
+        const isValidImageAction = (value) => value === 'upload' || value === 'ocr' || value === 'table';
+        const getSavedImageActionPreference = () => {
+            try {
+                const stored = localStorage.getItem(IMAGE_ACTION_STORAGE_KEY) || '';
+                if (isValidImageAction(stored)) {
+                    if (stored === 'upload' && !window.ENABLE_R2) return '';
+                    return stored;
+                }
+                if (localStorage.getItem('cf-notepad:ocr-auto') === '1') return 'ocr';
+            } catch {}
+            return '';
+        };
+        const setSavedImageActionPreference = (action) => {
+            try {
+                if (isValidImageAction(action)) {
+                    localStorage.setItem(IMAGE_ACTION_STORAGE_KEY, action);
+                    localStorage.setItem('cf-notepad:ocr-auto', action === 'ocr' ? '1' : '0');
+                } else {
+                    localStorage.removeItem(IMAGE_ACTION_STORAGE_KEY);
+                    localStorage.setItem('cf-notepad:ocr-auto', '0');
+                }
+            } catch {}
+        };
+        const getLastImageAction = () => {
+            try {
+                const last = localStorage.getItem(IMAGE_ACTION_LAST_STORAGE_KEY) || '';
+                if (!isValidImageAction(last)) return '';
+                if (last === 'upload' && !window.ENABLE_R2) return '';
+                return last;
+            } catch {}
+            return '';
+        };
+        const setLastImageAction = (action) => {
+            if (!isValidImageAction(action)) return;
+            try { localStorage.setItem(IMAGE_ACTION_LAST_STORAGE_KEY, action); } catch {}
+        };
+
         const showImageActionDialog = (file) => new Promise(resolve => {
             const modal = document.querySelector('.image-ocr-modal');
             if (!modal) {
@@ -5349,6 +5388,7 @@ ${getShareFontBodyCss()}
             }
             const titleEl = modal.querySelector('#image-ocr-title');
             const messageEl = modal.querySelector('#image-ocr-message');
+            const rememberCheckbox = modal.querySelector('#image-ocr-remember');
             const uploadBtn = modal.querySelector('#image-ocr-action-upload');
             const ocrBtn = modal.querySelector('#image-ocr-action-ocr');
             const tableBtn = modal.querySelector('#image-ocr-action-table');
@@ -5367,6 +5407,17 @@ ${getShareFontBodyCss()}
             uploadBtn.title = window.ENABLE_R2 ? '' : (zh ? '尚未啟用 R2 圖片上傳' : 'R2 image upload is disabled');
             uploadBtn.setAttribute('aria-disabled', window.ENABLE_R2 ? 'false' : 'true');
 
+            const savedAction = getSavedImageActionPreference();
+            const preferredAction = savedAction || getLastImageAction();
+            if (rememberCheckbox) rememberCheckbox.checked = Boolean(savedAction);
+            const actionButtons = { upload: uploadBtn, ocr: ocrBtn, table: tableBtn };
+            Object.entries(actionButtons).forEach(([key, btn]) => {
+                btn.classList.toggle('is-preferred', key === preferredAction && !btn.disabled);
+            });
+            const initialFocusBtn = (preferredAction && actionButtons[preferredAction] && !actionButtons[preferredAction].disabled)
+                ? actionButtons[preferredAction]
+                : ocrBtn;
+
             let settled = false;
             const cleanup = choice => {
                 if (settled) return;
@@ -5378,6 +5429,13 @@ ${getShareFontBodyCss()}
                 cancelBtn.removeEventListener('click', onCancel);
                 mask.removeEventListener('click', onCancel);
                 modal.removeEventListener('keydown', onKeyDown);
+                if (isValidImageAction(choice)) {
+                    setLastImageAction(choice);
+                    if (rememberCheckbox) {
+                        setSavedImageActionPreference(rememberCheckbox.checked ? choice : '');
+                        window.__syncCommandPaletteQuickStates?.();
+                    }
+                }
                 resolve(choice);
             };
             const onUpload = () => cleanup('upload');
@@ -5391,7 +5449,7 @@ ${getShareFontBodyCss()}
                 }
             };
 
-            openModal(modal, { initialFocus: ocrBtn });
+            openModal(modal, { initialFocus: initialFocusBtn });
             uploadBtn.addEventListener('click', onUpload);
             ocrBtn.addEventListener('click', onOcr);
             tableBtn.addEventListener('click', onTable);
@@ -5484,11 +5542,8 @@ ${getShareFontBodyCss()}
                     return [start, end];
                 };
 
-                let autoOcr = false;
-                try {
-                    autoOcr = !forcePrompt && localStorage.getItem('cf-notepad:ocr-auto') === '1';
-                } catch {}
-                const choice = autoOcr ? 'ocr' : await showImageActionDialog(file);
+                const preferredAction = !forcePrompt ? getSavedImageActionPreference() : '';
+                const choice = preferredAction || await showImageActionDialog(file);
                 if (choice === 'cancel') return;
                 if (choice === 'ocr') {
                     await ensureOcrClient();
@@ -5548,7 +5603,9 @@ ${getShareFontBodyCss()}
                     const [insStart, insEnd] = resolveRange();
                     insertOcrText('![' + alt + '](' + url + ')', insStart, insEnd);
                 }
-                window.showToast?.(APP_STATE.lang === 'zh-TW' ? '圖片已上傳並插入。' : 'Image uploaded and inserted.');
+                window.showToast?.(preferredAction
+                    ? (APP_STATE.lang === 'zh-TW' ? '圖片已依偏好自動上傳並插入（Cmd/Ctrl+Shift+P 可變更）。' : 'Image auto-uploaded per saved preference (change in Cmd/Ctrl+Shift+P).')
+                    : (APP_STATE.lang === 'zh-TW' ? '圖片已上傳並插入。' : 'Image uploaded and inserted.'));
             };
             const chained = imageInputQueue.then(runTask, runTask);
             imageInputQueue = chained.catch(() => {});
@@ -7501,13 +7558,23 @@ ${getShareFontBodyCss()}
                 btn.classList.toggle('is-active', active);
                 btn.disabled = isMobilePreview;
             });
-            let ocrAutoOn = false;
+            const savedImageAction = getSavedImageActionPreference();
+            const ocrAutoOn = savedImageAction === 'ocr';
             let ocrEnhancedOn = false;
             try {
-                ocrAutoOn = localStorage.getItem('cf-notepad:ocr-auto') === '1';
                 ocrEnhancedOn = localStorage.getItem('cf-notepad:ocr-enhanced') === '1';
             } catch {}
             const isZh = (APP_STATE.lang || 'zh-TW') === 'zh-TW';
+            const $imgActionBtn = document.getElementById('cp-image-action-pref');
+            const $imgActionBadge = document.getElementById('cp-image-action-badge');
+            const imageActionLabels = {
+                '': isZh ? '每次詢問' : 'Ask every time',
+                upload: isZh ? '自動上傳圖片' : 'Auto Upload',
+                ocr: isZh ? '自動 OCR 轉文字' : 'Auto Local OCR',
+                table: isZh ? '自動辨識表格' : 'Auto Table OCR',
+            };
+            if ($imgActionBtn) $imgActionBtn.classList.toggle('is-active', Boolean(savedImageAction));
+            if ($imgActionBadge) $imgActionBadge.textContent = imageActionLabels[savedImageAction] || imageActionLabels[''];
             const $ocrAutoBtn = document.getElementById('cp-ocr-auto-toggle');
             const $ocrAutoBadge = document.getElementById('cp-ocr-auto-badge');
             if ($ocrAutoBtn) $ocrAutoBtn.classList.toggle('is-active', ocrAutoOn);
@@ -7680,12 +7747,26 @@ ${getShareFontBodyCss()}
                     window.__openCiteModal?.(actionItem);
                 } else if (action === 'math-format') {
                     window.__openMathFormatModal?.({ currentTarget: actionItem });
+                } else if (action === 'cycle-image-action') {
+                    const currentAction = getSavedImageActionPreference();
+                    const cycleOrder = window.ENABLE_R2 ? ['', 'upload', 'ocr', 'table'] : ['', 'ocr', 'table'];
+                    const currentIdx = cycleOrder.indexOf(currentAction);
+                    const nextAction = cycleOrder[(currentIdx + 1) % cycleOrder.length];
+                    setSavedImageActionPreference(nextAction);
+                    if (isValidImageAction(nextAction)) setLastImageAction(nextAction);
+                    syncCommandPaletteQuickStates();
+                    const isZh = (APP_STATE.lang || 'zh-TW') === 'zh-TW';
+                    const msgMap = {
+                        '': isZh ? '已重設為「每次貼上／拖曳圖片時詢問」' : 'Reset image import action to ask every time',
+                        upload: isZh ? '✅ 圖片偏好已設為「自動上傳圖片」' : '✅ Default image action set to Auto Upload',
+                        ocr: isZh ? '✅ 圖片偏好已設為「自動端側 OCR 轉文字」' : '✅ Default image action set to Auto Local OCR',
+                        table: isZh ? '✅ 圖片偏好已設為「自動辨識表格」' : '✅ Default image action set to Auto Table OCR',
+                    };
+                    window.showToast?.(msgMap[nextAction]);
                 } else if (action === 'toggle-ocr-auto') {
-                    let nextAuto = false;
-                    try {
-                        nextAuto = localStorage.getItem('cf-notepad:ocr-auto') !== '1';
-                        localStorage.setItem('cf-notepad:ocr-auto', nextAuto ? '1' : '0');
-                    } catch {}
+                    const nextAuto = getSavedImageActionPreference() !== 'ocr';
+                    setSavedImageActionPreference(nextAuto ? 'ocr' : '');
+                    if (nextAuto) setLastImageAction('ocr');
                     syncCommandPaletteQuickStates();
                     window.showToast?.(APP_STATE.lang === 'zh-TW'
                         ? (nextAuto ? '✅ 已開啟「匯入圖片自動端側 OCR」（不上傳遠端）' : '已關閉自動 OCR（匯入圖片將恢復彈窗選擇）')

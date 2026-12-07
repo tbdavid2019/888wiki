@@ -1633,6 +1633,10 @@ export const MODAL = (lang, { noteHistoryEnabled = false } = {}) => {
             <p id="image-ocr-message">${lang === 'zh-TW' ? '請選擇要上傳圖片、在本機辨識文字，或使用本地優先的表格幾何重構。' : 'Choose image upload, local text OCR, or local-first table reconstruction.'}</p>
             <p class="image-ocr-privacy-note">${lang === 'zh-TW' ? '本機 OCR 不會上傳圖片；表格 OCR 優先本地幾何重構，若本機不支援，後端表格 OCR 會將圖片送至表格辨識服務。' : 'Local OCR does not upload the image; table OCR prioritizes local 2D reconstruction, with server table OCR fallback.'}</p>
         </div>
+        <label class="image-ocr-remember" for="image-ocr-remember">
+            <input type="checkbox" id="image-ocr-remember" />
+            <span>${lang === 'zh-TW' ? '記住我的選擇，之後貼上／拖曳圖片直接執行（可於 Cmd/Ctrl+Shift+P 重設）' : 'Remember my choice for pasted & dropped images (reset in Cmd/Ctrl+Shift+P)'}</span>
+        </label>
         <div class="image-ocr-actions">
             <button type="button" class="btn image-ocr-action-upload" id="image-ocr-action-upload">${lang === 'zh-TW' ? '上傳圖片' : 'Upload image'}</button>
             <button type="button" class="btn image-ocr-action-ocr" id="image-ocr-action-ocr">${lang === 'zh-TW' ? 'OCR 轉文字' : 'Run local OCR'}</button>
@@ -1931,6 +1935,13 @@ export const COMMAND_PALETTE_MODAL = (lang, { editorFormat = 'markdown' } = {}) 
                     </span>
                 </button>
                 ` : ''}
+                <button type="button" class="cp-item" id="cp-image-action-pref" data-cp-action="cycle-image-action" data-cp-keywords="image upload ocr table preference default remember 圖片 上傳 預設 偏好 記憶">
+                    ${SVG_ICONS.image}
+                    <span class="cp-item-copy">
+                        <strong>${zh ? '貼上／拖曳圖片預設動作' : 'Default Image Paste / Drop Action'}</strong>
+                        <small>${zh ? '點選輪流切換（每次詢問／自動上傳／自動 OCR／自動辨識表格）' : 'Click to cycle (Ask / Auto Upload / Auto OCR / Auto Table)'} · <span id="cp-image-action-badge">${zh ? '每次詢問' : 'Ask every time'}</span></small>
+                    </span>
+                </button>
                 <button type="button" class="cp-item" id="cp-ocr-auto-toggle" data-cp-action="toggle-ocr-auto" data-cp-keywords="ocr auto image import 端側 辨識 自動 圖片">
                     ${SVG_ICONS.image}
                     <span class="cp-item-copy">

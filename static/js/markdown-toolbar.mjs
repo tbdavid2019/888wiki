@@ -1012,9 +1012,13 @@ export const initMarkdownToolbar = (root = document) => {
         if (files.length === 0) return
         const start = Number(imageInput.dataset.selectionStart || textarea.selectionStart)
         const end = Number(imageInput.dataset.selectionEnd || textarea.selectionEnd)
+        let savedAction = ''
         let isAutoOcr = false
         try {
-            isAutoOcr = typeof localStorage !== 'undefined' && localStorage.getItem('cf-notepad:ocr-auto') === '1'
+            if (typeof localStorage !== 'undefined') {
+                savedAction = localStorage.getItem('cf-notepad:image-action') || ''
+                isAutoOcr = savedAction === 'ocr' || savedAction === 'table' || (!savedAction && localStorage.getItem('cf-notepad:ocr-auto') === '1')
+            }
         } catch {}
         if (isAutoOcr && typeof window.__handleImageInput === 'function') {
             try {

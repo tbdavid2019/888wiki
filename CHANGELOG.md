@@ -1,5 +1,14 @@
 # Changelog
 
+## [2026-12-07]
+
+- **新增圖片處理動作 `localStorage` 偏好記憶與快速切換**：
+  - 於 [src/templates/common.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/templates/common.js)、[src/styles/base.css.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/styles/base.css.js) 與 [src/templates/base.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/templates/base.js) 的圖片處理對話框（`.image-ocr-modal`）新增「記住我的選擇，之後貼上／拖曳圖片直接執行」核取方塊（`#image-ocr-remember`），支援將 **上傳圖片（`upload`）**、**OCR 轉文字（`ocr`）** 或 **辨識表格（`table`）** 保存至 `localStorage`（`cf-notepad:image-action`），並與既有 `cf-notepad:ocr-auto` 雙向相容；同時記錄最近選擇（`cf-notepad:image-action-last`）以自動高亮並聚焦常用按鈕（若尚未啟用 R2 則自動安全回退提示）。
+  - 於 `Cmd/Ctrl + Shift + P` 工具面板新增「貼上／拖曳圖片預設動作」（`#cp-image-action-pref`）項目，可隨時輪流切換「每次詢問 / 自動上傳圖片 / 自動 OCR 轉文字 / 自動辨識表格」，並同步更新 [static/js/markdown-toolbar.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/static/js/markdown-toolbar.mjs)、[static/data/editor-tips.json](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/static/data/editor-tips.json)、[README.md](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/README.md)、[README.zh-TW.md](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/README.zh-TW.md) 與 [test/image-ocr.test.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/test/image-ocr.test.mjs)。
+
+- **更新 Tier 1 LLM Gateway 網關端點至 `llm.glsoft.ai`**：
+  - 將 [src/llm_gateway.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/llm_gateway.mjs) 的 `DEFAULT_AIURL_BASE_URL` 與相關說明、以及 [wrangler.toml](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/wrangler.toml) / [wrangler.toml.example](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/wrangler.toml.example) 中的 `SCN_AIURL_LLM_BASE_URL` 預設設定由 `https://llm.aiurl.tw/v1` 全面遷移至 `https://llm.glsoft.ai/v1`（同時更新本機部署設定與中英文 `README` 文件），並於 [test/llm-gateway.test.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/test/llm-gateway.test.mjs) 新增預設端點驗證測試。
+
 ## [2026-12-01]
 
 - **Code Review 全面修復與強化（AI 協作、圖表安全、Seal 時區與無障礙／RWD）**：

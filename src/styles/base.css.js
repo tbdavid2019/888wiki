@@ -1298,12 +1298,42 @@ body:has(.ai-edit-modal[aria-hidden="false"]) .turnstile-modal {
     color: var(--modal-accent, #0969da) !important;
     font-size: 12px !important;
 }
+.image-ocr-remember {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    padding: 8px 10px;
+    border: 1px solid var(--modal-border, #d0d7de);
+    border-radius: 8px;
+    background: var(--modal-surface, #f6f8fa);
+    color: var(--modal-text, #24292f);
+    font-size: 12.5px;
+    line-height: 1.45;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.image-ocr-remember:hover {
+    background: var(--modal-surface-hover, #eef1f4);
+}
+.image-ocr-remember input {
+    flex-shrink: 0;
+    margin: 0;
+    accent-color: var(--modal-accent, #0969da);
+    cursor: pointer;
+}
 .image-ocr-actions {
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     margin-top: 8px;
+}
+.image-ocr-actions .btn.is-preferred {
+    border-color: var(--modal-accent, #0969da) !important;
+    box-shadow: 0 0 0 1px var(--modal-accent, #0969da);
 }
 .image-ocr-actions .btn {
     min-height: 42px;

@@ -5,10 +5,15 @@ import {
     resetCircuitBreakers,
     getCircuitBreakerStatus,
     extractAiText,
+    DEFAULT_AIURL_BASE_URL,
     DEFAULT_AIURL_MODEL,
     DEFAULT_GROQ_MODEL,
     DEFAULT_CF_MODEL,
 } from '../src/llm_gateway.mjs'
+
+test('DEFAULT_AIURL_BASE_URL points to llm.glsoft.ai', () => {
+    assert.equal(DEFAULT_AIURL_BASE_URL, 'https://llm.glsoft.ai/v1')
+})
 
 test('extractAiText extracts content from multiple formats correctly', () => {
     // Workers AI format
