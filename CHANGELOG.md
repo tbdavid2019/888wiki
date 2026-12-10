@@ -2,6 +2,10 @@
 
 ## [2026-12-10]
 
+- **底欄與工具列支援桌面版左右點擊按鈕與滑鼠滾輪水平捲動**：
+  - 修正 [src/styles/base.css.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/styles/base.css.js) 的 `.scroll-indicator-arrow` 原本設定 `pointer-events: none` 導致 Mac/桌面瀏覽器無法點擊左右箭頭、且捲動一次就永久消失的問題，改為顯示時啟用 `pointer-events: auto; cursor: pointer` 並加上高對比底色與邊框。
+  - 更新 [src/templates/base.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/base.js) 的 `setupScrollIndicators()`，同時提供左（`<`）／右（`>`）可點擊平滑捲動按鈕，並為 `.footer` 與 `.markdown-editor-toolbar` 加上滑鼠垂直滾輪轉水平捲動（`wheel` -> `scrollLeft`）支援。
+
 - **恢復 Wiki 分享頁「回到編輯區」按鈕與 6 碼短網址**：
   - **分享頁返回編輯區（Wiki 預設協作行為）**：修正 [src/index.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/index.js)、[src/templates/base.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/base.js) 與 [src/templates/common.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/common.js)，未設定密碼的公開筆記於 `/share/:shareId` 底欄一律顯示左下角「編輯」按鈕（`.readonly-edit-link`）直達 `/${path}`；若筆記設有編輯密碼（`pw`），則於分享頁底欄顯示密碼鎖定編輯按鈕（`#readonly-edit-btn`），透過 `POST /share/:shareId/auth` 驗證編輯密碼後回傳 `editUrl` 並直接跳轉編輯區（閱後即焚未揭露前的中繼頁仍維持隔離保護）。同時於無密碼筆記 `GET /:path` 補發 `cn_author_*` Cookie。
   - **恢復 6 碼英數短網址**：將 [src/storage_driver.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/src/storage_driver.mjs) 的 `generateShareToken()` 從 22 字元（`randomBase64Url(16)`）恢復為使用 CSPRNG（`crypto.getRandomValues` 無偏差取樣）產生 6 碼英數短網址（`SHARE_TOKEN_LENGTH = 6`，格式 `[A-Za-z0-9]{6}`），同時完整保留對既有 22 碼與舊版 MD5 分享網址的相容解析，並於 [test/share-wiki-short-url.test.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/test/share-wiki-short-url.test.mjs) 與 [test/notes-registry.test.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/test/notes-registry.test.mjs) 新增與更新對應驗證測試。

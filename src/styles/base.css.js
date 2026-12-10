@@ -7074,22 +7074,34 @@ body.preview-device-mobile:not(.share-view) #preview-md.markdown-body > table {
 
 /* Scroll Indicator Arrow */
 .scroll-indicator-arrow {
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
+    padding: 0;
     border-radius: 50%;
-    background: var(--toolbar-bg-hover, rgba(0, 0, 0, 0.08));
+    border: 1px solid var(--footer-border, #ddc58b);
+    background: color-mix(in srgb, var(--footer-bg, #fff9e8) 92%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     color: var(--toolbar-accent, #cc785c);
     display: flex;
     align-items: center;
     justify-content: center;
     pointer-events: none;
+    cursor: pointer;
     opacity: 0;
-    transition: opacity 0.3s ease;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    transition: opacity 0.2s ease, background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
 }
 
-.scroll-indicator-arrow.show:not(.user-scrolled) {
-    opacity: 0.9;
+.scroll-indicator-arrow.show {
+    opacity: 0.96;
+    pointer-events: auto;
+}
+
+.scroll-indicator-arrow.show:hover {
+    opacity: 1;
+    background: var(--toolbar-bg-hover, #f4ebd4);
+    border-color: var(--toolbar-accent, #cc785c);
 }
 
 .scroll-indicator-arrow-icon {
@@ -7098,7 +7110,7 @@ body.preview-device-mobile:not(.share-view) #preview-md.markdown-body > table {
     justify-content: center;
 }
 
-.scroll-indicator-arrow.show:not(.user-scrolled) .scroll-indicator-arrow-icon {
+.scroll-indicator-arrow-next.show:not(.user-scrolled) .scroll-indicator-arrow-icon {
     animation: wiggle-right-icon 1.6s ease-in-out infinite;
 }
 

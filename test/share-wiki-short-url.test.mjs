@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import worker from '../src/index.js'
 import { saltPw } from '../src/helper.js'
 import { generateShareToken, isCanonicalShareToken } from '../src/storage_driver.mjs'
+import { getBaseCss } from '../src/styles/base.css.js'
 
 function createSqliteD1() {
     const sqlite = new DatabaseSync(':memory:')
@@ -194,4 +195,14 @@ test('wiki share pages expose back-to-edit link by default and password prompt +
     } finally {
         cleanupGlobals()
     }
+})
+
+test('footer horizontal overflow renders clickable left/right scroll buttons and vertical wheel-to-horizontal scroll', () => {
+    const css = getBaseCss()
+    assert.match(css, /\.scroll-indicator-arrow\.show\s*\{[^}]*pointer-events:\s*auto/)
+    const baseSource = readFileSync(new URL('../src/templates/base.js', import.meta.url), 'utf8')
+    assert.match(baseSource, /createScrollButton\('prev'\)/)
+    assert.match(baseSource, /createScrollButton\('next'\)/)
+    assert.match(baseSource, /container\.scrollBy\(\{\s*left:\s*dir \* step/)
+    assert.match(baseSource, /container\.addEventListener\('wheel'/)
 })

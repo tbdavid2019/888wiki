@@ -7249,21 +7249,60 @@ ${getShareFontBodyCss()}
         }
         setupMobileShareFooter();
 
-        // --- Scroll Indicators Setup ---
+        // --- Scroll Indicators & Desktop Horizontal Scroll Setup ---
         const setupScrollIndicators = () => {
+            const createScrollButton = (direction) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'scroll-indicator-arrow scroll-indicator-arrow-' + direction;
+                const isPrev = direction === 'prev';
+                const label = isPrev
+                    ? (APP_STATE.lang === 'zh-TW' ? '向左捲動工具列' : 'Scroll toolbar left')
+                    : (APP_STATE.lang === 'zh-TW' ? '向右捲動工具列' : 'Scroll toolbar right');
+                btn.setAttribute('aria-label', label);
+                btn.title = label;
+                btn.innerHTML = '<div class="scroll-indicator-arrow-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">'
+                    + (isPrev ? '<polyline points="15 18 9 12 15 6"></polyline>' : '<polyline points="9 18 15 12 9 6"></polyline>')
+                    + '</svg></div>';
+                return btn;
+            };
+
             const createIndicator = (container, isFooter) => {
-                const indicator = document.createElement('div');
-                indicator.className = 'scroll-indicator-arrow';
-                indicator.innerHTML = '<div class="scroll-indicator-arrow-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></div>';
-                
+                const prevBtn = createScrollButton('prev');
+                const nextBtn = createScrollButton('next');
+
+                const scrollStep = (dir) => {
+                    const step = Math.max(180, Math.round(container.clientWidth * 0.45));
+                    container.scrollBy({ left: dir * step, behavior: 'smooth' });
+                    prevBtn.classList.add('user-scrolled');
+                    nextBtn.classList.add('user-scrolled');
+                };
+
+                prevBtn.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    scrollStep(-1);
+                });
+                nextBtn.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    scrollStep(1);
+                });
+
                 if (isFooter) {
-                    document.body.appendChild(indicator);
+                    document.body.appendChild(prevBtn);
+                    document.body.appendChild(nextBtn);
                     const updatePos = () => {
                         const rect = container.getBoundingClientRect();
-                        indicator.style.position = 'fixed';
-                        indicator.style.left = (rect.right - 32) + 'px';
-                        indicator.style.top = (rect.top + (rect.height - 24) / 2) + 'px';
-                        indicator.style.zIndex = '130';
+                        const top = (rect.top + (rect.height - 26) / 2) + 'px';
+                        prevBtn.style.position = 'fixed';
+                        prevBtn.style.left = (rect.left + 8) + 'px';
+                        prevBtn.style.top = top;
+                        prevBtn.style.zIndex = '130';
+                        nextBtn.style.position = 'fixed';
+                        nextBtn.style.left = (rect.right - 34) + 'px';
+                        nextBtn.style.top = top;
+                        nextBtn.style.zIndex = '130';
                     };
                     updatePos();
                     window.addEventListener('resize', updatePos);
@@ -7272,33 +7311,51 @@ ${getShareFontBodyCss()}
                     const wrap = container.parentElement;
                     if (wrap) {
                         wrap.style.position = 'relative';
-                        wrap.appendChild(indicator);
-                        indicator.style.position = 'absolute';
-                        indicator.style.right = '8px';
-                        indicator.style.top = '50%';
-                        indicator.style.transform = 'translateY(-50%)';
-                        indicator.style.zIndex = '10';
+                        wrap.appendChild(prevBtn);
+                        wrap.appendChild(nextBtn);
+                        prevBtn.style.position = 'absolute';
+                        prevBtn.style.left = '8px';
+                        prevBtn.style.top = '50%';
+                        prevBtn.style.transform = 'translateY(-50%)';
+                        prevBtn.style.zIndex = '10';
+                        nextBtn.style.position = 'absolute';
+                        nextBtn.style.right = '8px';
+                        nextBtn.style.top = '50%';
+                        nextBtn.style.transform = 'translateY(-50%)';
+                        nextBtn.style.zIndex = '10';
                     }
                 }
 
                 const checkScroll = () => {
-                    const isScrollable = container.scrollWidth > container.clientWidth;
-                    const isScrolledToEnd = container.scrollLeft + container.clientWidth >= container.scrollWidth - 12;
-                    if (isScrollable && !isScrolledToEnd) {
-                        indicator.classList.add('show');
-                    } else {
-                        indicator.classList.remove('show');
-                    }
+                    const hiddenFooter = isFooter && container.classList.contains('footer-hidden');
+                    const isScrollable = !hiddenFooter && container.scrollWidth > container.clientWidth + 2;
+                    const canScrollLeft = isScrollable && container.scrollLeft > 8;
+                    const canScrollRight = isScrollable && (container.scrollLeft + container.clientWidth < container.scrollWidth - 8);
+                    prevBtn.classList.toggle('show', canScrollLeft);
+                    nextBtn.classList.toggle('show', canScrollRight);
                 };
 
+                container.addEventListener('wheel', (event) => {
+                    if (container.scrollWidth <= container.clientWidth + 2) return;
+                    const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : 0;
+                    if (!delta) return;
+                    const atLeft = container.scrollLeft <= 0 && delta < 0;
+                    const atRight = container.scrollLeft + container.clientWidth >= container.scrollWidth - 1 && delta > 0;
+                    if (atLeft || atRight) return;
+                    event.preventDefault();
+                    container.scrollLeft += delta;
+                }, { passive: false });
+
                 container.addEventListener('scroll', () => {
-                    indicator.classList.add('user-scrolled');
+                    prevBtn.classList.add('user-scrolled');
+                    nextBtn.classList.add('user-scrolled');
+                    checkScroll();
                 }, { passive: true });
 
                 setTimeout(checkScroll, 300);
                 window.addEventListener('resize', checkScroll);
                 const observer = new MutationObserver(checkScroll);
-                observer.observe(container, { childList: true, subtree: true });
+                observer.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
             };
 
             const toolbar = document.querySelector('.markdown-editor-toolbar');
