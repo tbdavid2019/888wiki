@@ -161,7 +161,6 @@ const router = Router()
 const getNotesNamespace = () => globalThis.NOTES
 const getShareNamespace = () => globalThis.SHARE
 const getImagesBucket = () => globalThis.IMAGES
-const SHARE_SLUG_LENGTH = 6
 const OG_IMAGE_VERSION = '2026-07-14-david888-wiki'
 const getOgImageUrl = origin => new URL(`/og-image.png?v=${OG_IMAGE_VERSION}`, origin).href
 const {
@@ -2152,6 +2151,7 @@ router.post('/share/:shareId/auth', async request => {
                 return returnJSON(0, {
                     refresh: true,
                     role,
+                    ...(role === 'edit' ? { path, editUrl: `/${path}` } : {}),
                 }, {
                     'Set-Cookie': Cookies.serialize('auth', token, {
                         path: '/',
@@ -2459,6 +2459,8 @@ async function renderSharePage(request, presentationMode = false, execution = {}
     const tocParam = (shareReqUrl.searchParams.get('toc') || '').toLowerCase()
     const autoToc = tocParam === '1' || tocParam === 'true' || tocParam === 'pinned' || shareReqUrl.searchParams.has('toc')
 
+    const isEditProtected = Boolean(metadata.pw || metadata.vpw)
+    const allowShareEdit = !isBurnInterstitial && !isEditProtected
     const safeExtBase = isAuthor ? metadata : sanitizePublicNoteMetadata(metadata)
 
     return returnPage('Share', {
@@ -2483,6 +2485,7 @@ async function renderSharePage(request, presentationMode = false, execution = {}
             embed: embedMode,
             viewCount,
             isAuthor,
+            allowShareEdit,
             burnUnlocked,
             burnActiveNotice,
             deadmanReleased,
@@ -2501,7 +2504,7 @@ async function renderSharePage(request, presentationMode = false, execution = {}
                     twitterCard: 'summary_large_image',
                 },
         },
-        path: isAuthor ? path : '',
+        path: (isBurnInterstitial || (isEditProtected && !isAuthor)) ? '' : path,
     }, viewDeviceCookie ? { 'Set-Cookie': viewDeviceCookie } : {})
 }
 
@@ -4385,6 +4388,7 @@ async function handleDirectNoteRequest(request, { isHead = false } = {}) {
             )
         }
 
+        const headers = isHead ? undefined : { 'Set-Cookie': await createAuthorCookie(path, metadata?.noteUid || '') }
         return returnPage('Edit', {
             lang,
             title,
@@ -4392,7 +4396,7 @@ async function handleDirectNoteRequest(request, { isHead = false } = {}) {
             ext: { ...pageMetadata, ...blockPageExt, enableR2: getEnableR2(), ...await getEditorPublicationStats(path, metadata) },
             shareId,
             path,
-        })
+        }, headers)
     }
 
     const { valid, role } = await checkAuth(cookie, path, { noteUid: metadata?.noteUid || '' })

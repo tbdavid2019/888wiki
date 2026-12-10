@@ -321,7 +321,7 @@ test('Task 2.2: alias retirement & canonical token validation across both pure-K
             const resOk = await worker.fetch(new Request('https://wiki.david888.com/share/Valid6'), env, ctx)
             assert.equal(resOk.status, 200)
 
-            // 2. Publishing a new note via POST /api/:path writes ONLY 22-char CSPRNG token (zero path/MD5 aliases)
+            // 2. Publishing a new note via POST /api/:path writes ONLY 6-char short CSPRNG token (zero path/MD5 aliases)
             const pubRes = await worker.fetch(new Request('https://wiki.david888.com/api/fresh-pub-note', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -330,14 +330,14 @@ test('Task 2.2: alias retirement & canonical token validation across both pure-K
             assert.equal(pubRes.status, 200)
             const pubJson = await pubRes.json()
             const mintedSlug = pubJson.data.shareUrl.split('/share/')[1]
-            assert.match(mintedSlug, /^[A-Za-z0-9_-]{22}$/)
+            assert.match(mintedSlug, /^[A-Za-z0-9]{6}$/)
 
             const freshMd5 = await MD5('fresh-pub-note')
             assert.equal(shareKv.map.has('fresh-pub-note'), false)
             assert.equal(shareKv.map.has(freshMd5), false)
             assert.equal(shareKv.map.get(mintedSlug), 'fresh-pub-note')
 
-            // 3. MCP write_note writes ONLY canonical 22-char token
+            // 3. MCP write_note writes ONLY canonical 6-char short token
             const mcpRes = await handleMcpRequest(new Request('https://wiki.david888.com/mcp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -794,7 +794,7 @@ test('Task 2.3: CSPRNG share token minting, PK collision rollback & 3x retry, re
     const ctx = { waitUntil: () => {} }
 
     try {
-        // 1. Create and publish note via API -> mints 22-char CSPRNG token with is_csprng_v1 = 1
+        // 1. Create and publish note via API -> mints 6-char CSPRNG short token with is_csprng_v1 = 1
         const res1 = await worker.fetch(new Request('https://wiki.david888.com/api/cas-note', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -802,7 +802,7 @@ test('Task 2.3: CSPRNG share token minting, PK collision rollback & 3x retry, re
         }), env, ctx)
         assert.equal(res1.status, 200)
         const tok1 = (await res1.json()).data.shareUrl.split('/share/')[1]
-        assert.match(tok1, /^[A-Za-z0-9_-]{22}$/)
+        assert.match(tok1, /^[A-Za-z0-9]{6}$/)
 
         const reg1 = notesDb.sqlite.prepare('SELECT * FROM share_token_registry WHERE share_id = ?').get(tok1)
         assert.equal(reg1.is_csprng_v1, 1)
@@ -839,7 +839,7 @@ test('Task 2.3: CSPRNG share token minting, PK collision rollback & 3x retry, re
         assert.equal(repubRes.status, 200)
         const tok2 = (await repubRes.json()).data
         assert.notEqual(tok2, tok1)
-        assert.match(tok2, /^[A-Za-z0-9_-]{22}$/)
+        assert.match(tok2, /^[A-Za-z0-9]{6}$/)
 
         // 4. Stale metaVersion CAS rejects concurrent write with 409 without mutating SHARE KV
         const current = await driverQueryNote('cas-note', env)

@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026-12-10]
+
+- **恢復 Wiki 分享頁「回到編輯區」按鈕與 6 碼短網址**：
+  - **分享頁返回編輯區（Wiki 預設協作行為）**：修正 [src/index.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/index.js)、[src/templates/base.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/base.js) 與 [src/templates/common.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/common.js)，未設定密碼的公開筆記於 `/share/:shareId` 底欄一律顯示左下角「編輯」按鈕（`.readonly-edit-link`）直達 `/${path}`；若筆記設有編輯密碼（`pw`），則於分享頁底欄顯示密碼鎖定編輯按鈕（`#readonly-edit-btn`），透過 `POST /share/:shareId/auth` 驗證編輯密碼後回傳 `editUrl` 並直接跳轉編輯區（閱後即焚未揭露前的中繼頁仍維持隔離保護）。同時於無密碼筆記 `GET /:path` 補發 `cn_author_*` Cookie。
+  - **恢復 6 碼英數短網址**：將 [src/storage_driver.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/src/storage_driver.mjs) 的 `generateShareToken()` 從 22 字元（`randomBase64Url(16)`）恢復為使用 CSPRNG（`crypto.getRandomValues` 無偏差取樣）產生 6 碼英數短網址（`SHARE_TOKEN_LENGTH = 6`，格式 `[A-Za-z0-9]{6}`），同時完整保留對既有 22 碼與舊版 MD5 分享網址的相容解析，並於 [test/share-wiki-short-url.test.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/test/share-wiki-short-url.test.mjs) 與 [test/notes-registry.test.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/test/notes-registry.test.mjs) 新增與更新對應驗證測試。
+
 ## [2026-12-07]
 
 - **新增圖片處理動作 `localStorage` 偏好記憶與快速切換**：

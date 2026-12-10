@@ -4116,7 +4116,7 @@ export async function loadPublicCircleView({
     nowUnix,
 } = {}) {
     const cleanToken = String(publicToken || '').trim()
-    if (!cleanToken || !/^[A-Za-z0-9_-]{16,128}$/.test(cleanToken)) {
+    if (!cleanToken || (!/^[A-Za-z0-9]{6}$/.test(cleanToken) && !/^[A-Za-z0-9_-]{16,128}$/.test(cleanToken))) {
         return { found: false }
     }
 

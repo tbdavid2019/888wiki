@@ -113,12 +113,33 @@ function randomBase64Url(byteLength = 16) {
     return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
 }
 
+const SHARE_TOKEN_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+export const SHARE_TOKEN_LENGTH = 6
+
 export function generateNoteUid() {
     return randomBase64Url(16)
 }
 
 export function generateShareToken() {
-    return randomBase64Url(16)
+    const alphabetLen = SHARE_TOKEN_ALPHABET.length
+    const maxUnbiased = 256 - (256 % alphabetLen)
+    const out = []
+    while (out.length < SHARE_TOKEN_LENGTH) {
+        const bytes = new Uint8Array(16)
+        if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+            crypto.getRandomValues(bytes)
+        } else {
+            for (let i = 0; i < bytes.length; i += 1) {
+                bytes[i] = Math.floor(Math.random() * 256)
+            }
+        }
+        for (let i = 0; i < bytes.length && out.length < SHARE_TOKEN_LENGTH; i += 1) {
+            if (bytes[i] < maxUnbiased) {
+                out.push(SHARE_TOKEN_ALPHABET[bytes[i] % alphabetLen])
+            }
+        }
+    }
+    return out.join('')
 }
 
 export function generateNonce() {
@@ -694,7 +715,18 @@ export async function commitAuthoritativeNoteWrite({
             } else {
                 const reqToken = resolveLegacyToken(committedMeta)
                 const keepExplicitNew = !prevActiveShare && reqToken && reqToken !== prevToken && isCanonicalShareToken(reqToken, path, md5Path)
-                const freshToken = keepExplicitNew ? reqToken : generateShareToken()
+                let freshToken = keepExplicitNew ? reqToken : ''
+                if (!freshToken) {
+                    const shareKv = getShareKv(env)
+                    for (let attempt = 0; attempt < 5; attempt += 1) {
+                        const candidate = generateShareToken()
+                        if (candidate === path) continue
+                        if (shareKv && await shareKv.get(candidate)) continue
+                        freshToken = candidate
+                        break
+                    }
+                    if (!freshToken) freshToken = generateShareToken()
+                }
                 committedMeta.shareSlug = freshToken
                 committedMeta.shareId = freshToken
             }
@@ -783,7 +815,7 @@ export async function commitAuthoritativeNoteWrite({
         }
     }
 
-    const maxRetries = (wantsShare && !preserveExistingActiveToken) ? 3 : 1
+    const maxRetries = (wantsShare && !preserveExistingActiveToken) ? 5 : 1
     let lastError = null
 
     for (let attempt = 0; attempt < maxRetries; attempt += 1) {

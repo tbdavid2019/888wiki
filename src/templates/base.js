@@ -568,7 +568,7 @@ ${getShareFontBodyCss()}
                 </div>
             </div>
         </div>
-        ${isEmbed ? '' : FOOTER({ ...(ext.isAuthor || !isSharePage ? ext : { ...ext, pw: undefined, vpw: undefined, sharePulseToken: undefined }), mode: ext.mode || 'md', isEdit, isAuthor: ext.isAuthor === true, isBurnInterstitial, lang, path: (ext.isAuthor || !isSharePage) ? path : '', shareId, sharePath: ext.sharePath, autosave: ext.autosave === true, annotationsEnabled, theme: pageTheme, shareFont: initialShareFont, editorFormat: isWhiteboardDocument ? 'whiteboard' : (isCanvasDocument ? 'canvas' : (isBlockDocument ? 'block' : 'markdown')) })}
+        ${isEmbed ? '' : FOOTER({ ...(ext.isAuthor || !isSharePage ? ext : { ...ext, pw: undefined, vpw: undefined, sharePulseToken: undefined }), mode: ext.mode || 'md', isEdit, isAuthor: ext.isAuthor === true, isBurnInterstitial, lang, path: (ext.isAuthor || !isSharePage || (!isBurnInterstitial && ext.allowShareEdit === true)) ? path : '', shareId, sharePath: ext.sharePath, autosave: ext.autosave === true, annotationsEnabled, theme: pageTheme, shareFont: initialShareFont, editorFormat: isWhiteboardDocument ? 'whiteboard' : (isCanvasDocument ? 'canvas' : (isBlockDocument ? 'block' : 'markdown')) })}
     </div>
     ${annotationsUiEnabled ? `<div id="share-annotation-root" data-share-id="${escapeHtml(shareId)}" data-lang="${escapeHtml(lang)}"></div>` : ''}
     ${ext.sharePath && !isEdit && !isEmbed ? '<button type="button" id="share-back-to-top" class="share-back-to-top" aria-label="Back to top">＾</button>' : ''}
@@ -1507,7 +1507,7 @@ ${getShareFontBodyCss()}
         presentationPath: ext.presentationPath || '',
         bookPath: ext.bookPath || '',
         settingPath: (ext.isAuthor || !isSharePage) ? (ext.settingPath || (path ? '/' + path + '/setting' : '')) : '',
-        path: (ext.isAuthor || !isSharePage) ? (path || '') : '',
+        path: (ext.isAuthor || !isSharePage || (!isBurnInterstitial && ext.allowShareEdit === true)) ? (path || '') : '',
         shareId: shareId || '',
         noteUid: isEdit ? (ext.noteUid || '') : '',
         presentationEntry: ext.presentationEntry === true,
@@ -2306,8 +2306,8 @@ ${getShareFontBodyCss()}
             .then(res => {
                 if (res.err !== 0) { return errHandle(res.msg) }
                 if (res.data.refresh) {
-                    if (res.data.role === 'edit' && APP_STATE.sharePath && APP_STATE.path) {
-                        window.location.href = '/' + APP_STATE.path
+                    if (res.data.role === 'edit' && APP_STATE.sharePath && (res.data.editUrl || APP_STATE.path)) {
+                        window.location.href = res.data.editUrl || ('/' + APP_STATE.path)
                         return
                     }
                     if (APP_STATE.presentationEntry) {

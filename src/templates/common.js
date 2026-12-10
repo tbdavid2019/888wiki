@@ -766,7 +766,7 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
             <div class="footer-section footer-section-create">
                 <div class="footer-section-body">
                     <div class="footer-control-group">
-                        ${!isEdit && path && isAuthor !== false ? `
+                        ${!isEdit && !isBurnInterstitial && (path || authPath) ? `
                             <div class="split-action-group">
                                 ${authPath
                                     ? `<button type="button" id="readonly-edit-btn" class="toolbar-icon-button split-action-main" data-tooltip="${t.backToEdit}" title="${t.backToEdit}" aria-label="${t.backToEdit}">${SVG_ICONS.editLock}<span class="toolbar-button-label">${lang === 'zh-TW' ? '編輯' : 'Edit'}</span></button>`
