@@ -908,14 +908,24 @@ export const initMarkdownToolbar = (root = document) => {
     }
 
     const uploadImage = async (file, start, end) => {
-        const formData = new FormData()
-        formData.append('image', file)
-        const response = await fetch('/upload', { method: 'POST', body: formData })
-        const payload = await response.json()
-        if (!response.ok || payload.err !== 0 || !payload.data) {
-            throw new Error(payload.msg || 'Image upload failed')
+        let imageUrl = ''
+        if (typeof window !== 'undefined' && typeof window.uploadImageToR2 === 'function') {
+            imageUrl = await window.uploadImageToR2(file)
+            if (!imageUrl) return
+        } else {
+            const formData = new FormData()
+            formData.append('image', file)
+            const response = await fetch('/upload', { method: 'POST', body: formData })
+            const payload = await response.json()
+            if (!response.ok || payload.err !== 0 || !payload.data) {
+                throw new Error(payload.msg || 'Image upload failed')
+            }
+            imageUrl = payload.data
         }
-        insertUploadedImage(payload.data, file.name, start, end)
+        insertUploadedImage(imageUrl, file.name, start, end)
+        if (typeof window !== 'undefined' && typeof window.__triggerCloudAutosaveSoon === 'function') {
+            window.__triggerCloudAutosaveSoon(150)
+        }
     }
 
     const insertUploadedAsset = (url, file, start, end) => {

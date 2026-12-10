@@ -2,6 +2,11 @@
 
 ## [2026-12-10]
 
+- **修復自動儲存（Autosave）、切換分頁同步與圖片插入後未立即存檔的問題**：
+  - 修正 [src/templates/base.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/base.js) 的 `hasTurnstileClearance()` 於 HTTPS 環境僅依實際 Cookie（`cf_turnstile_cleared`）判定，避免過期 `sessionStorage` 造成自動儲存誤送無憑證請求而被 403 擋下；同時讓 `Cmd+S`（`showBlocked: true`）與前景自動儲存（`canAutoPrompt`）在需要驗證時主動彈出 Turnstile 驗證並自動接續存檔（不再靜默失敗於 `sr-only` 文字）。
+  - 修正 `flushPendingCloudSync()` 在切換分頁（`visibilitychange === 'hidden'`）時不再盲目呼叫 `sendBeacon` 並假設成功將 `savedContent = content` 覆寫（導致之後自動儲存與 `Cmd+S` 誤判已最新而永遠漏存），改為執行經回應驗證的 `saveCurrentNote({ showBlocked: false, keepalive: true })`；僅於 `pagehide` 卸載階段執行盡力送出且不偽造本地已同步狀態。
+  - 更新 `processImageInput()` 與 [static/js/markdown-toolbar.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/static/js/markdown-toolbar.mjs) 的 `uploadImage()`：工具列上傳圖片亦複用 `window.uploadImageToR2`（支援 Turnstile 重試），且圖片／OCR／表格插入後透過 `triggerCloudAutosaveSoon(150)` 立即觸發雲端自動儲存，不再苦等 10 秒才存。同步更新 [README.md](file:///Users/david/git/tbdavid2019/cf-notepad/README.md)、[README.zh-TW.md](file:///Users/david/git/tbdavid2019/cf-notepad/README.zh-TW.md) 與 [test/share-wiki-short-url.test.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/test/share-wiki-short-url.test.mjs)。
+
 - **修正標準分享頁誤顯示「作者預覽視角（閱後即焚與到期計時）」橫幅**：
   - 修正 [src/templates/base.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/base.js) 的 `.share-author-preview-banner` 顯示條件，僅在筆記實際啟用 Seal（閱後即焚 `burn`／定時解鎖 `timelock`／亡者開關 `deadman`）或設定有效期限（`shareExpiresAt`）時才顯示作者預覽提示；一般標準發布（`standard`）的分享頁不再誤顯示該橫幅。同步更新 [README.md](file:///Users/david/git/tbdavid2019/cf-notepad/README.md)、[README.zh-TW.md](file:///Users/david/git/tbdavid2019/cf-notepad/README.zh-TW.md) 與 [test/share-wiki-short-url.test.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/test/share-wiki-short-url.test.mjs)。
 

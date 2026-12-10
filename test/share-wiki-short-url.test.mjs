@@ -242,3 +242,22 @@ test('author preview banner only renders when Seal or expiration is active, not 
     })
     assert.match(expiringHtml, /<div class="share-author-preview-banner">/)
 })
+
+test('autosave, image insert, tab-hide sync, and Cmd+S handle Turnstile and never falsely mark savedContent', () => {
+    const baseSource = readFileSync(new URL('../src/templates/base.js', import.meta.url), 'utf8')
+    const toolbarSource = readFileSync(new URL('../static/js/markdown-toolbar.mjs', import.meta.url), 'utf8')
+
+    // 1. HTTPS clearance checks actual cookie rather than stale sessionStorage alone
+    assert.match(baseSource, /function hasTurnstileClearance\(\)[\s\S]*window\.location\?\.protocol === 'https:'/)
+    // 2. Autosave and Cmd+S prompt Turnstile when needed instead of silently failing
+    assert.match(baseSource, /canAutoPrompt[\s\S]*openTurnstileVerificationModal\(\)/)
+    assert.match(baseSource, /if \(APP_STATE\.isPublished\) \{\s*saveCurrentNote\(\{ showBlocked: true \}\)/)
+    // 3. visibilitychange uses verified saveCurrentNote instead of blind sendBeacon + savedContent = content
+    assert.match(baseSource, /if \(!isPageHide\) \{\s*saveCurrentNote\(\{ showBlocked: false, keepalive: true \}\)/)
+    const flushBlock = baseSource.match(/const flushPendingCloudSync = [\s\S]*?document\.addEventListener\('visibilitychange'/)?.[0] || ''
+    assert.doesNotMatch(flushBlock, /savedContent\s*=\s*content/)
+    // 4. Image insertion triggers immediate cloud autosave in both base.js and markdown-toolbar.mjs
+    assert.match(baseSource, /triggerCloudAutosaveSoon\(150\)/)
+    assert.match(toolbarSource, /window\.uploadImageToR2/)
+    assert.match(toolbarSource, /window\.__triggerCloudAutosaveSoon\(150\)/)
+})

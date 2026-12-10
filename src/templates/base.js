@@ -1565,12 +1565,16 @@ ${getShareFontBodyCss()}
     let turnstileWidgetId = null
     let currentTurnstileToken = ''
     let pendingTurnstileResolvers = []
+    let turnstilePromptCooldownUntil = 0
 
     function hasTurnstileClearance() {
-        if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('cf_turnstile_cleared') === '1') {
+        const hasCookie = typeof document !== 'undefined' && typeof document.cookie === 'string' && (document.cookie.indexOf('cf_turnstile_cleared=') !== -1 || document.cookie.indexOf('cf_turnstile_ok=') !== -1)
+        if (hasCookie) return true
+        const isHttps = typeof window !== 'undefined' && window.location?.protocol === 'https:'
+        if (!isHttps && typeof sessionStorage !== 'undefined' && sessionStorage.getItem('cf_turnstile_cleared') === '1') {
             return true
         }
-        return typeof document !== 'undefined' && typeof document.cookie === 'string' && (document.cookie.indexOf('cf_turnstile_cleared=') !== -1 || document.cookie.indexOf('cf_turnstile_ok=') !== -1)
+        return false
     }
 
     function markTurnstileCleared() {
@@ -2874,7 +2878,7 @@ ${getShareFontBodyCss()}
 
         let uploadPendingAudiosToCloud = async () => false;
 
-        const saveCurrentNote = async ({ showBlocked = true, explicitToken = '' } = {}) => {
+        const saveCurrentNote = async ({ showBlocked = true, explicitToken = '', keepalive = false } = {}) => {
             window.canvasBridge?.flush?.()
             if (!$textarea) return false
             if (!APP_STATE.isPublished) {
@@ -2919,25 +2923,45 @@ ${getShareFontBodyCss()}
                 if (token) {
                     headers['cf-turnstile-response'] = token
                 }
+                const encodedBody = new URLSearchParams(bodyParams)
+                const useKeepalive = keepalive === true && encodedBody.toString().length < 48000
                 return fetchJson('', {
                     method: 'POST',
                     headers: headers,
-                    body: new URLSearchParams(bodyParams),
+                    body: encodedBody,
+                    ...(useKeepalive ? { keepalive: true } : {}),
                 }, 30000, { retries: 1 })
             })()
                 .then(async res => {
                     if (res.needTurnstile) {
                         clearTurnstileClearance()
-                        if (!showBlocked) {
-                            showSaveStatus(APP_STATE.lang === 'zh-TW' ? '⚠️ 需安全驗證 (點擊同步)' : '⚠️ Verification required (click to sync)', true, 'error')
+                        const canAutoPrompt = !showBlocked
+                            && typeof document !== 'undefined'
+                            && document.visibilityState === 'visible'
+                            && Date.now() >= turnstilePromptCooldownUntil
+                        if (!showBlocked && !canAutoPrompt) {
+                            const msg = APP_STATE.lang === 'zh-TW' ? '⚠️ 需完成安全驗證才能自動同步，請點擊「同步」' : '⚠️ Security verification required (click Sync)'
+                            showSaveStatus(msg, true, 'error')
+                            if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+                                window.showToast?.(msg, 4500)
+                            }
                             return false
+                        }
+                        if (canAutoPrompt) {
+                            window.showToast?.(APP_STATE.lang === 'zh-TW' ? '🛡️ 請完成一次安全驗證以自動同步至雲端' : '🛡️ Complete security verification to autosave to cloud', 3500)
                         }
                         const token = await openTurnstileVerificationModal()
                         if (token) {
+                            turnstilePromptCooldownUntil = 0
                             markTurnstileCleared()
-                            return saveCurrentNote({ showBlocked, explicitToken: token })
+                            return saveCurrentNote({ showBlocked, explicitToken: token, keepalive })
                         }
-                        showSaveStatus(APP_STATE.lang === 'zh-TW' ? '⚠️ 已取消安全驗證' : '⚠️ Verification cancelled', true, 'error')
+                        if (canAutoPrompt) {
+                            turnstilePromptCooldownUntil = Date.now() + 60000
+                        }
+                        const cancelMsg = APP_STATE.lang === 'zh-TW' ? '⚠️ 已取消安全驗證，內容暫存本機' : '⚠️ Verification cancelled; saved locally'
+                        showSaveStatus(cancelMsg, true, 'error')
+                        window.showToast?.(cancelMsg, 4000)
                         return false
                     }
                     if (res.err !== 0) throw new Error(res.msg || 'save failed')
@@ -3001,24 +3025,37 @@ ${getShareFontBodyCss()}
             }, AUTOSAVE_IDLE_MS)
         }
 
-        // Local-First: Flush pending cloud changes on page unload or visibility hide
-        const flushPendingCloudSync = () => {
+        const triggerCloudAutosaveSoon = (delayMs = 150) => {
+            if (!$textarea || !APP_STATE.isPublished || APP_STATE.autosave !== true || !hasUnsavedChanges()) return
+            clearAutosaveTimer()
+            saveToLocalIndexedDB()
+            autosaveTimer = window.setTimeout(() => {
+                autosaveTimer = null
+                saveCurrentNote({ showBlocked: false })
+            }, Math.max(0, Number(delayMs) || 0))
+        }
+        window.__triggerCloudAutosaveSoon = triggerCloudAutosaveSoon
+
+        // Local-First: Flush pending cloud changes on tab hide (verified) or page unload (best-effort)
+        const flushPendingCloudSync = ({ isPageHide = false } = {}) => {
             if (!$textarea || !APP_STATE.isPublished || !hasUnsavedChanges()) return
+            if (!isPageHide) {
+                saveCurrentNote({ showBlocked: false, keepalive: true })
+                return
+            }
             const content = $textarea.value
             try {
                 const body = new URLSearchParams({ t: content })
-                if (navigator.sendBeacon) {
+                if (navigator.sendBeacon && body.toString().length < 60000) {
                     navigator.sendBeacon(window.location.pathname, body)
-                } else {
-                    fetch(window.location.pathname, { method: 'POST', body, keepalive: true })
+                } else if (body.toString().length < 48000) {
+                    fetch(window.location.pathname, { method: 'POST', body, keepalive: true }).catch(() => {})
                 }
-                savedContent = content
-                window.offlineStore?.updateSyncStatus?.(APP_STATE.path, 'synced')
             } catch(e) {}
         }
-        window.addEventListener('pagehide', flushPendingCloudSync)
+        window.addEventListener('pagehide', () => flushPendingCloudSync({ isPageHide: true }))
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'hidden') flushPendingCloudSync()
+            if (document.visibilityState === 'hidden') flushPendingCloudSync({ isPageHide: false })
         })
         window.addEventListener('online', () => {
             if (hasUnsavedChanges() && APP_STATE.isPublished) {
@@ -5565,6 +5602,7 @@ ${getShareFontBodyCss()}
                             const [insStart, insEnd] = resolveRange();
                             insertOcrText(result.text, insStart, insEnd);
                         }
+                        triggerCloudAutosaveSoon(150);
                         window.showToast?.(APP_STATE.lang === 'zh-TW' ? 'OCR 完成，文字已插入。' : 'OCR complete. Text inserted.');
                     } finally {
                         setOcrStatus('');
@@ -5587,6 +5625,7 @@ ${getShareFontBodyCss()}
                             const [insStart, insEnd] = resolveRange();
                             insertOcrText(result.markdown, insStart, insEnd);
                         }
+                        triggerCloudAutosaveSoon(150);
                         const toastMsg = result?.isLocal
                             ? (APP_STATE.lang === 'zh-TW' ? '表格 OCR 完成（本地二維幾何重構），表格已插入。' : 'Table OCR complete (local 2D reconstruction). Table inserted.')
                             : (APP_STATE.lang === 'zh-TW' ? '表格 OCR 完成，表格已插入。' : 'Table OCR complete. Table inserted.');
@@ -5607,6 +5646,7 @@ ${getShareFontBodyCss()}
                     const [insStart, insEnd] = resolveRange();
                     insertOcrText('![' + alt + '](' + url + ')', insStart, insEnd);
                 }
+                triggerCloudAutosaveSoon(150);
                 window.showToast?.(preferredAction
                     ? (APP_STATE.lang === 'zh-TW' ? '圖片已依偏好自動上傳並插入（Cmd/Ctrl+Shift+P 可變更）。' : 'Image auto-uploaded per saved preference (change in Cmd/Ctrl+Shift+P).')
                     : (APP_STATE.lang === 'zh-TW' ? '圖片已上傳並插入。' : 'Image uploaded and inserted.'));
@@ -7526,7 +7566,7 @@ ${getShareFontBodyCss()}
                         });
                     }
                     if (APP_STATE.isPublished) {
-                        saveCurrentNote({ showBlocked: false });
+                        saveCurrentNote({ showBlocked: true });
                     } else {
                         window.showToast?.(APP_STATE.lang === 'zh-TW' ? '💾 已儲存至本地快取 (點擊同步可發布至雲端)' : '💾 Saved to local cache (click Sync to publish to cloud)');
                     }
@@ -7874,7 +7914,7 @@ ${getShareFontBodyCss()}
     ${ext.enableR2 ? '<script>window.ENABLE_R2=true</script>' : ''}
     ${showPwPrompt ? '<script>passwdPrompt()</script>' : ''}
     <script type="module" src="/js/offline-store.mjs"></script>
-    ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument ? '<script type="module" src="/js/markdown-toolbar.mjs?v=20261130embed"></script>' : ''}
+    ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument ? '<script type="module" src="/js/markdown-toolbar.mjs?v=20261210"></script>' : ''}
     ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument && (ext.mode || 'md') === 'md' ? '<script type="module" src="/js/markdown-ai-dock.mjs?v=20261201"></script>' : ''}
     ${isEdit && !isWhiteboardDocument ? '<script type="module" src="/js/ocr-client.mjs"></script>' : ''}
     ${isEdit && isBlockDocument ? '<script type="module" src="/js/block-editor.bundle.mjs?v=2.0"></script>' : ''}
