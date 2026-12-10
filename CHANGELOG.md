@@ -2,6 +2,9 @@
 
 ## [2026-12-10]
 
+- **修正標準分享頁誤顯示「作者預覽視角（閱後即焚與到期計時）」橫幅**：
+  - 修正 [src/templates/base.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/base.js) 的 `.share-author-preview-banner` 顯示條件，僅在筆記實際啟用 Seal（閱後即焚 `burn`／定時解鎖 `timelock`／亡者開關 `deadman`）或設定有效期限（`shareExpiresAt`）時才顯示作者預覽提示；一般標準發布（`standard`）的分享頁不再誤顯示該橫幅。同步更新 [README.md](file:///Users/david/git/tbdavid2019/cf-notepad/README.md)、[README.zh-TW.md](file:///Users/david/git/tbdavid2019/cf-notepad/README.zh-TW.md) 與 [test/share-wiki-short-url.test.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/test/share-wiki-short-url.test.mjs)。
+
 - **底欄與工具列支援桌面版左右點擊按鈕與滑鼠滾輪水平捲動**：
   - 修正 [src/styles/base.css.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/styles/base.css.js) 的 `.scroll-indicator-arrow` 原本設定 `pointer-events: none` 導致 Mac/桌面瀏覽器無法點擊左右箭頭、且捲動一次就永久消失的問題，改為顯示時啟用 `pointer-events: auto; cursor: pointer` 並加上高對比底色與邊框。
   - 更新 [src/templates/base.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/base.js) 的 `setupScrollIndicators()`，同時提供左（`<`）／右（`>`）可點擊平滑捲動按鈕，並為 `.footer` 與 `.markdown-editor-toolbar` 加上滑鼠垂直滾輪轉水平捲動（`wheel` -> `scrollLeft`）支援。

@@ -146,6 +146,10 @@ export const HTML = ({ lang = 'zh-TW', title, content = '', ext = {}, tips, isEd
     const ogLocale = lang === 'zh-TW' ? 'zh_TW' : 'en_US'
     const isSharePage = Boolean(shareId && !isEdit)
     const isBurnInterstitial = isSharePage && isBurnProtected(ext) && !ext.isAuthor && !ext.burnUnlocked
+    const hasActiveSealOrExpiration = isBurnProtected(ext)
+        || ext.shareMode === 'timelock'
+        || (ext.shareMode === 'deadman' && ext.deadmanReleased !== true)
+        || Boolean(ext.shareExpiresAt)
     const effectiveTitle = isBurnInterstitial
         ? (getLangText(lang).burnRevealTitle || 'Confidential Share • Burn After Reading')
         : title
@@ -455,7 +459,7 @@ ${getShareFontBodyCss()}
                     <div class="layer_3">
                         ${tips ? `<div class="tips">${tips}</div>` : ''}
                         ${ext.sharePath && !isEdit ? `<h1 class="sr-only">${escapeHtml(effectiveTitle || APP_NAME)}</h1>` : ''}
-                        ${isSharePage && ext.isAuthor ? `
+                        ${isSharePage && ext.isAuthor && hasActiveSealOrExpiration ? `
                             <div class="share-author-preview-banner">
                                 <span class="author-banner-badge">👑 ${
                                     ext.shareMode === 'timelock'

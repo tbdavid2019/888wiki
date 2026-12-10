@@ -7,6 +7,7 @@ import worker from '../src/index.js'
 import { saltPw } from '../src/helper.js'
 import { generateShareToken, isCanonicalShareToken } from '../src/storage_driver.mjs'
 import { getBaseCss } from '../src/styles/base.css.js'
+import { HTML } from '../src/templates/base.js'
 
 function createSqliteD1() {
     const sqlite = new DatabaseSync(':memory:')
@@ -205,4 +206,39 @@ test('footer horizontal overflow renders clickable left/right scroll buttons and
     assert.match(baseSource, /createScrollButton\('next'\)/)
     assert.match(baseSource, /container\.scrollBy\(\{\s*left:\s*dir \* step/)
     assert.match(baseSource, /container\.addEventListener\('wheel'/)
+})
+
+test('author preview banner only renders when Seal or expiration is active, not on standard share notes', () => {
+    const standardHtml = HTML({
+        lang: 'zh-TW',
+        title: 'Standard Share',
+        content: '# Hello',
+        isEdit: false,
+        path: 'std1',
+        shareId: 'Std666',
+        ext: { isAuthor: true, shareMode: 'standard', sharePath: '/share/Std666' },
+    })
+    assert.doesNotMatch(standardHtml, /<div class="share-author-preview-banner">/)
+
+    const burnHtml = HTML({
+        lang: 'zh-TW',
+        title: 'Burn Share',
+        content: '# Secret',
+        isEdit: false,
+        path: 'brn1',
+        shareId: 'Brn666',
+        ext: { isAuthor: true, shareMode: 'burn', shareBurnAfterReading: true, sharePath: '/share/Brn666' },
+    })
+    assert.match(burnHtml, /<div class="share-author-preview-banner">/)
+
+    const expiringHtml = HTML({
+        lang: 'zh-TW',
+        title: 'Expiring Share',
+        content: '# Expiring',
+        isEdit: false,
+        path: 'exp1',
+        shareId: 'Exp666',
+        ext: { isAuthor: true, shareMode: 'standard', shareExpiresAt: Math.floor(Date.now() / 1000) + 3600, sharePath: '/share/Exp666' },
+    })
+    assert.match(expiringHtml, /<div class="share-author-preview-banner">/)
 })
