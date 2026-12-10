@@ -108,19 +108,15 @@ test('BlockNote editor supports real-time voice recording and audio embed blocks
     assert.match(page, /id="dropdown-record-audio-btn"/)
 })
 
-test('BlockNote editor supports live voice dictation with dynamic ASR liveness and dropdown entry', () => {
+test('BlockNote editor keeps live voice dictation disabled and dropdown free of dictate items', () => {
     const source = readFileSync(new URL('../static/js/blocknote-editor.jsx', import.meta.url), 'utf8')
-    assert.match(source, /checkAsrHealth/)
-    assert.match(source, /initDictationController/)
-    assert.match(source, /isAsrOnline/)
-    assert.match(source, /即時聽打/)
-    assert.match(source, /Live Voice Dictation/)
-    assert.match(source, /cf-notepad-start-dictate/)
-    assert.match(source, /insertInlineContent/)
+    assert.doesNotMatch(source, /checkAsrHealth/)
+    assert.doesNotMatch(source, /initDictationController/)
+    assert.doesNotMatch(source, /cf-notepad-start-dictate/)
 
     const bundle = readFileSync(new URL('../static/js/block-editor.bundle.mjs', import.meta.url), 'utf8')
-    assert.match(bundle, /即時聽打/)
-    assert.match(bundle, /cf-notepad-start-dictate/)
+    assert.doesNotMatch(bundle, /cf-notepad-start-dictate/)
+    assert.doesNotMatch(bundle, /asr\.5gao\.ai/)
 
     const page = HTML({
         lang: 'zh-TW',
@@ -130,8 +126,7 @@ test('BlockNote editor supports live voice dictation with dynamic ASR liveness a
         ext: { editorFormat: 'block', blockHtml: '<p></p>' },
         path: 'block-note-edit',
     })
-    assert.match(page, /is-dictate-dropdown-item/)
-    assert.match(page, /style="display: none;"/)
+    assert.doesNotMatch(page, /is-dictate-dropdown-item/)
 })
 
 test('BlockNote editor provides complete dictionary with generic.ctrl_shortcut and ErrorBoundary protection', async () => {

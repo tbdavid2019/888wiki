@@ -2,6 +2,10 @@
 
 ## [2026-12-10]
 
+- **關閉線上 Turnstile 驗證並停用即時語音聽打（`asr.5gao.ai`）**：
+  - 將正式環境設定 [wrangler.owner.toml](file:///Users/david/git/tbdavid2019/cf-notepad/wrangler.owner.toml) 的 `SCN_ENABLE_TURNSTILE` 調整為 `"0"`（與開源預設一致），編輯器存檔、自動儲存、圖片上傳與 AI 操作不再觸發 Turnstile 驗證阻擋。
+  - 移除 Markdown 與 Block 編輯器中的即時語音聽打（Live Voice Dictation / `asr.5gao.ai`）UI 按鈕、下拉選單、Slash `/dictate` 指令、背景健康偵測輪詢與 `editor-tips.json` 提示（[src/templates/common.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/common.js)、[src/templates/base.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/base.js)、[static/js/markdown-toolbar.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/static/js/markdown-toolbar.mjs)、[static/js/blocknote-editor.jsx](file:///Users/david/git/tbdavid2019/cf-notepad/static/js/blocknote-editor.jsx)、[static/data/editor-tips.json](file:///Users/david/git/tbdavid2019/cf-notepad/static/data/editor-tips.json)），並重編譯 [static/js/block-editor.bundle.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/static/js/block-editor.bundle.mjs)（保留 Whisper 錄音與音訊上傳轉錄功能）。
+
 - **修復自動儲存（Autosave）、切換分頁同步與圖片插入後未立即存檔的問題**：
   - 修正 [src/templates/base.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/base.js) 的 `hasTurnstileClearance()` 於 HTTPS 環境僅依實際 Cookie（`cf_turnstile_cleared`）判定，避免過期 `sessionStorage` 造成自動儲存誤送無憑證請求而被 403 擋下；同時讓 `Cmd+S`（`showBlocked: true`）與前景自動儲存（`canAutoPrompt`）在需要驗證時主動彈出 Turnstile 驗證並自動接續存檔（不再靜默失敗於 `sr-only` 文字）。
   - 修正 `flushPendingCloudSync()` 在切換分頁（`visibilitychange === 'hidden'`）時不再盲目呼叫 `sendBeacon` 並假設成功將 `savedContent = content` 覆寫（導致之後自動儲存與 `Cmd+S` 誤判已最新而永遠漏存），改為執行經回應驗證的 `saveCurrentNote({ showBlocked: false, keepalive: true })`；僅於 `pagehide` 卸載階段執行盡力送出且不偽造本地已同步狀態。

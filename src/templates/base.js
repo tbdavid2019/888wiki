@@ -4003,11 +4003,6 @@ ${getShareFontBodyCss()}
                 window.dispatchEvent(new CustomEvent('cf-notepad-start-record'))
             })
         }
-        document.querySelectorAll('.is-dictate-dropdown-item, #dropdown-dictate-audio-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                window.dispatchEvent(new CustomEvent('cf-notepad-start-dictate'))
-            })
-        })
         if ($dropdownImportAudioBtn && $importAudioInput) {
             $dropdownImportAudioBtn.addEventListener('click', () => {
                 $importAudioInput.click()
@@ -7914,10 +7909,10 @@ ${getShareFontBodyCss()}
     ${ext.enableR2 ? '<script>window.ENABLE_R2=true</script>' : ''}
     ${showPwPrompt ? '<script>passwdPrompt()</script>' : ''}
     <script type="module" src="/js/offline-store.mjs"></script>
-    ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument ? '<script type="module" src="/js/markdown-toolbar.mjs?v=20261210"></script>' : ''}
+    ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument ? '<script type="module" src="/js/markdown-toolbar.mjs?v=20261210b"></script>' : ''}
     ${isEdit && !isBlockDocument && !isCanvasDocument && !isWhiteboardDocument && (ext.mode || 'md') === 'md' ? '<script type="module" src="/js/markdown-ai-dock.mjs?v=20261201"></script>' : ''}
     ${isEdit && !isWhiteboardDocument ? '<script type="module" src="/js/ocr-client.mjs"></script>' : ''}
-    ${isEdit && isBlockDocument ? '<script type="module" src="/js/block-editor.bundle.mjs?v=2.0"></script>' : ''}
+    ${isEdit && isBlockDocument ? '<script type="module" src="/js/block-editor.bundle.mjs?v=2.1"></script>' : ''}
     ${isBlockDocument && !isEdit ? '<script type="module" src="/js/block-view.mjs"></script>' : ''}
     ${isCanvasDocument ? '<script type="module" src="/js/canvas-editor.bundle.mjs?v=3.9"></script>' : ''}
     ${isWhiteboardDocument ? '<script type="module" src="/js/whiteboard-editor.bundle.mjs?v=1.2"></script>' : ''}

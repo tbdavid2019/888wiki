@@ -177,7 +177,6 @@ const EDITOR_TOOLBAR_COMMANDS = [
     { command: 'undo', glyph: SVG_ICONS.undo, zh: '復原', en: 'Undo' },
     { command: 'redo', glyph: SVG_ICONS.redo, zh: '重做', en: 'Redo' },
     { command: 'record', glyph: SVG_ICONS.mic, zh: '開始錄音', en: 'Start recording' },
-    { command: 'dictate', glyph: SVG_ICONS.dictate, zh: '即時聽打 (Live Voice Typing)', en: 'Live voice dictation', hidden: true },
     { separator: true },
     { command: 'heading1', glyph: 'H1', zh: '一級標題', en: 'Heading 1' },
     { command: 'heading2', glyph: 'H2', zh: '二級標題', en: 'Heading 2' },
@@ -216,15 +215,13 @@ export const EDITOR_TOOLBAR = lang => {
     const isZh = lang === 'zh-TW'
     const label = isZh ? 'Markdown 編輯工具' : 'Markdown editing tools'
     const embedLabel = isZh ? '嵌入內容' : 'Embed content'
-    const dictateCommand = EDITOR_TOOLBAR_COMMANDS.find(item => item.command === 'dictate')
     return `
     <div class="markdown-editor-toolbar-wrap">
     <div class="markdown-editor-toolbar" data-markdown-toolbar data-language="${lang}" role="toolbar" aria-label="${label}">
-        <button type="button" class="markdown-toolbar-button is-dictate-btn" data-command="dictate" data-tooltip="${isZh ? dictateCommand.zh : dictateCommand.en}" title="${isZh ? dictateCommand.zh : dictateCommand.en}" aria-label="${isZh ? dictateCommand.zh : dictateCommand.en}" style="display: none;"><span class="markdown-toolbar-glyph" aria-hidden="true">${dictateCommand.glyph}</span></button>
         <button type="button" id="editor-ai-edit-btn" class="markdown-toolbar-button" data-ai-action="edit" data-tooltip="${isZh ? 'AI 編輯' : 'AI Edit'}" title="${isZh ? 'AI 編輯' : 'AI Edit'}" aria-label="${isZh ? 'AI 編輯' : 'AI Edit'}" aria-haspopup="dialog"><span class="markdown-toolbar-glyph is-ai" aria-hidden="true">${SVG_ICONS.sparkles}</span></button>
         <button type="button" id="editor-ai-translate-btn" class="markdown-toolbar-button" data-ai-action="translate" data-tooltip="${isZh ? 'AI 翻譯／雙語' : 'AI Translate / Bilingual'}" title="${isZh ? 'AI 翻譯／雙語' : 'AI Translate / Bilingual'}" aria-label="${isZh ? 'AI 翻譯／雙語' : 'AI Translate / Bilingual'}"><span class="markdown-toolbar-glyph is-ai" aria-hidden="true">${SVG_ICONS.languages}</span></button>
         <span class="markdown-toolbar-separator" role="separator" aria-hidden="true"></span>
-        ${EDITOR_TOOLBAR_COMMANDS.filter(item => item.command !== 'dictate').map(item => {
+        ${EDITOR_TOOLBAR_COMMANDS.map(item => {
             if (item.separator) return '<span class="markdown-toolbar-separator" role="separator" aria-hidden="true"></span>'
             const action = item.popoverTarget
                 ? `id="${item.id}" popovertarget="${item.popoverTarget}" aria-haspopup="dialog"`
@@ -819,7 +816,6 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
                                         <div class="dropdown-divider"></div>
                                         <div class="dropdown-menu-label">${importSectionTitle}</div>
                                         <button type="button" id="dropdown-record-audio-btn" class="dropdown-item">${SVG_ICONS.mic}<span>${t.startRecording || (lang === 'zh-TW' ? '即時錄音' : 'Live voice recording')}</span></button>
-                                        <button type="button" class="dropdown-item is-dictate-dropdown-item" style="display: none;">${SVG_ICONS.dictate}<span>${lang === 'zh-TW' ? '即時聽打' : 'Live voice dictation'}</span></button>
                                         <button type="button" id="dropdown-import-audio-btn" class="dropdown-item">${SVG_ICONS.mic}<span>${t.importAudioMarkdown}</span></button>
                                         <button type="button" id="dropdown-import-audio-smart-format-btn" class="dropdown-item">${SVG_ICONS.sparkles}<span>${t.importAudioSmartFormatMarkdown}</span></button>
                                         <button type="button" id="dropdown-import-doc-btn" class="dropdown-item">${SVG_ICONS.import}<span>${t.importFileMarkdown}</span></button>
@@ -870,7 +866,6 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
                                     <div class="dropdown-divider"></div>
                                     <div class="dropdown-menu-label">${importSectionTitle}</div>
                                     <button type="button" id="dropdown-record-audio-btn" class="dropdown-item">${SVG_ICONS.mic}<span>${t.startRecording || (lang === 'zh-TW' ? '即時錄音' : 'Live voice recording')}</span></button>
-                                    <button type="button" class="dropdown-item is-dictate-dropdown-item" style="display: none;">${SVG_ICONS.dictate}<span>${lang === 'zh-TW' ? '即時聽打' : 'Live voice dictation'}</span></button>
                                     <button type="button" id="dropdown-import-audio-btn" class="dropdown-item">${SVG_ICONS.mic}<span>${t.importAudioMarkdown}</span></button>
                                     <button type="button" id="dropdown-import-audio-smart-format-btn" class="dropdown-item">${SVG_ICONS.sparkles}<span>${t.importAudioSmartFormatMarkdown}</span></button>
                                     <button type="button" id="dropdown-import-doc-btn" class="dropdown-item">${SVG_ICONS.import}<span>${t.importFileMarkdown}</span></button>
@@ -880,7 +875,6 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
                                     <div class="dropdown-divider"></div>
                                     <div class="dropdown-menu-label">${importSectionTitle}</div>
                                     <button type="button" id="dropdown-record-audio-btn" class="dropdown-item">${SVG_ICONS.mic}<span>${t.startRecording || (lang === 'zh-TW' ? '即時錄音' : 'Live voice recording')}</span></button>
-                                    <button type="button" class="dropdown-item is-dictate-dropdown-item" style="display: none;">${SVG_ICONS.dictate}<span>${lang === 'zh-TW' ? '即時聽打' : 'Live voice dictation'}</span></button>
                                     <button type="button" id="dropdown-import-audio-btn" class="dropdown-item">${SVG_ICONS.mic}<span>${t.importAudioBlock}</span></button>
                                     <button type="button" id="dropdown-import-audio-smart-format-btn" class="dropdown-item">${SVG_ICONS.sparkles}<span>${t.importAudioSmartFormatBlock}</span></button>
                                     <button type="button" id="dropdown-import-doc-btn" class="dropdown-item">${SVG_ICONS.import}<span>${t.importFileBlock}</span></button>

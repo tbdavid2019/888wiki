@@ -618,8 +618,6 @@ export {
     initDictationController,
 } from './dictation-service.mjs'
 
-import { initDictationController } from './dictation-service.mjs'
-
 export const insertProviderEmbed = (text, start, end, value, kind) => {
     const embed = getProviderEmbed(value)
     const provider = EMBED_PROVIDERS.find(provider => provider.kind === kind)
@@ -977,7 +975,6 @@ export const initMarkdownToolbar = (root = document) => {
     const PLAY_SVG = `<svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`
 
     const { startRecording, stopRecording } = initRecordingController(root, { lang, toolbar, textarea })
-    const { startDictating, stopDictating, toggleDictating } = initDictationController(root, { lang, toolbar, textarea })
 
     toolbar.querySelectorAll('button[data-command]').forEach(button => {
         button.addEventListener('mousedown', event => event.preventDefault())
@@ -993,10 +990,6 @@ export const initMarkdownToolbar = (root = document) => {
             }
             if (command === 'record') {
                 startRecording()
-                return
-            }
-            if (command === 'dictate') {
-                toggleDictating()
                 return
             }
             if (command === 'image' && imageInput) {

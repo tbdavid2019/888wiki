@@ -22,7 +22,6 @@ During `SCN_MAINTENANCE_MODE=1`, note and share reads, exports, annotations, Spa
 
 The **+ New** menu moves content from wherever it starts into a note:
 
-- **Live voice dictation:** Stream speech directly into the editor cursor position with sub-200ms latency and append-only non-flickering typing powered by Confucius4-R2T2 ASR (`asr.5gao.ai`). Fully supported in both Markdown and Block editors; the Markdown toolbar button sits at the far left for quick access (alongside Slash command `/dictate` and `Cmd/Ctrl + Shift + D`). Smart background liveness detection reveals the button when online and hides it when offline.
 - **Live recording:** Save a local recording and player in IndexedDB, transcribe it when online, then upload it to the 888box attachment service when you publish or sync.
 - **Import audio (Transcript):** Get a faithful transcript with timestamps.
 - **Import audio (Smart format):** Turn speech into organized sections with AI.
@@ -49,8 +48,8 @@ npx --yes skills add tbdavid2019/888wiki -g -y
 
 | Mode | Best for | What you get |
 | --- | --- | --- |
-| **Markdown** | Articles, research, and technical notes | Live preview, Google Docs-style floating AI collaborator (`Cmd/Ctrl + J` with outline/meeting/checklist chips and inline preview), live voice dictation, math, ultra-fast Pele/Mermaid diagrams (sub-millisecond rendering with theme-aware PNG/SVG export), citations, imports, search and replace, and flexible layouts. |
-| **Block** | Structured pages and mixed media | Rich editable blocks with native Light/Dark mode, `--preview-max-width` columns, 20-theme palette styling, Google Docs-style floating AI collaborator (`Cmd/Ctrl + J` or `/ai` with outline/meeting/checklist quick chips and inline preview), live voice dictation (`/dictate`), slash commands, floating formatting toolbar, drag-to-reorder, editable embeds, and direct exports. |
+| **Markdown** | Articles, research, and technical notes | Live preview, Google Docs-style floating AI collaborator (`Cmd/Ctrl + J` with outline/meeting/checklist chips and inline preview), math, ultra-fast Pele/Mermaid diagrams (sub-millisecond rendering with theme-aware PNG/SVG export), citations, imports, search and replace, and flexible layouts. |
+| **Block** | Structured pages and mixed media | Rich editable blocks with native Light/Dark mode, `--preview-max-width` columns, 20-theme palette styling, Google Docs-style floating AI collaborator (`Cmd/Ctrl + J` or `/ai` with outline/meeting/checklist quick chips and inline preview), slash commands, floating formatting toolbar, drag-to-reorder, editable embeds, and direct exports. |
 | **Canvas** | Maps, plans, and connected ideas | Eight kinds of thought cards, labeled relationships, media cards, floating AI diagram collaborator (`Cmd/Ctrl + J` for mind maps, flowcharts, sticky notes, card expansion, and in-place translation), atomic undo/redo, and `.canvas` / PNG / SVG export. |
 | **Whiteboard** | Sketches and visual explanations | Excalidraw drawing tools, floating AI sketch collaborator (`Cmd/Ctrl + J` for flowcharts, architecture diagrams, mind maps, sticky boards, and style/stroke-preserving in-place text translation), read-only sharing, and PNG / SVG export. |
 

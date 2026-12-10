@@ -144,7 +144,7 @@ test('renders the toolbar for editable Markdown pages', () => {
     assert.match(commonTemplate, /data-markdown-toolbar/)
     assert.match(
         commonTemplate,
-        /data-language="\$\{lang\}" role="toolbar"[^>]*>\s*<button type="button" class="markdown-toolbar-button is-dictate-btn" data-command="dictate"[^>]*>\s*<span[^>]*>\$\{dictateCommand\.glyph\}<\/span><\/button>\s*<button type="button" id="editor-ai-edit-btn"/
+        /data-language="\$\{lang\}" role="toolbar"[^>]*>\s*<button type="button" id="editor-ai-edit-btn"/
     )
     assert.match(commonTemplate, /id="editor-ai-edit-btn"[^>]*data-ai-action="edit"/)
     assert.match(commonTemplate, /id="editor-ai-edit-btn"[^>]*>\s*<span[^>]*>\$\{SVG_ICONS\.sparkles\}<\/span>\s*<\/button>/)
@@ -321,19 +321,10 @@ test('checkAsrHealth probes ASR service status and handles success and failures'
     }
 })
 
-test('common template and editor css include live dictation command, hidden default, and HUD styles', () => {
-    assert.match(commonTemplate, /command: 'dictate'/)
-    assert.match(commonTemplate, /dictate: `<svg class="svg-icon"/)
-    assert.match(commonTemplate, /style="display: none;"/)
-    assert.match(commonTemplate, /is-dictate-btn/)
-    assert.match(editorCss, /\.markdown-toolbar-button\.is-dictating/)
-    assert.match(editorCss, /\.editor-dictation-hud/)
-    assert.match(editorCss, /\.dictation-hud-waves/)
-    assert.match(toolbarSource, /initDictationController/)
-    assert.match(dictationSource, /YOUDAO_ONETIME_ASR_STREAM_EOS/)
-    assert.match(dictationSource, /cf-notepad-start-dictate/)
-    assert.match(dictationSource, /cf-notepad-stop-dictate/)
-    assert.match(dictationSource, /cf-notepad-toggle-dictate/)
+test('common template and toolbar keep live voice dictation disabled', () => {
+    assert.doesNotMatch(commonTemplate, /is-dictate-btn/)
+    assert.doesNotMatch(commonTemplate, /is-dictate-dropdown-item/)
+    assert.doesNotMatch(toolbarSource, /initDictationController\(/)
 })
 
 test('initMarkdownToolbar initializes properly in DOM without throwing ReferenceError', () => {
