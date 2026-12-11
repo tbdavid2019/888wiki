@@ -5,7 +5,8 @@ import { DatabaseSync } from 'node:sqlite'
 
 import worker from '../src/index.js'
 import { saltPw } from '../src/helper.js'
-import { generateShareToken, isCanonicalShareToken } from '../src/storage_driver.mjs'
+import { generateCircleToken, generateShareToken, isCanonicalShareToken } from '../src/storage_driver.mjs'
+import { loadPublicCircleView } from '../src/account_data.mjs'
 import { getBaseCss } from '../src/styles/base.css.js'
 import { HTML } from '../src/templates/base.js'
 
@@ -193,9 +194,59 @@ test('wiki share pages expose back-to-edit link by default and password prompt +
         assert.equal(burnHtml.includes('burn-wiki-slug'), false)
         assert.doesNotMatch(burnHtml, /readonly-edit-link/)
         assert.doesNotMatch(burnHtml, /id="readonly-edit-btn"/)
+
+        // 5. Expiring, unlocked timelock, and deadman-released vault shares do NOT leak edit path or Edit link to visitors
+        const futureTs = Math.floor(Date.now() / 1000) + 3600
+        const pastTs = Math.floor(Date.now() / 1000) - 3600
+        for (const [slug, token, meta] of [
+            ['expiring-vault-slug', 'Exp666', { share: true, shareSlug: 'Exp666', shareId: 'Exp666', noteUid: 'uid-exp', metaVersion: 1, shareMode: 'standard', shareExpiresAt: futureTs }],
+            ['timelock-unlocked-slug', 'Tlk666', { share: true, shareSlug: 'Tlk666', shareId: 'Tlk666', noteUid: 'uid-tlk', metaVersion: 1, shareMode: 'timelock', shareUnlockAt: pastTs }],
+            ['deadman-released-slug', 'Ded666', { share: true, shareSlug: 'Ded666', shareId: 'Ded666', noteUid: 'uid-ded', metaVersion: 1, shareMode: 'deadman', sharePulseDueAt: pastTs }],
+        ]) {
+            db.sqlite.prepare('INSERT INTO notes (path, content, metadata, updated_at) VALUES (?, ?, ?, ?)').run(slug, `# Vault ${token}`, JSON.stringify(meta), 1000)
+            db.sqlite.prepare('INSERT INTO share_token_registry (share_id, target_path, note_uid, is_csprng_v1, created_at) VALUES (?, ?, ?, 1, ?)').run(token, slug, meta.noteUid, 1000)
+            db.sqlite.prepare('INSERT INTO shares (share_id, path, created_at) VALUES (?, ?, ?)').run(token, slug, 1000)
+
+            const vRes = await worker.fetch(new Request(`https://wiki.david888.com/share/${token}`), env, ctx)
+            assert.equal(vRes.status, 200)
+            const vHtml = await vRes.text()
+            assert.equal(vHtml.includes(slug), false, `${slug} must not leak edit path to share visitor`)
+            assert.doesNotMatch(vHtml, /readonly-edit-link/)
+        }
+
+        // 6. Anonymous GET /:path and collaborator edits on existing unprotected notes never mint cn_author_*, while initial creation POST /:path does
+        const anonGetRes = await worker.fetch(new Request('https://wiki.david888.com/open-wiki-page'), env, ctx)
+        assert.equal(anonGetRes.status, 200)
+        assert.equal((anonGetRes.headers.get('set-cookie') || '').includes('cn_author_'), false)
+
+        const editExistingForm = new FormData()
+        editExistingForm.set('t', '# Collaborator Edit')
+        const editExistingRes = await worker.fetch(new Request('https://wiki.david888.com/open-wiki-page', {
+            method: 'POST',
+            body: editExistingForm,
+        }), env, ctx)
+        assert.equal(editExistingRes.status, 200)
+        assert.equal((editExistingRes.headers.get('set-cookie') || '').includes('cn_author_'), false)
+
+        const createForm = new FormData()
+        createForm.set('t', '# Brand New Creator Note')
+        createForm.set('share', 'true')
+        const createRes = await worker.fetch(new Request('https://wiki.david888.com/brand-new-wiki-note', {
+            method: 'POST',
+            body: createForm,
+        }), env, ctx)
+        assert.equal(createRes.status, 200)
+        assert.match(createRes.headers.get('set-cookie') || '', /cn_author_/)
     } finally {
         cleanupGlobals()
     }
+})
+
+test('generateCircleToken stays >=16 chars and loadPublicCircleView rejects 6-char tokens', async () => {
+    const circleTok = generateCircleToken()
+    assert.match(circleTok, /^[A-Za-z0-9_-]{16,128}$/)
+    const shortRes = await loadPublicCircleView({ publicToken: 'AbC123' })
+    assert.deepEqual(shortRes, { found: false })
 })
 
 test('footer horizontal overflow renders clickable left/right scroll buttons and vertical wheel-to-horizontal scroll', () => {

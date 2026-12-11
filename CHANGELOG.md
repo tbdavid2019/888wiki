@@ -1,5 +1,16 @@
 # Changelog
 
+## [2026-12-11]
+
+- **修復 Code Review P0/P1 安全性與權杖強度問題**：
+  - **移除 `GET /:path` 匿名發放 `cn_author_*` Cookie**：修正 [src/index.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/index.js) `handleDirectNoteRequest()` 不再於無密碼筆記唯讀載入頁面時誤發作者憑證（防止一般訪客取得作者身分繞過日後啟用的 Seal 保護），改為僅於首次建立寫入（`!metadata?.noteUid`）或已具編輯權限存檔 `POST /:path` 成功後才簽發 `cn_author_*` Cookie。
+  - **禁止 Seal / 到期分享頁對訪客洩漏編輯路徑**：於 [src/note_meta.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/note_meta.js) 新增共用輔助函式 `isShareVaultRestricted()` 與 `hasActiveSealOrExpiration()`，並於 [src/index.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/index.js) `renderSharePage()` 確保凡啟用 Seal（`burn`、`timelock`、`deadman`）或有效期限（`shareExpiresAt`）的筆記，即使無密碼也不會將 `path` 與左下角「編輯」按鈕暴露給非作者訪客（亦同步於 [src/templates/base.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/templates/base.js) 複用）。
+  - **隔離 Share Circle 128-bit 權杖與移除非 CSPRNG 後備**：於 [src/storage_driver.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/storage_driver.mjs) 移除 `Math.random()` 後備並強制要求 `crypto.getRandomValues`、提高純 KV 碰撞重試上限至 8 次且失敗即報錯，同時獨立匯出 128-bit 的 `generateCircleToken()`；於 [src/account_data.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/account_data.mjs) 恢復分享圈（`/c/:publicToken`）使用 `generateCircleToken()` 與 16–128 字元格式校驗，並於 [test/share-wiki-short-url.test.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/test/share-wiki-short-url.test.mjs) 補齊對應回歸測試。
+
+- **同步更新 `llms.txt`、`llms-full.txt`、`SKILL.md` 與 `LLM_API_DOCS.md`**：
+  - 更新 [src/discovery.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/discovery.mjs) 的 `buildLlmsTxt()` 與 `buildLlmsFullTxt()`：修正前端技術棧誤植（`MathJax` → `KaTeX`，並補列 `@xyflow/react`、`@excalidraw/excalidraw`、全編輯器懸浮 AI 協作列 `Cmd/Ctrl + J` 與 12 款字體註冊表）；補齊 6 碼 CSPRNG 短網址（`[A-Za-z0-9]{6}`）、分享頁底欄協作「編輯」入口（含 `pw` 密碼驗證 `POST /share/:shareId/auth`）、`/share/{shareSlug}/present`、`/share/{shareSlug}/book`、`GET/POST /api/shares/{shareId}/pulse`、`POST /api/pdf/export`、Seal 定時解鎖時區選擇器，以及 2026-11 至 2026-12 更新摘要。
+  - 更新 [skills/SKILL.md](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/skills/SKILL.md) 與 [LLM_API_DOCS.md](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/LLM_API_DOCS.md)：補齊第 12 款本機字體 `luciole-mono`、修正 AI 編輯留白免填 instruction 與四大編輯器懸浮 AI 協作列（`Cmd/Ctrl + J`）說明、補充媒體嵌入（YouTube/X/CodePen/Spotify）、Whisper 錄音轉錄、圖片貼上動作偏好記憶（`localStorage` + `Cmd/Ctrl + Shift + P`）、6 碼短網址與分享頁協作編輯入口，並釐清 Share Vault 在 REST（camelCase）與 MCP（snake_case）的欄位名稱差異；執行 `npm run prepare:skill-doc` 同步更新 [src/generated/agent-skill.generated.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/generated/agent-skill.generated.mjs)、[src/generated/api-docs.generated.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/generated/api-docs.generated.mjs) 與 [packages/888wiki-skill/skills/david888-wiki-publisher/SKILL.md](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/packages/888wiki-skill/skills/david888-wiki-publisher/SKILL.md)。
+
 ## [2026-12-10]
 
 - **關閉線上 Turnstile 驗證並停用即時語音聽打（`asr.5gao.ai`）**：

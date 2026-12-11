@@ -120,19 +120,21 @@ export function generateNoteUid() {
     return randomBase64Url(16)
 }
 
+/** Generate a 128-bit URL-safe capability token for Share Circles. */
+export function generateCircleToken() {
+    return randomBase64Url(16)
+}
+
 export function generateShareToken() {
+    if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
+        throw new Error('CSPRNG unavailable: crypto.getRandomValues is required')
+    }
     const alphabetLen = SHARE_TOKEN_ALPHABET.length
     const maxUnbiased = 256 - (256 % alphabetLen)
     const out = []
     while (out.length < SHARE_TOKEN_LENGTH) {
         const bytes = new Uint8Array(16)
-        if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-            crypto.getRandomValues(bytes)
-        } else {
-            for (let i = 0; i < bytes.length; i += 1) {
-                bytes[i] = Math.floor(Math.random() * 256)
-            }
-        }
+        crypto.getRandomValues(bytes)
         for (let i = 0; i < bytes.length && out.length < SHARE_TOKEN_LENGTH; i += 1) {
             if (bytes[i] < maxUnbiased) {
                 out.push(SHARE_TOKEN_ALPHABET[bytes[i] % alphabetLen])
@@ -718,14 +720,16 @@ export async function commitAuthoritativeNoteWrite({
                 let freshToken = keepExplicitNew ? reqToken : ''
                 if (!freshToken) {
                     const shareKv = getShareKv(env)
-                    for (let attempt = 0; attempt < 5; attempt += 1) {
+                    for (let attempt = 0; attempt < 8; attempt += 1) {
                         const candidate = generateShareToken()
                         if (candidate === path) continue
                         if (shareKv && await shareKv.get(candidate)) continue
                         freshToken = candidate
                         break
                     }
-                    if (!freshToken) freshToken = generateShareToken()
+                    if (!freshToken) {
+                        throw new Error('Failed to allocate unique short share token')
+                    }
                 }
                 committedMeta.shareSlug = freshToken
                 committedMeta.shareId = freshToken

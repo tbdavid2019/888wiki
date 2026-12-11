@@ -233,10 +233,11 @@ curl -X POST "https://wiki.david888.com/api/wireframe-sketch-2026" \
 David888 Wiki features an enterprise-grade **Share Vault Security System** with 4 distinct lifecycle modes, allowing agents and humans to share confidential or time-sensitive notes securely:
 
 #### 1. The 4 Vault Modes
-- **Standard & Expiration** (`share_mode: "standard"`, `expires_in: "10m" | "1h" | "1d" | "7d" | "30d"`): Public share that automatically expires and unshares after the specified duration, returning an HTTP 410 tombstone page.
-- **Burn-After-Reading** (`share_mode: "burn_after_reading"`, `burn_after_reading: true`): Self-destructing single-use note. Features a two-step confirmation reveal card protecting the secret from social media crawler bots (Discord, Slack, Twitter, Telegram). **Author access is exempt** (author previews and edits never trigger destruction). Once revealed by a visitor, the share is permanently destroyed.
-- **Time-Locked Capsule** (`share_mode: "timelock"`, `unlock_in: "1h" | "1d" | "3d" | "7d" | "30d"`): Seals content until the designated unlock timestamp. Visitors receive an HTTP 423 Locked response with dynamic live countdown cards (days, hours, minutes, seconds). The page automatically unlocks and displays when the countdown expires.
-- **Dead Man's Switch** (`share_mode: "deadman"`, `pulse_interval: "3d" | "7d" | "14d" | "30d"`): Vault remains locked and confidential as long as the author checks in before the pulse interval expires. The author can pulse by editing the note, clicking "Pulse Now", or pinging `/api/shares/<share-id>/pulse?token=<token>`. If the author misses check-ins, the vault automatically releases to the public.
+*(REST `POST /api/<path>` uses camelCase fields `shareMode`, `shareExpiresIn`, `shareBurnAfterReading`, `shareUnlockIn`, `sharePulseInterval`; MCP `write_note` uses snake_case fields `share_mode`, `expires_in`, `burn_after_reading`, `unlock_in`, `pulse_interval`.)*
+- **Standard & Expiration** (REST `shareMode: "standard"` / MCP `share_mode: "standard"`, `shareExpiresIn` / `expires_in: "10m" | "1h" | "1d" | "7d" | "30d"`): Public share that automatically expires and unshares after the specified duration, returning an HTTP 410 tombstone page.
+- **Burn-After-Reading** (REST `shareMode: "burn"`, `shareBurnAfterReading: true` / MCP `share_mode: "burn_after_reading"`, `burn_after_reading: true`): Self-destructing single-use note. Features a two-step confirmation reveal card protecting the secret from social media crawler bots (Discord, Slack, Twitter, Telegram). **Author access is exempt** (author previews and edits never trigger destruction). Once revealed by a visitor, the share is permanently destroyed.
+- **Time-Locked Capsule** (REST `shareMode: "timelock"`, `shareUnlockIn` / MCP `share_mode: "timelock"`, `unlock_in: "1h" | "1d" | "3d" | "7d" | "30d"`): Seals content until the designated unlock timestamp (the browser UI also supports IANA timezone selection via `shareUnlockTimezone`). Visitors receive an HTTP 423 Locked response with dynamic live countdown cards (days, hours, minutes, seconds). The page automatically unlocks and displays when the countdown expires.
+- **Dead Man's Switch** (REST `shareMode: "deadman"`, `sharePulseInterval` / MCP `share_mode: "deadman"`, `pulse_interval: "3d" | "7d" | "14d" | "30d"`): Vault remains locked and confidential as long as the author checks in before the pulse interval expires. The author can pulse by editing the note, clicking "Pulse Now", or pinging `GET`/`POST /api/shares/<share-id>/pulse?token=<token>`. If the author misses check-ins, the vault automatically releases to the public.
 
 #### 2. The 10 Quick Start Presets
 The UI and authoring flow provide 10 quick-select scenario templates:
@@ -297,7 +298,7 @@ Choose a theme to wow the user: `ayu-light`, `bauhaus`, `botanical`, `catppuccin
 > **CRITICAL: READ THE RESPONSE CAREFULLY!**
 > The response contains TWO URLs:
 > 1. `url`: This is the **internal edit URL**. It always points to the same path. **DO NOT GIVE THIS TO THE USER.**
-> 2. `shareUrl`: This is the **public read-only URL**. It uses a hash (e.g., `/share/abc123`).
+> 2. `shareUrl`: This is the **public share URL**. It uses a 6-character CSPRNG short token (e.g., `/share/aB3x9Q`; older 22-char and legacy MD5 share links remain supported). Non-sealed, non-expiring public Wiki shares also show a bottom-left "Edit" link (or a password prompt via `POST /share/<id>/auth` if `pw` is set) for human collaborators, whereas Seal/expiring vault shares hide the edit path from visitors.
 > 
 > **YOU MUST ALWAYS GIVE THE `shareUrl` TO THE USER.** If you give the `url`, the user will likely see an empty or error page.
 >
@@ -330,7 +331,7 @@ Supported JSON fields on `POST /:path/setting`:
 - `share`: whether the note has a public share link
 - `theme`: persisted theme name
 - `width`: preview/share width metadata
-- `shareFont`: `jetbrains`, `maple`, `fira-code`, `google-sans-code`, `geist-mono`, `source-code-pro`, `intel-one-mono`, `lilex`, `atkinson-hyperlegible-mono`, `atkinson-hyperlegible`, or `anonymous-pro`
+- `shareFont`: `jetbrains`, `maple`, `luciole-mono`, `fira-code`, `google-sans-code`, `geist-mono`, `source-code-pro`, `intel-one-mono`, `lilex`, `atkinson-hyperlegible-mono`, `atkinson-hyperlegible`, or `anonymous-pro`
 - `publicIndex`: whether the shared note should be included in `/sitemap.xml`
 
 If `share` is set to `false`, `publicIndex` is automatically forced to `false`.
@@ -494,7 +495,7 @@ When an agent needs to preserve the reader/editor presentation, use these persis
 - `theme`: one of the bundled theme names listed above
 - `width`: `100%`, `960px`, `1200px`, or `1440px`
 - `shareFont`:
-  - Built-in local: `jetbrains` (JetBrains Mono), `maple` (Maple Mono)
+  - Built-in local: `jetbrains` (JetBrains Mono), `maple` (Maple Mono), `luciole-mono` (Luciole Mono)
   - On-demand Google Fonts CDN: `fira-code`, `google-sans-code`, `geist-mono`, `source-code-pro`, `intel-one-mono`, `lilex`, `atkinson-hyperlegible-mono`, `atkinson-hyperlegible`, `anonymous-pro`
 - `previewDevice`: `desktop` or `mobile`
 - `publicIndex`: `true` or `false`
@@ -736,8 +737,8 @@ When generating formal documents (One-Pagers, Whitepapers, Resumes/CVs, Meeting 
 
 The wiki also includes a browser-based Markdown editor. When helping a user author a note, these features are available:
 
-- **Markdown toolbar**: headings, bold, italic, strikethrough, links, blockquotes, unordered/ordered/task lists, **Inline code**, fenced code blocks, horizontal rules, tables, image insertion, attachment upload, fullscreen editing, Undo / Redo, and AI formatting. Toolbar labels and inserted placeholders follow the selected interface language.
-- **Image Insertion & Local OCR**: the toolbar image button, paste, and drag-and-drop support R2 upload or pure client-side PaddleOCR.js (`PP-OCRv6 tiny` default / `PP-OCRv6 small` enhanced ~30 MB toggleable in the Command Palette alongside Auto-OCR on image import, loaded on demand with a serial mutex queue).
+- **Markdown toolbar**: headings, bold, italic, strikethrough, links, blockquotes, unordered/ordered/task lists, **Inline code**, fenced code blocks, horizontal rules, tables, image insertion, media embeds (YouTube, X/Twitter, CodePen, Spotify), live voice recording (with IndexedDB local HUD and Whisper transcription), attachment upload, fullscreen editing, Undo / Redo, and AI formatting. Toolbar labels and inserted placeholders follow the selected interface language.
+- **Image Insertion, Local OCR & Remembered Action Preference**: the toolbar image button, paste, and drag-and-drop support R2 upload, pure client-side PaddleOCR.js (`PP-OCRv6 tiny` default / `PP-OCRv6 small` enhanced ~30 MB toggleable in the Command Palette), or server table reconstruction (`/api/ocr?mode=table`), and trigger immediate cloud autosave after insertion. Users can check "Remember my choice" in the modal (persisted in `localStorage`) to auto-run `upload`, `ocr`, or `table`, and cycle or reset the saved preference anytime from the `Cmd/Ctrl + Shift + P` Tools Palette.
 - **888box Attachment Uploads**: the toolbar attachment button uploads videos, audio, documents, archives, and generic files to `box.david888.com`, falling back to `box.aiurl.tw` and then `box.glsoft.ai`. The editor inserts `<video>` for videos, `<audio>` for audio, and Markdown links for files. Images remain on the built-in R2 image upload flow.
 - **ECharts**: put valid JSON chart options in an `echarts` fenced code block to render an interactive chart in the preview. Keep the fence language exactly `echarts`; malformed JSON cannot be rendered as a chart.
 
@@ -759,7 +760,7 @@ The wiki also includes a browser-based Markdown editor. When helping a user auth
 ````
 
 - **Undo / Redo** tracks typing, toolbar Markdown commands, image insertion, and pasted content. Use the toolbar or the normal `Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`, and `Ctrl/Cmd+Y` shortcuts.
-- **AI formatting** is available in both the top toolbar and the footer. It restructures Markdown while preserving the draft's meaning. AI Edit can rewrite a selected passage or the full note only after the user supplies an explicit instruction.
+- **AI formatting & Floating AI Collaborator (`Cmd/Ctrl + J`)**: all four editors (Markdown, BlockNote, Canvas, and Whiteboard) include a Google Docs-style floating AI collaborator (`Cmd/Ctrl + J`, or `/ai` in BlockNote) alongside the toolbar/footer AI controls. It supports empty-document generation, quick scenario chips, style presets, bilingual translation, conversational Markdown preview, and diagram extension. In Edit mode, instructions are optional—leaving the instruction blank automatically cleans up Markdown formatting while preserving the original language.
 - **Footer Copy** is beside Markdown Export. It prefers rich HTML and includes Markdown/plain-text fallback for editors such as Notion and Jira, then shows a localized check animation after success.
 - **Grouped view controls**: Preview, Layout, and Device are one footer group. Layout switches between side-by-side and stacked panes; Device switches between desktop and mobile preview. The editor defaults to desktop preview (`100%` width), and authors can toggle to mobile preview or stacked layouts anytime.
 - **Share links**: links in rendered Markdown on `/share/...` pages open in a new tab with `noopener noreferrer`.

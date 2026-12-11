@@ -244,10 +244,12 @@ Practical rule:
 - Use `pw` when the human wants read-only visitors but restricted editing
 - Use `vpw` when the human wants the content itself hidden from unauthenticated readers
 
-### 2.2 Share URL, Presentation URL, and Public Index
-- If sharing is enabled, successful saves return `shareUrl`
+### 2.2 Share URL, Presentation URL, Book URL, and Public Index
+- If sharing is enabled, successful saves return `shareUrl` using a 6-character CSPRNG short token (`[A-Za-z0-9]{6}`, with backwards compatibility for 22-char and legacy MD5 share links).
+- Non-sealed, non-expiring unprotected Wiki shares show a bottom-left "Edit" link to `/{path}` for collaborative editing; `pw`-protected shares show a lock button that unlocks via `POST /share/:shareId/auth` and navigates to `editUrl`, while Seal and expiring vault shares hide the edit path/button from visitors.
 - Presentation mode is derived from `shareUrl + '/present'`
   - Example: `https://wiki.david888.com/share/abc123/present#/2`
+- Book Mode is derived from `shareUrl + '/book'`
 - `publicIndex: true` requests inclusion in the public root sitemap at `/sitemap.xml`
 - If sharing is disabled, `publicIndex` is effectively meaningless and is forced off by the app
 
@@ -267,7 +269,7 @@ When you need to preserve note appearance, the app uses these values:
 
 - `theme`: one of the bundled themes listed above
 - `width`: `100%`, `960px`, `1200px`, `1440px`
-- `shareFont`: `jetbrains`, `maple`, `fira-code`, `google-sans-code`, `geist-mono`, `source-code-pro`, `intel-one-mono`, `lilex`, `atkinson-hyperlegible-mono`, `atkinson-hyperlegible`, or `anonymous-pro`
+- `shareFont`: `jetbrains`, `maple`, `luciole-mono`, `fira-code`, `google-sans-code`, `geist-mono`, `source-code-pro`, `intel-one-mono`, `lilex`, `atkinson-hyperlegible-mono`, `atkinson-hyperlegible`, or `anonymous-pro`
 - `previewDevice`: `desktop` or `mobile`
 
 If the human did not specify appearance details, the safest defaults are:

@@ -377,6 +377,24 @@ export function isBurnProtected(metadata = {}) {
     )
 }
 
+/** Check whether a share uses any Seal vault mode or expiration timer (excluding visitor edit links). */
+export function isShareVaultRestricted(metadata = {}) {
+    if (!metadata || typeof metadata !== 'object') return false
+    return isBurnProtected(metadata)
+        || metadata.shareMode === 'timelock'
+        || metadata.shareMode === 'deadman'
+        || Boolean(metadata.shareExpiresAt)
+}
+
+/** Check whether the author preview banner should appear for an active Seal or expiring share. */
+export function hasActiveSealOrExpiration(metadata = {}) {
+    if (!metadata || typeof metadata !== 'object') return false
+    return isBurnProtected(metadata)
+        || metadata.shareMode === 'timelock'
+        || (metadata.shareMode === 'deadman' && metadata.deadmanReleased !== true)
+        || Boolean(metadata.shareExpiresAt)
+}
+
 export function isShareExpired(metadata = {}, nowUnix = Math.floor(Date.now() / 1000)) {
     const expiresAt = Number(metadata?.shareExpiresAt)
     return Number.isFinite(expiresAt) && expiresAt > 0 && expiresAt <= nowUnix

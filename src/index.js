@@ -37,6 +37,7 @@ import {
     isShareExpired,
     isShareBurned,
     isBurnProtected,
+    isShareVaultRestricted,
     isShareTimeLocked,
     isShareDeadmanLocked,
     formatShareRemainingTime,
@@ -2460,7 +2461,8 @@ async function renderSharePage(request, presentationMode = false, execution = {}
     const autoToc = tocParam === '1' || tocParam === 'true' || tocParam === 'pinned' || shareReqUrl.searchParams.has('toc')
 
     const isEditProtected = Boolean(metadata.pw || metadata.vpw)
-    const allowShareEdit = !isBurnInterstitial && !isEditProtected
+    const isVaultRestricted = isShareVaultRestricted(metadata)
+    const allowShareEdit = !isBurnInterstitial && !isEditProtected && !isVaultRestricted
     const safeExtBase = isAuthor ? metadata : sanitizePublicNoteMetadata(metadata)
 
     return returnPage('Share', {
@@ -2504,7 +2506,7 @@ async function renderSharePage(request, presentationMode = false, execution = {}
                     twitterCard: 'summary_large_image',
                 },
         },
-        path: (isBurnInterstitial || (isEditProtected && !isAuthor)) ? '' : path,
+        path: (isAuthor || allowShareEdit) ? path : '',
     }, viewDeviceCookie ? { 'Set-Cookie': viewDeviceCookie } : {})
 }
 
@@ -4388,7 +4390,6 @@ async function handleDirectNoteRequest(request, { isHead = false } = {}) {
             )
         }
 
-        const headers = isHead ? undefined : { 'Set-Cookie': await createAuthorCookie(path, metadata?.noteUid || '') }
         return returnPage('Edit', {
             lang,
             title,
@@ -4396,7 +4397,7 @@ async function handleDirectNoteRequest(request, { isHead = false } = {}) {
             ext: { ...pageMetadata, ...blockPageExt, enableR2: getEnableR2(), ...await getEditorPublicationStats(path, metadata) },
             shareId,
             path,
-        }, headers)
+        })
     }
 
     const { valid, role } = await checkAuth(cookie, path, { noteUid: metadata?.noteUid || '' })
@@ -5146,7 +5147,10 @@ router.post('/:path', async request => {
         })
         await recordSpaceActivity(request, path, commitRes.metadata, publish && metadata.share !== true ? 'created' : 'edited')
 
-        const responseHeaders = turnstileSetCookie ? { 'Set-Cookie': turnstileSetCookie } : {}
+        const shouldMintAuthorCookie = !metadata?.noteUid || (valid && role === 'edit')
+        const authorCookie = shouldMintAuthorCookie ? await createAuthorCookie(path, commitRes.noteUid || '') : null
+        const responseCookies = [authorCookie, turnstileSetCookie].filter(Boolean)
+        const responseHeaders = responseCookies.length > 0 ? { 'Set-Cookie': responseCookies } : {}
         return returnJSON(0, null, responseHeaders)
     } catch (error) {
         if (error instanceof StorageConflictError) {

@@ -10,7 +10,7 @@ import { getBaseCss } from '../styles/base.css.js'
 import { getEditorCss } from '../styles/editor.css.js'
 import { getMarkdownCss } from '../styles/markdown.css.js'
 import { AUTOSAVE_IDLE_MS } from '../save_policy.mjs'
-import { resolveAnnotationsEnabled, resolveEditorFormat, isCanvasContent, formatShareRemainingTime, isBurnProtected, safeJsonForInlineScript, formatUtcTimestamp } from '../note_meta.js'
+import { resolveAnnotationsEnabled, resolveEditorFormat, isCanvasContent, formatShareRemainingTime, isBurnProtected, hasActiveSealOrExpiration, safeJsonForInlineScript, formatUtcTimestamp } from '../note_meta.js'
 
 const PUBLIC_ICON_SVG_URL = '/icon.svg'
 const PUBLIC_ICON_PNG_URL = '/icon.png'
@@ -146,10 +146,7 @@ export const HTML = ({ lang = 'zh-TW', title, content = '', ext = {}, tips, isEd
     const ogLocale = lang === 'zh-TW' ? 'zh_TW' : 'en_US'
     const isSharePage = Boolean(shareId && !isEdit)
     const isBurnInterstitial = isSharePage && isBurnProtected(ext) && !ext.isAuthor && !ext.burnUnlocked
-    const hasActiveSealOrExpiration = isBurnProtected(ext)
-        || ext.shareMode === 'timelock'
-        || (ext.shareMode === 'deadman' && ext.deadmanReleased !== true)
-        || Boolean(ext.shareExpiresAt)
+    const showAuthorSealBanner = hasActiveSealOrExpiration(ext)
     const effectiveTitle = isBurnInterstitial
         ? (getLangText(lang).burnRevealTitle || 'Confidential Share • Burn After Reading')
         : title
@@ -459,7 +456,7 @@ ${getShareFontBodyCss()}
                     <div class="layer_3">
                         ${tips ? `<div class="tips">${tips}</div>` : ''}
                         ${ext.sharePath && !isEdit ? `<h1 class="sr-only">${escapeHtml(effectiveTitle || APP_NAME)}</h1>` : ''}
-                        ${isSharePage && ext.isAuthor && hasActiveSealOrExpiration ? `
+                        ${isSharePage && ext.isAuthor && showAuthorSealBanner ? `
                             <div class="share-author-preview-banner">
                                 <span class="author-banner-badge">👑 ${
                                     ext.shareMode === 'timelock'

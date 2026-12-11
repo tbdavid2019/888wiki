@@ -21,8 +21,8 @@ import {
     assertNotesAuthorityReady,
     checkD1Tables,
     computeTitleSummary,
+    generateCircleToken,
     generateNonce,
-    generateShareToken,
     getAccountDb,
     getStorageDb,
     isAccountFeatureEnabled,
@@ -3686,7 +3686,7 @@ export async function createCircle({ env = globalThis, accountId, name, isEnable
     const circleId = generateNonce()
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
-        const publicToken = generateShareToken()
+        const publicToken = generateCircleToken()
         try {
             const res = await accountDb.prepare(`
                 INSERT INTO share_circles (id, account_id, public_token, name, is_enabled, created_at, updated_at)
@@ -3873,7 +3873,7 @@ export async function rotateCircleToken({ env = globalThis, accountId, circleId,
     const now = nowSec(nowUnix)
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
-        const nextToken = generateShareToken()
+        const nextToken = generateCircleToken()
         try {
             const res = await accountDb.prepare(`
                 UPDATE share_circles
@@ -4116,7 +4116,7 @@ export async function loadPublicCircleView({
     nowUnix,
 } = {}) {
     const cleanToken = String(publicToken || '').trim()
-    if (!cleanToken || (!/^[A-Za-z0-9]{6}$/.test(cleanToken) && !/^[A-Za-z0-9_-]{16,128}$/.test(cleanToken))) {
+    if (!cleanToken || !/^[A-Za-z0-9_-]{16,128}$/.test(cleanToken)) {
         return { found: false }
     }
 

@@ -59,12 +59,12 @@ export function buildLlmsTxt(origin = 'https://wiki.david888.com') {
 ## 核心服務與頁面 (Core Services & Pages)
 
 - [Home / Editor](${siteOrigin}/): Main note workspace and editor with custom themes and real-time autosave.
-- [Block Note Editor](${siteOrigin}/new/block): Instantiate a new rich BlockNote document.
-- [Markdown Note Editor](${siteOrigin}/new/markdown): Instantiate a new standard Markdown document.
-- [Canvas](${siteOrigin}/new/canvas): Instantiate a JSON Canvas 1.0 workspace with relationship edges, four-sided handles, resize controls, local draft recovery, and image/file/audio/video resource nodes. Agents may use Canvas for visual relationship maps when a diagram communicates structure more clearly than linear Markdown.
-- [Whiteboard](${siteOrigin}/new/whiteboard): Instantiate an Excalidraw freeform whiteboard workspace for hand-drawn sketches, flowcharts, UI wireframes, and sticky notes. 100% compatible with Obsidian Excalidraw and exportable to PNG/SVG.
-- [Share Vault & Temporal Secrets](${siteOrigin}/): Cryptographic and temporal lifecycle protection featuring 4 vault modes: Standard Expiring, Burn-After-Reading (single-view self-destructing secret), Time-Locked Capsule (sealed until future timestamp), and Dead Man's Switch (heartbeat check-in webhook with author pulse tokens). Includes 10 one-click scenario presets (OTP, Crypto Inheritance, Whistleblower, Product Launch, Birthday Gift, Legal Hold, Scavenger Hunt, Course Content, Emergency Backup, Shared Secret).
-- [Image OCR & Table Reconstruction](${siteOrigin}/new/markdown): Paste or drop an image to choose R2 upload, local PP-OCRv6 text recognition, or server table reconstruction via \`/api/ocr?mode=table\`; local OCR keeps the image on the device and table mode returns clean GFM through \`data.tableMarkdown\`.
+- [Block Note Editor](${siteOrigin}/new/block): Instantiate a new rich BlockNote document with 20 themes and floating AI collaborator (\`Cmd/Ctrl + J\` or \`/ai\`).
+- [Markdown Note Editor](${siteOrigin}/new/markdown): Instantiate a new standard Markdown document with live preview, KaTeX, Mermaid/ECharts, media embeds, and floating AI collaborator (\`Cmd/Ctrl + J\`).
+- [Canvas](${siteOrigin}/new/canvas): Instantiate a JSON Canvas 1.0 workspace with relationship edges, four-sided handles, resize controls, local draft recovery, floating AI diagram collaborator, and image/file/audio/video resource nodes. Agents may use Canvas for visual relationship maps when a diagram communicates structure more clearly than linear Markdown.
+- [Whiteboard](${siteOrigin}/new/whiteboard): Instantiate an Excalidraw freeform whiteboard workspace for hand-drawn sketches, flowcharts, UI wireframes, sticky notes, and floating AI sketch collaborator. 100% compatible with Obsidian Excalidraw and exportable to PNG/SVG.
+- [Share Vault & Temporal Secrets](${siteOrigin}/): Cryptographic and temporal lifecycle protection featuring 4 vault modes: Standard Expiring, Burn-After-Reading (single-view self-destructing secret), Time-Locked Capsule (sealed until future timestamp with IANA timezone selector), and Dead Man's Switch (heartbeat check-in webhook with author pulse tokens). Includes 10 one-click scenario presets (OTP, Crypto Inheritance, Whistleblower, Product Launch, Birthday Gift, Legal Hold, Scavenger Hunt, Course Content, Emergency Backup, Shared Secret).
+- [Image OCR & Table Reconstruction](${siteOrigin}/new/markdown): Paste or drop an image to choose R2 upload, local PP-OCRv6 text recognition, or server table reconstruction via \`/api/ocr?mode=table\`, with persistent \`localStorage\` action preference (\`upload\` / \`ocr\` / \`table\`) and \`Cmd/Ctrl + Shift + P\` quick toggle; local OCR keeps the image on the device and table mode returns clean GFM through \`data.tableMarkdown\`.
 
 ## AI Agent & API Discovery
 
@@ -101,6 +101,10 @@ export function buildLlmsTxt(origin = 'https://wiki.david888.com') {
 
 ## 變更紀錄與更新摘要 (Changelog & Updates)
 
+- **2026-12-10**: Restore 6-character CSPRNG short share URLs (\`/share/<6-char>\`, preserving 22-char and legacy MD5 compatibility), add collaborative bottom-left Edit button on non-sealed, non-expiring \`/share/:shareId\` pages (direct for public notes, password-unlocked via \`POST /share/:shareId/auth\` for \`pw\`-protected notes), restrict author preview banner to active Seal/expiration shares, and remove live ASR dictation while retaining Whisper recording.
+- **2026-12-07**: Add \`localStorage\` paste/drop image action preference (\`upload\` / \`ocr\` / \`table\`) with \`Cmd/Ctrl + Shift + P\` switcher; migrate Tier 1 LLM gateway default to \`llm.glsoft.ai\`.
+- **2026-12-01**: Launch Google Docs-style floating AI collaborator (\`Cmd/Ctrl + J\`) across Markdown, BlockNote, Canvas, and Whiteboard editors; add local \`Luciole Mono\` font (12 preview/reader fonts total) and Seal Time-Lock IANA timezone selector.
+- **2026-11-22**: Add Passkey accounts, My Space (\`/_space\`), Share Circles, and line-anchored share annotations.
 - **2026-09-21**: Release Share Vault & Temporal Secrets: 4 lifecycle modes (Standard Expiring, Burn-After-Reading, Time-Locked Vault, Dead Man's Switch) with 10 scenario quick presets and heartbeat webhook API.
 - **2026-09-18**: Release Whiteboard editor powered by Excalidraw with MCP tools and full JSON persistence; Canvas resource nodes and Book Mode integration.
 - **2026-09-17**: Complete rewrite of Infinite Canvas with Ameliorate architecture.
@@ -126,8 +130,10 @@ export function buildLlmsFullTxt(origin = 'https://wiki.david888.com') {
 
 - **Platform**: Cloudflare Workers + KV + R2 + D1 (SQLite)
 - **Primary Domain**: \`${siteOrigin}\`
-- **Frontend Stack**: Vanilla JS + CSS, React 19 + Mantine (for BlockNote editor), Mermaid.js, ECharts, MathJax
-- **Browser OCR**: Official PaddleOCR.js PP-OCRv6 Chinese text detection and recognition, ONNX Runtime WebGPU-first with WASM fallback; OCR runtime is lazy-loaded on image action.
+- **Frontend Stack**: Vanilla JS + CSS, React 19 + Mantine (BlockNote editor), \`@xyflow/react\` (JSON Canvas v2), \`@excalidraw/excalidraw\` (Whiteboard), Mermaid.js, ECharts, KaTeX
+- **AI Collaborator**: Google Docs-style floating AI collaborator (\`Cmd/Ctrl + J\`) across Markdown, BlockNote, Canvas, and Whiteboard editors with empty-doc generation, optional-instruction formatting, bilingual translation, and conversational preview.
+- **Typography**: 12 reading/preview fonts — 3 local built-in (\`JetBrains Mono\`, \`Maple Mono\`, \`Luciole Mono\`) and 9 on-demand Google Fonts CDN fonts.
+- **Browser OCR**: Official PaddleOCR.js PP-OCRv6 Chinese text detection and recognition, ONNX Runtime WebGPU-first with WASM fallback; OCR runtime is lazy-loaded on image action with \`localStorage\` preference memory (\`upload\` / \`ocr\` / \`table\`).
 - **Server Table OCR**: Image table reconstruction is available through the external \`/api/ocr?mode=table\` service, with \`data.tableMarkdown\` and \`data.tables\` outputs for Markdown or BlockNote insertion.
 - **Backend Stack**: \`itty-router\` on Cloudflare Worker runtime
 - **Data Persistence**:
@@ -153,7 +159,11 @@ export function buildLlmsFullTxt(origin = 'https://wiki.david888.com') {
 - **Read & Edit Note**: \`${siteOrigin}/{slug}\`
   View or edit a note at \`/{slug}\`. Supports passcodes for view-locking (\`vpw\`) and edit-locking (\`pw\`).
 - **Public Share View**: \`${siteOrigin}/share/{shareSlug}\`
-  Clean, read-only public presentation view for shared notes with custom theme and reading progress.
+  Clean, collaborative public presentation view using 6-character CSPRNG alphanumeric short slugs (\`[A-Za-z0-9]{6}\`, backwards-compatible with 22-char and legacy MD5 share links), custom theme, 12 reader fonts, and reading progress. Non-sealed, non-expiring unprotected Wiki shares include a bottom-left Edit link to \`/{slug}\`; \`pw\`-protected non-vault shares prompt for the edit password via \`POST /share/{shareSlug}/auth\`, while Seal and expiring shares omit the edit path/link for visitors. Supports \`Accept: text/markdown\` content negotiation.
+- **2D Presentation Mode**: \`${siteOrigin}/share/{shareSlug}/present\`
+  Slidev-Lite 2.0 2D slide deck view (\`---\` horizontal, \`--\` vertical) with Reveal transitions, procedural motion loops, and \`.pptx\` export.
+- **Dual-Pane Book Mode**: \`${siteOrigin}/share/{shareSlug}/book\`
+  Interactive eBook reader aggregating linked Markdown, Slide, and Canvas chapters from a manifest hub note.
 
 ---
 
@@ -185,9 +195,10 @@ export function buildLlmsFullTxt(origin = 'https://wiki.david888.com') {
 - **Upload Image**: \`POST ${siteOrigin}/api/upload\`
   Uploads an image file to R2 storage and returns the image CDN URL.
 - **Share Vault & Temporal Lifecycle Endpoints**:
-  - Pulse Heartbeat: \`POST ${siteOrigin}/api/shares/{shareId}/pulse?token={pulseToken}\` (resets Dead Man's Switch timer)
+  - Pulse Heartbeat: \`GET\` / \`POST ${siteOrigin}/api/shares/{shareId}/pulse?token={pulseToken}\` (resets Dead Man's Switch timer)
   - Reveal Burn Secret: \`POST ${siteOrigin}/api/shares/{shareId}/reveal\` (atomically claims and destroys single-use secrets)
   - Vault PDF Export: \`GET ${siteOrigin}/share/{shareId}/export.pdf\` (requires \`burn_confirm=true\` for burn shares)
+  - Stateless PDF Export: \`POST ${siteOrigin}/api/pdf/export\` (renders Markdown/HTML directly to vector PDF)
 - **Markdown Utilities (Stateless)**:
   - Render to HTML: \`POST ${siteOrigin}/api/markdown/render\`
   - Parse HTML/URL: \`POST ${siteOrigin}/api/markdown/parse\`
@@ -224,8 +235,9 @@ export function buildLlmsFullTxt(origin = 'https://wiki.david888.com') {
 - **Share Vault Lifecycle Modes**:
   1. \`standard\`: Expiring share with countdown duration (\`shareExpiresIn\`: 10m, 1h, 1d, 7d, 30d, never). Returns 410 Gone when expired.
   2. \`burn\`: Single-use URL with interactive countdown and interstitial confirmation. Atomically destroyed on reveal. Author reads exempt.
-  3. \`timelock\`: Completely sealed until future unlock timestamp (\`shareUnlockIn\`). Content withheld from DOM and API (returns 423 Locked).
+  3. \`timelock\`: Completely sealed until future unlock timestamp (\`shareUnlockIn\` or \`shareUnlockAt\` + \`shareUnlockTimezone\` IANA timezone selector). Content withheld from DOM and API (returns 423 Locked).
   4. \`deadman\`: Dead Man's Switch sealed until author fails to check in via heartbeat webhook (\`sharePulseInterval\`). Automated cron-friendly reset.
+  *(The author preview banner on \`/share/{shareSlug}\` only appears when Seal or an expiration timer is active.)*
 - **10 Quick-Start Scenarios**: One-click presets for OTP, Crypto Inheritance, Whistleblower, Product Launch, Birthday Gift, Legal Hold, Scavenger Hunt, Course Content, Emergency Backup, and Shared Secret.
 
 ---
