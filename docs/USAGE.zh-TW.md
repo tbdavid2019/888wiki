@@ -105,6 +105,18 @@ Seal 視窗提供 10 種情境範本。每個範本會帶入釋出規則，不�
 
 選取範本後請確認模式、日期、瀏覽上限與心跳時間，再建立 Seal。
 
+### 分享編輯與 Seal 隔離邊界
+
+| 筆記情境 | 訪客在 `/share/<6碼>` 看到的行為 | 安全隔離設計 |
+| --- | --- | --- |
+| **一般公開 Wiki**（無密碼、無 Seal、無到期日） | 左下角顯示「**編輯**」按鈕，點擊直接跳轉 `/{path}` 協作編輯。 | 匿名開啟 `GET /{path}` 可自由編輯存檔，但不會被白送 30 天作者憑證（`cn_author_*`）。 |
+| **設編輯密碼 `pw`**（無 Seal／到期日） | 左下角顯示鎖頭「**編輯**」按鈕，輸入 `pw`（`POST /share/:shareId/auth`）驗證後跳轉 `/{path}`。 | 未通過驗證前，HTML 不會輸出筆記 `path` 與 `editUrl`。 |
+| **啟用 Seal 或有效期限**（`burn`、`timelock`、`deadman`、`shareExpiresAt`） | 作者本人看得到預覽與編輯入口；**陌生訪客看不到「編輯」按鈕與 `/{path}`**。 | 避免訪客藉編輯連結進入 `/{path}` 複製即將過期內容或關閉 Seal／到期規則。 |
+
+- **LLM 與 API 無法從 `/share/<6碼>` 反查 `editUrl`：** 只提供 `/share/<id>` 給 LLM 時，`GET /api/:path` 與 MCP `read_note`／`read_canvas`／`read_whiteboard` 皆須先知悉 `path` 才能呼叫；`GET /share/:shareId`（含 `Accept: text/markdown`）與 `POST /api/shares/:shareId/reveal` 對非作者均**不回傳 `note_path`／`path`**，且在鎖定、未揭露或到期時直接回傳 `423`／`403`／`410`（即使猜到 `path` 打 `GET /api/:path` 亦同受阻擋）。
+- **作者憑證發放時機：** `cn_author_*` 僅於首次建立／發布（`!metadata.noteUid`）、變更設定、API 寫入或通過 `edit` 密碼驗證時簽發；單純瀏覽 `GET /:path` 不再發放，防止路人預先取得作者身分以繞過日後才啟用的 Seal 保護。
+- **極高機密建議加設 `vpw`：** 分享網址為 6 碼 CSPRNG 短網址（`[A-Za-z0-9]{6}`），存放助記詞或重要金鑰等極高機密 Seal 筆記時，建議同時設定閱讀密碼（`vpw`）提供雙層防護。
+
 ## 8. 離線繼續寫作
 
 離線工作區會先將草稿存入瀏覽器，再於網路恢復時同步待處理變更。可使用草稿清單與衝突處理功能比較本機和雲端版本，再決定保留方式。長期離線作業時，請定期匯出備份。

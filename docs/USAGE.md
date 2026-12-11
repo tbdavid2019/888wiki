@@ -105,6 +105,18 @@ The Seal dialog includes ten presets. Each one fills in the release rule; it doe
 
 Review the selected mode, date, view limit, and pulse interval before creating the Seal.
 
+### Share Edit & Seal Isolation
+
+| Share scenario | Visitor experience on `/share/<id>` | Isolation & security guarantees |
+| --- | --- | --- |
+| **Standard open wiki** (no password, no Seal, no expiration) | Shows the bottom-left **Edit** button linking directly to `/{path}` for collaborative editing. | Opening `GET /{path}` anonymously allows editing without minting an author cookie (`cn_author_*`). |
+| **Edit-password protected** (`pw` set, no Seal/expiration) | Shows a locked **Edit** button; entering `pw` (`POST /share/:shareId/auth`) navigates to `/{path}`. | `path` and `editUrl` are withheld from HTML until `pw` is verified. |
+| **Seal or expiring share** (`burn`, `timelock`, `deadman`, or `shareExpiresAt`) | Author sees the preview banner/edit controls; **visitors see no Edit button and no `path`**. | Prevents visitors from copying or disabling expiration/Seal rules via the edit page. |
+
+- **No `shareId → path` reverse lookup for LLMs/APIs:** Giving an LLM only `/share/<6-char>` does not expose the edit URL. `GET /api/:path` and MCP `read_note`/`read_canvas`/`read_whiteboard` require knowing `path` beforehand, and `GET /share/:shareId` (`Accept: text/markdown`) plus `POST /api/shares/:shareId/reveal` omit `note_path`/`path` for non-authors (returning `423`/`410`/`403` when locked, expired, or unrevealed).
+- **Author cookie scoping:** `cn_author_*` is only issued on initial note creation/publish (`POST /:path` when `!metadata.noteUid`), setting updates, API writes, or verified `edit`-role auth—never on anonymous `GET /:path`.
+- **High-sensitivity recommendation:** Because public share links use 6-character CSPRNG short tokens (`[A-Za-z0-9]{6}`), always pair highly confidential Seal notes (e.g., seed phrases or credentials) with a View Lock (`vpw`).
+
 ## 8. Keep writing offline
 
 The offline workstation saves drafts to browser storage first and syncs pending changes when the network returns. Use its draft list and conflict choices to compare local and cloud versions before resolving a conflict. Export a backup regularly when working offline for long periods.
