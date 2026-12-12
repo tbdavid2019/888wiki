@@ -2424,7 +2424,7 @@ async function renderSharePage(request, presentationMode = false, execution = {}
 
     let viewCount = null
     let viewDeviceCookie = null
-    if (!isAuthor && !isBurnInterstitial && shouldCountShareView({
+    if (!isBurnInterstitial && shouldCountShareView({
         method: request.method,
         presentationMode,
         embedMode,
@@ -2433,21 +2433,27 @@ async function renderSharePage(request, presentationMode = false, execution = {}
         const statsDb = getNoteStatsDb()
         if (statsDb) {
             try {
-                const { deviceId, isNew } = resolveViewDeviceId(cookie.cn_device)
-                const deviceHash = await hashViewDeviceId(deviceId)
-                const recordedView = await recordUniqueNoteView(statsDb, path, deviceHash, now, {
-                    noteUid: metadata?.noteUid || '',
-                })
-                viewCount = recordedView.viewCount
-
-                if (isNew) {
-                    viewDeviceCookie = Cookies.serialize('cn_device', deviceId, {
-                        path: '/',
-                        maxAge: 365 * 24 * 60 * 60,
-                        httpOnly: true,
-                        secure: true,
-                        sameSite: 'lax',
+                if (isAuthor) {
+                    viewCount = await getNoteViewCount(statsDb, path, {
+                        noteUid: metadata?.noteUid || '',
                     })
+                } else {
+                    const { deviceId, isNew } = resolveViewDeviceId(cookie.cn_device)
+                    const deviceHash = await hashViewDeviceId(deviceId)
+                    const recordedView = await recordUniqueNoteView(statsDb, path, deviceHash, now, {
+                        noteUid: metadata?.noteUid || '',
+                    })
+                    viewCount = recordedView.viewCount
+
+                    if (isNew) {
+                        viewDeviceCookie = Cookies.serialize('cn_device', deviceId, {
+                            path: '/',
+                            maxAge: 365 * 24 * 60 * 60,
+                            httpOnly: true,
+                            secure: true,
+                            sameSite: 'lax',
+                        })
+                    }
                 }
             } catch (error) {
                 console.error('Share view count failed:', error)

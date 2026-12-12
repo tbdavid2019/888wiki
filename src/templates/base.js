@@ -5,7 +5,7 @@
 import { CDN_PREFIX, SUPPORTED_LANG, APP_NAME, DEFAULT_PREVIEW_WIDTH, DARK_PREVIEW_THEMES, ALL_PREVIEW_THEMES, getFlowTrackerScript, getWebtalkConfig } from '../constant.js'
 import { SHARE_FONTS, SHARE_FONT_MAP, DEFAULT_SHARE_FONT, normalizeShareFont, getShareFontMeta, getShareFontBodyCss } from '../font_data.js'
 import { THEMES } from '../theme_data.js'
-import { EDITOR_TOOLBAR, FOOTER, MODAL, AI_EDIT_MODAL, EDITOR_PREFERENCE_MODAL, MATH_FORMAT_MODAL, URL_IMPORT_MODAL, CITE_MODAL, VAULT_PRESETS_MODAL, COMMAND_PALETTE_MODAL, SVG_ICONS } from './common.js'
+import { EDITOR_TOOLBAR, FOOTER, SHARE_META_BAR, MODAL, AI_EDIT_MODAL, EDITOR_PREFERENCE_MODAL, MATH_FORMAT_MODAL, URL_IMPORT_MODAL, CITE_MODAL, VAULT_PRESETS_MODAL, COMMAND_PALETTE_MODAL, SVG_ICONS } from './common.js'
 import { getBaseCss } from '../styles/base.css.js'
 import { getEditorCss } from '../styles/editor.css.js'
 import { getMarkdownCss } from '../styles/markdown.css.js'
@@ -496,6 +496,13 @@ ${getShareFontBodyCss()}
                                 </div>
                             </div>
                         ` : ''}
+                        ${isSharePage && !isBurnInterstitial && !isEmbed && !tips ? SHARE_META_BAR({
+                            lang,
+                            viewCount: ext.viewCount,
+                            updateAt: ext.updateAt,
+                            isAuthor: ext.isAuthor === true,
+                            sharePath: ext.sharePath,
+                        }) : ''}
                         <article style="display:none;" id="bot-accessible-content">${accessibleContent}</article>
                         ${isBurnInterstitial ? '' : (isWhiteboardDocument ? `<div class="editor-pane whiteboard-editor-pane">
                             <div id="whiteboard-editor" class="whiteboard-editor" aria-label="Whiteboard" data-editable="${isEdit}"></div>
@@ -6600,6 +6607,23 @@ ${getShareFontBodyCss()}
                 const offset = formatTimeZoneOffsetLabel(browserTz, dt);
                 el.textContent = formatDateInTimeZone(dt, browserTz, ' ') + (offset ? ' (' + browserTz + ', ' + offset + ')' : '');
             });
+            const shareUpdatedAt = document.getElementById('share-updated-at');
+            if (shareUpdatedAt) {
+                const ts = Number(shareUpdatedAt.getAttribute('data-timestamp'));
+                if (Number.isFinite(ts) && ts > 0) {
+                    const dt = new Date(ts * 1000);
+                    if (!isNaN(dt.getTime())) {
+                        const formatted = formatDateInTimeZone(dt, browserTz, ' ');
+                        if (formatted) {
+                            shareUpdatedAt.textContent = formatted.slice(0, 16);
+                            const offset = formatTimeZoneOffsetLabel(browserTz, dt);
+                            if (offset) {
+                                shareUpdatedAt.title = formatted + ' (' + browserTz + ', ' + offset + ')';
+                            }
+                        }
+                    }
+                }
+            }
         };
         hydrateSealLocalTimes();
 

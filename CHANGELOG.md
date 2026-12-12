@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026-12-13]
+
+- **修復分享頁作者瀏覽統計消失問題，並將瀏覽次數與更新時間移至文章頂部 Meta 列（方案 A）**：
+  - **修復 `isAuthor === true` 時不顯示瀏覽統計**：修正 [src/index.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/index.js) `renderSharePage()`，當作者本人（持有 `cn_author_*`、`edit` auth 或 Admin Session）造訪 `/share/:shareId` 時，改為呼叫 `getNoteViewCount()` 只讀不寫入（維持不重複計數、不灌水且不發放 `cn_device` Cookie），不再讓 `viewCount` 保持 `null`。
+  - **移出擁擠底欄、改為文章頂部極簡 Meta 列**：於 [src/templates/common.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/templates/common.js) 新增 `SHARE_META_BAR()` 元件並從 `FOOTER` 移除 `#share-analytics-hook`；於 [src/templates/base.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/templates/base.js) 在閱讀區上方渲染 `#share-meta-bar`（顯示不重複瀏覽數 `#share-view-count`、本地時區格式化後的更新時間 `#share-updated-at`，以及作者檢視時的 `👑 作者檢視` 徽章）；於 [src/styles/base.css.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/styles/base.css.js) 補齊跨 20 套主題、深／淺模式、TOC 固定抽屜、手機版寬度對齊與列印隱藏樣式。
+  - **測試與文件同步**：更新 [test/share-footer-and-upload.test.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/test/share-footer-and-upload.test.mjs) 與 [test/note-stats-uid.test.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/test/note-stats-uid.test.mjs) 驗證作者與訪客瀏覽計數隔離及頂部 Meta 列渲染，並同步更新 [README.md](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/README.md) 與 [README.zh-TW.md](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/README.zh-TW.md)。
+
 ## [2026-12-11]
 
 - **修復 Code Review P0/P1 安全性與權杖強度問題**：

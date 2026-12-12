@@ -5,10 +5,17 @@
 import dayjs from 'dayjs'
 import { DARK_PREVIEW_THEMES, DEFAULT_PREVIEW_WIDTH, SUPPORTED_LANG, VAULT_QUICK_PRESETS } from '../constant.js'
 import { SHARE_FONTS, DEFAULT_SHARE_FONT, normalizeShareFont, getShareFontMeta } from '../font_data.js'
+import { formatUtcTimestamp } from '../note_meta.js'
 import { EMBED_PROVIDERS } from '../../static/js/media-preview.mjs'
 import { THEMES } from '../theme_data.js'
 
 const getLangText = lang => SUPPORTED_LANG[lang] || SUPPORTED_LANG['en-US']
+const escapeHtml = value => String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
 
 const SECURITY_CONTROLS_RENDER = ({ lang, pw, vpw, suffix = '' }) => {
     const isZh = lang === 'zh-TW'
@@ -722,6 +729,51 @@ const LANGUAGE_SELECTOR_CONTROL = (lang, t) => `
     </div>
 `
 
+export const SHARE_META_BAR = ({ lang = 'zh-TW', viewCount, updateAt, isAuthor = false, sharePath = '' } = {}) => {
+    if (!sharePath) return ''
+    const isZh = lang === 'zh-TW'
+    const safeViewCount = Number.isSafeInteger(viewCount) && viewCount >= 0 ? viewCount : null
+    const formattedViewCount = safeViewCount === null ? '' : new Intl.NumberFormat(lang).format(safeViewCount)
+    const viewCountText = safeViewCount === null
+        ? ''
+        : (isZh ? `${formattedViewCount} 次瀏覽` : `${formattedViewCount} views`)
+    const viewCountTooltip = safeViewCount === null
+        ? ''
+        : (isZh ? `${formattedViewCount} 次不重複裝置瀏覽` : `${formattedViewCount} unique device views`)
+    const updatedSeconds = Number(updateAt)
+    const formattedUpdated = Number.isFinite(updatedSeconds) && updatedSeconds > 0
+        ? formatUtcTimestamp(updatedSeconds)
+        : ''
+    if (safeViewCount === null && !formattedUpdated) return ''
+
+    return `
+    <div id="share-meta-bar" class="share-meta-bar" role="region" aria-label="${escapeHtml(isZh ? '文章資訊' : 'Article metadata')}">
+        <div class="share-meta-bar-inner">
+            <div class="share-meta-bar-items">
+                ${safeViewCount === null ? '' : `
+                    <span id="share-view-count" class="share-view-count share-meta-item" title="${escapeHtml(viewCountTooltip)}" aria-label="${escapeHtml(viewCountText)}">
+                        ${SVG_ICONS.eye}
+                        <span>${escapeHtml(viewCountText)}</span>
+                    </span>
+                `}
+                ${formattedUpdated ? `
+                    <span class="share-meta-item share-meta-updated" title="${escapeHtml(isZh ? '最後更新時間' : 'Last updated')}">
+                        ${safeViewCount !== null ? '<span class="share-meta-dot" aria-hidden="true">·</span>' : ''}
+                        <span>${escapeHtml(isZh ? '更新於' : 'Updated')}</span>
+                        <time id="share-updated-at" class="share-meta-time" datetime="${escapeHtml(String(updatedSeconds))}" data-timestamp="${escapeHtml(String(updatedSeconds))}">${escapeHtml(formattedUpdated)}</time>
+                    </span>
+                ` : ''}
+            </div>
+            ${isAuthor ? `
+                <span class="share-meta-author-badge" title="${escapeHtml(isZh ? '以作者身分檢視（不計入不重複瀏覽數）' : 'Viewing as author (excluded from unique views)')}">
+                    <span aria-hidden="true">👑</span>
+                    <span>${escapeHtml(isZh ? '作者檢視' : 'Author view')}</span>
+                </span>
+            ` : ''}
+        </div>
+    </div>`
+}
+
 export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, updateAt, pw, vpw, mode, share, shareId, path, theme, width, shareFont = DEFAULT_SHARE_FONT, sharePath, noteHistoryEnabled, publicIndex, authPath, autosave, viewCount, annotationsEnabled, accountEnabled = false, editorFormat = 'markdown', shareExpiresAt, shareExpiresIn = 'none', shareBurnAfterReading = false, shareMode = 'standard', shareUnlockIn = '1d', sharePulseInterval = 604800, sharePulseDueAt, sharePulseToken, shareMaxViews = 1 }) => {
     const t = getLangText(lang)
     const effectiveShareMode = (shareBurnAfterReading === true || shareMode === 'burn_after_reading' || shareMode === 'burn') ? 'burn' : (shareMode || 'standard')
@@ -747,11 +799,6 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
         ? (lang === 'zh-TW' ? '匯入內容（轉成 Block）' : 'Import content (Blocks)')
         : (lang === 'zh-TW' ? '匯入內容' : 'Import content')
     const moreToolsTitle = lang === 'zh-TW' ? '顯示更多工具' : 'Show more tools'
-    const safeViewCount = Number.isSafeInteger(viewCount) && viewCount >= 0 ? viewCount : null
-    const formattedViewCount = safeViewCount === null ? '' : new Intl.NumberFormat(lang).format(safeViewCount)
-    const viewCountText = safeViewCount === null
-        ? ''
-        : (lang === 'zh-TW' ? `${formattedViewCount} 次瀏覽` : `${formattedViewCount} views`)
     const getThemeLabel = themeName => {
         const description = THEME_OPTION_LABELS[themeName]?.[lang] || ''
         const baseLabel = description ? `${themeName} · ${description}` : themeName
@@ -1227,16 +1274,6 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
                             <span class="toolbar-button-label">${lang === 'zh-TW' ? '深淺' : 'Theme'}</span>
                         </button>
                         ${WIDTH_DROPDOWN_MENU(lang, effectiveWidth)}
-                        ${sharePath ? `
-                            <div id="share-analytics-hook">
-                                ${safeViewCount === null ? '' : `
-                                    <span id="share-view-count" class="share-view-count" title="${viewCountText}" aria-label="${viewCountText}">
-                                        ${SVG_ICONS.eye}
-                                        <span>${viewCountText}</span>
-                                    </span>
-                                `}
-                            </div>
-                        ` : ''}
                     `}
                 </div>
             </div>

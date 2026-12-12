@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { FOOTER } from '../src/templates/common.js'
+import { FOOTER, SHARE_META_BAR } from '../src/templates/common.js'
 
 const commonTemplateSource = readFileSync(new URL('../src/templates/common.js', import.meta.url), 'utf8')
 const baseCssSource = readFileSync(new URL('../src/styles/base.css.js', import.meta.url), 'utf8')
@@ -38,7 +38,19 @@ test('attachment uploads prefer david888 box and fall back in order', () => {
     assert.match(toolbarSource, /for\s*\(const endpoint of BOX_UPLOAD_ENDPOINTS\)/)
 })
 
-test('share footer displays the D1 view count and omits it when unavailable', () => {
+test('share meta bar displays the D1 view count at the top and omits it when unavailable', () => {
+    const sharedMetaBar = SHARE_META_BAR({
+        lang: 'zh-TW',
+        sharePath: '/share/abc123',
+        viewCount: 42,
+        updateAt: 1765572738,
+        isAuthor: true,
+    })
+    const unavailableMetaBar = SHARE_META_BAR({
+        lang: 'zh-TW',
+        sharePath: '/share/abc123',
+        viewCount: null,
+    })
     const sharedFooter = FOOTER({
         lang: 'zh-TW',
         isEdit: false,
@@ -46,17 +58,14 @@ test('share footer displays the D1 view count and omits it when unavailable', ()
         sharePath: '/share/abc123',
         viewCount: 42,
     })
-    const unavailableFooter = FOOTER({
-        lang: 'zh-TW',
-        isEdit: false,
-        mode: 'md',
-        sharePath: '/share/abc123',
-        viewCount: null,
-    })
 
-    assert.match(sharedFooter, /id="share-view-count"/)
-    assert.match(sharedFooter, /42 次瀏覽/)
-    assert.doesNotMatch(unavailableFooter, /id="share-view-count"/)
+    assert.match(sharedMetaBar, /id="share-meta-bar"/)
+    assert.match(sharedMetaBar, /id="share-view-count"/)
+    assert.match(sharedMetaBar, /42 次瀏覽/)
+    assert.match(sharedMetaBar, /id="share-updated-at"/)
+    assert.match(sharedMetaBar, /class="share-meta-author-badge"/)
+    assert.equal(unavailableMetaBar, '')
+    assert.doesNotMatch(sharedFooter, /id="share-view-count"/)
 })
 
 test('share footer provides recent shares history and groups dark mode toggle inside appearance section', () => {

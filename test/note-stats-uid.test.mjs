@@ -208,6 +208,44 @@ test('SSR share HTML, editor HTML, and MCP get_view_stats all scope views by (pa
         const html2 = await shareRes2.text()
         assert.match(html2, /"viewCount":1/)
 
+        // 1b. Author visit (with cn_author_* cookie from creating/saving) reads viewCount = 1 without incrementing
+        const createAuthorForm = new FormData()
+        createAuthorForm.set('t', '# Author Note')
+        createAuthorForm.set('share', 'true')
+        const createAuthorRes = await worker.fetch(new Request('https://wiki.david888.com/author-stats-note', {
+            method: 'POST',
+            body: createAuthorForm,
+        }), env, ctx)
+        assert.equal(createAuthorRes.status, 200)
+        const authorSetCookie = createAuthorRes.headers.get('set-cookie') || ''
+        const authorCookiePair = authorSetCookie.match(/(cn_author_[^=]+=[^;]+)/)?.[1]
+        assert.ok(authorCookiePair, 'Expected cn_author_* cookie on note creation')
+        const createdNoteRow = db.sqlite.prepare("SELECT metadata FROM notes WHERE path = 'author-stats-note'").get()
+        const createdMeta = JSON.parse(createdNoteRow.metadata)
+        const authorShareToken = createdMeta.shareSlug || createdMeta.shareId
+
+        // One external visitor increments author-stats-note to 1
+        const visitorRes = await worker.fetch(new Request(`https://wiki.david888.com/share/${authorShareToken}`, {
+            headers: { Cookie: `cn_device=${deviceUuid}` },
+        }), env, ctx)
+        assert.equal(visitorRes.status, 200)
+        assert.match(await visitorRes.text(), /"viewCount":1/)
+
+        // Author visits share page with author cookie -> sees viewCount = 1 in top meta bar, count stays 1
+        const authorShareRes = await worker.fetch(new Request(`https://wiki.david888.com/share/${authorShareToken}`, {
+            headers: { Cookie: authorCookiePair },
+        }), env, ctx)
+        assert.equal(authorShareRes.status, 200)
+        assert.equal((authorShareRes.headers.get('set-cookie') || '').includes('cn_device='), false)
+        const authorShareHtml = await authorShareRes.text()
+        assert.match(authorShareHtml, /"viewCount":1/)
+        assert.match(authorShareHtml, /id="share-meta-bar"/)
+        assert.match(authorShareHtml, /id="share-view-count"/)
+        assert.match(authorShareHtml, /1 次瀏覽/)
+        assert.match(authorShareHtml, /class="share-meta-author-badge"/)
+        const authorStatRow = db.sqlite.prepare("SELECT views FROM note_stats_uid WHERE path = 'author-stats-note' AND note_uid = ?").get(createdMeta.noteUid)
+        assert.equal(authorStatRow?.views, 1)
+
         // 2. Editor HTML reflects uid-new viewCount = 1
         const editRes = await worker.fetch(new Request('https://wiki.david888.com/page-one'), env, ctx)
         assert.equal(editRes.status, 200)
