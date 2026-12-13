@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026-12-14]
+
+- **📊 分析追蹤器由 Flow 改為 InsightFlare**：
+  - 全站 `<head>` 追蹤 script 改用 InsightFlare（siteId `5ffb8c8a-8b1a-400e-90d5-b183f249ddbb`），涵蓋筆記編輯頁、分享頁、首頁、管理後台與 PWA 離線頁。
+  - 環境變數由 `SCN_FLOW_TRACKER_URL` 更名為 `SCN_INSIGHTFLARE_TRACKER_URL`（`src/constant.js`、`wrangler.toml`、`wrangler.toml.example`、`package.json`），舊變數不再讀取；設為 `"0"` / `"none"` 仍可停用。正式環境 `wrangler.owner.toml` 若有舊變數，部署前需同步更名，否則會使用新預設值。
+  - 測試改名為 `test/insightflare-tracker.test.mjs` 並更新斷言；中英文 README 同步改為 InsightFlare 流量統計。
+
 ## [2026-12-13]
 
 - **修復分享頁作者瀏覽統計消失問題，並將瀏覽次數與更新時間移至文章頂部 Meta 列（方案 A）**：

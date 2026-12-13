@@ -2,7 +2,7 @@
  * src/templates/base.js
  * HTML wrapper function (base page structure for editor/share pages)
  */
-import { CDN_PREFIX, SUPPORTED_LANG, APP_NAME, DEFAULT_PREVIEW_WIDTH, DARK_PREVIEW_THEMES, ALL_PREVIEW_THEMES, getFlowTrackerScript, getWebtalkConfig } from '../constant.js'
+import { CDN_PREFIX, SUPPORTED_LANG, APP_NAME, DEFAULT_PREVIEW_WIDTH, DARK_PREVIEW_THEMES, ALL_PREVIEW_THEMES, getInsightFlareTrackerScript, getWebtalkConfig } from '../constant.js'
 import { SHARE_FONTS, SHARE_FONT_MAP, DEFAULT_SHARE_FONT, normalizeShareFont, getShareFontMeta, getShareFontBodyCss } from '../font_data.js'
 import { THEMES } from '../theme_data.js'
 import { EDITOR_TOOLBAR, FOOTER, SHARE_META_BAR, MODAL, AI_EDIT_MODAL, EDITOR_PREFERENCE_MODAL, MATH_FORMAT_MODAL, URL_IMPORT_MODAL, CITE_MODAL, VAULT_PRESETS_MODAL, COMMAND_PALETTE_MODAL, SVG_ICONS } from './common.js'
@@ -134,7 +134,7 @@ const EDITOR_PUBLICATION_STATUS = ({ lang, ext = {}, shareId = '', isEdit = true
 }
 
 export const HTML = ({ lang = 'zh-TW', title, content = '', ext = {}, tips, isEdit, showPwPrompt, path, shareId }) => {
-    const flowTrackerScript = ext.flowTrackerScript ?? getFlowTrackerScript()
+    const insightflareTrackerScript = ext.insightflareTrackerScript ?? getInsightFlareTrackerScript()
     const gaMeasurementId = ext.gaMeasurementId ? String(ext.gaMeasurementId).trim() : ''
     const initialShareFont = normalizeShareFont(ext.shareFont)
     const initialShareFontMeta = getShareFontMeta(initialShareFont)
@@ -422,7 +422,7 @@ ${getShareFontBodyCss()}
     <link rel="alternate icon" href="/favicon.ico" type="image/x-icon" />
     <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
     <link rel="apple-touch-icon" href="${PUBLIC_ICON_PNG_URL}" />
-    ${flowTrackerScript}
+    ${insightflareTrackerScript}
     ${gaScript}
     ${ext.turnstileSiteKey ? `<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer onerror="window.__turnstileDegraded = true; window.__turnstileScriptFailed = true;"></script>` : ''}
 </head>

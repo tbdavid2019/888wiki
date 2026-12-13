@@ -34,7 +34,7 @@ function extractBootstrapJson(html, id) {
 function assertNoInlineExecutableScriptsAndNoTrackers(html, label) {
     assert.doesNotMatch(html, /webtalk\.js/i, `${label}: must not include webtalk.js`)
     assert.doesNotMatch(html, /googletagmanager\.com/i, `${label}: must not include GA`)
-    assert.doesNotMatch(html, /flow\.aiurl\.tw/i, `${label}: must not include flow tracker`)
+    assert.doesNotMatch(html, /insightflare\.raspy-salad-a4b7\.workers\.dev/i, `${label}: must not include InsightFlare tracker`)
     assert.match(html, /<meta name="robots" content="noindex, nofollow" \/>/, `${label}: must include noindex, nofollow`)
     assert.match(html, /<meta name="referrer" content="no-referrer" \/>/, `${label}: must include no-referrer`)
 
