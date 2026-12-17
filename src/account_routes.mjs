@@ -21,6 +21,7 @@ import {
     deleteSpaceItem,
     enforceAccountCsrf,
     enforceJsonContentType,
+    enrichSpaceItemsWithAi,
     getTurnstileBootstrapConfig,
     listAccountAnnotations,
     listAccountPasskeys,
@@ -413,12 +414,28 @@ export async function handleAccountRoutes(request, env = globalThis) {
                 accountId: session.account_id,
                 facet: url.searchParams.get('facet') || 'all',
                 format: url.searchParams.get('format') || 'all',
+                tag: url.searchParams.get('tag') || '',
                 q: url.searchParams.get('q') || '',
                 sort: url.searchParams.get('sort') || 'pinned_recent',
                 page: url.searchParams.get('page') || 1,
                 pageSize: url.searchParams.get('pageSize') || 100,
                 cursor: url.searchParams.get('cursor'),
                 limit: url.searchParams.get('limit'),
+            })
+            return jsonSuccess(data)
+        }
+
+        if (pathname === '/api/space/ai-organize') {
+            if (method !== 'POST') return methodNotAllowed(['POST'])
+            enforceAccountCsrf(request, env)
+            enforceJsonContentType(request)
+            const body = await readBoundedJsonBody(request, undefined, { allowEmpty: true })
+            const session = await requireAccountSession(request, env)
+            const data = await enrichSpaceItemsWithAi({
+                env,
+                accountId: session.account_id,
+                limit: body?.limit || 25,
+                useAi: body?.useAi !== false,
             })
             return jsonSuccess(data)
         }

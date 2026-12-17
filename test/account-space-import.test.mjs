@@ -944,3 +944,61 @@ test('bookmarking bumps activity timestamp, Space supports pin/sort/search, and 
     const afterUnpin = await listSpaceItems({ env, accountId, sort: 'pinned_recent' })
     assert.equal(afterUnpin.items[0].pinnedAt, 0)
 })
+
+test('auto-tagging, knowledge associations, and AI organize work without breaking zero-content list rule', async () => {
+    const { accountDb, env } = makeSpaceEnv()
+    const { accountId, cookie } = seedAccountAndSession(accountDb)
+
+    const arch1 = await commitAuthoritativeNoteWrite({
+        path: 'ten-streaming-arch',
+        content: '# Ten-Streaming 五項架構改造：人力組態與人天評估\n\n評估 Agora 與 RLS 擴容架構成本與壓測。',
+        nextMetadata: { share: true, editorFormat: 'markdown' },
+        isNewNote: true,
+        nowUnix: 1000,
+        env,
+    })
+    const arch2 = await commitAuthoritativeNoteWrite({
+        path: 'aws-ses-arch',
+        content: '# AWS SES SMTP 多網域獨立隔離與集中式發信架構指引\n\n說明 IAM、VPC 與 SES 系統架構SOP。',
+        nextMetadata: { share: true, editorFormat: 'markdown' },
+        isNewNote: true,
+        nowUnix: 1500,
+        env,
+    })
+    const winNote = await commitAuthoritativeNoteWrite({
+        path: 'win-ssh-setup',
+        content: '# 開啟遠端ssh\n\n```powershell\nStart-Service sshd\npowercfg /setacvalueindex\n```',
+        nextMetadata: { share: true, editorFormat: 'markdown' },
+        isNewNote: true,
+        nowUnix: 2000,
+        env,
+    })
+
+    // Auto-tags generated right on note commit
+    assert.ok(arch1.metadata.autoTags.includes('系統架構'))
+    assert.ok(arch1.metadata.autoTags.includes('評估報告'))
+    assert.ok(arch2.metadata.autoTags.includes('AWS / 雲端'))
+    assert.ok(winNote.metadata.autoTags.includes('Windows / 維運'))
+
+    await bookmarkNoteToSpace({ env, accountId, shareId: arch1.shareId, nowUnix: 1000 })
+    const bmArch2 = await bookmarkNoteToSpace({ env, accountId, shareId: arch2.shareId, nowUnix: 1500 })
+    await bookmarkNoteToSpace({ env, accountId, shareId: winNote.shareId, nowUnix: 2000 })
+
+    // Bookmarking arch2 discovers arch1 via shared "系統架構" association
+    assert.ok(Array.isArray(bmArch2.relatedItems))
+    assert.ok(bmArch2.relatedItems.some(r => r.shareId === arch1.shareId && r.sharedTags.includes('系統架構')))
+
+    // ListSpaceItems filters by tag accurately
+    const archFiltered = await listSpaceItems({ env, accountId, tag: '系統架構' })
+    assert.equal(archFiltered.items.length, 2)
+
+    // AI organize endpoint runs cleanly (with deterministic fallback in test env)
+    const aiOrgRes = await handleAccountRoutes(req('/api/space/ai-organize', {
+        method: 'POST',
+        cookie,
+        body: { limit: 10, useAi: false },
+    }), env)
+    assert.equal(aiOrgRes.status, 200)
+    const aiOrgJson = await aiOrgRes.json()
+    assert.equal(aiOrgJson.updatedCount, 3)
+})

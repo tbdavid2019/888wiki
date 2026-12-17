@@ -350,6 +350,124 @@ a:hover { text-decoration: underline; }
     color: var(--sp-accent);
     background: color-mix(in srgb, var(--sp-accent) 10%, var(--sp-surface));
 }
+.sp-tag-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--sp-surface-muted);
+    border: 1px solid var(--sp-border);
+}
+.sp-tag-bar-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--sp-muted);
+    margin-right: 4px;
+}
+.sp-tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--sp-border);
+    background: var(--sp-surface);
+    color: var(--sp-text);
+    cursor: pointer;
+}
+.sp-tag-pill:hover { border-color: var(--sp-accent); }
+.sp-tag-pill.is-active { background: var(--sp-accent); color: var(--sp-accent-text); border-color: var(--sp-accent); }
+.sp-item-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+.sp-note-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    border: 1px solid color-mix(in srgb, var(--sp-accent) 28%, var(--sp-border));
+    background: color-mix(in srgb, var(--sp-accent) 8%, var(--sp-surface));
+    color: var(--sp-text);
+    cursor: pointer;
+}
+.sp-note-tag:hover { border-color: var(--sp-accent); }
+.sp-related-drawer {
+    width: 100%;
+    margin-top: 8px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--sp-border);
+    display: grid;
+    gap: 6px;
+}
+.sp-related-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: var(--sp-surface);
+    border: 1px solid var(--sp-border);
+    font-size: 13px;
+}
+.sp-cluster-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+}
+.sp-cluster-card {
+    border: 1px solid var(--sp-border);
+    border-radius: 10px;
+    background: var(--sp-bg);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.sp-cluster-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--sp-border);
+}
+.sp-cluster-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    padding: 5px 0;
+}
+.sp-view-switch {
+    display: inline-flex;
+    border: 1px solid var(--sp-border);
+    border-radius: 8px;
+    overflow: hidden;
+}
+.sp-view-btn {
+    border: none;
+    background: var(--sp-surface);
+    color: var(--sp-muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 11px;
+    cursor: pointer;
+}
+.sp-view-btn.is-active {
+    background: var(--sp-accent);
+    color: var(--sp-accent-text);
+}
 .sp-item-card.is-masked { opacity: 0.88; border-style: dashed; }
 .sp-item-main { flex: 1 1 260px; min-width: 0; }
 .sp-item-title { font-weight: 700; font-size: 15px; margin: 0 0 6px; word-break: break-word; }
@@ -409,6 +527,7 @@ function sanitizeBootstrapSpaceItem(item) {
         itemKey: String(item.itemKey || ''),
         accessLevel,
         facets: Array.isArray(item.facets) ? item.facets : [],
+        autoTags: Array.isArray(item.autoTags) ? item.autoTags : [],
         editorFormat: item.editorFormat || 'markdown',
         titleSummary: String(item.titleSummary || item.title || ''),
         lastActivityAt: Number(item.lastActivityAt || 0),
@@ -512,6 +631,7 @@ export const Space = (data = {}) => {
     <link rel="modulepreload" href="/js/account-space.mjs" />
     <link rel="modulepreload" href="/js/account-auth.mjs" />
     <link rel="modulepreload" href="/js/account-circle-picker.mjs" />
+    <link rel="modulepreload" href="/js/note-taxonomy.mjs" />
     <style>${getAccountSpaceThemeCss()}</style>
     ${turnstileEnabled ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>' : ''}
 </head>
@@ -590,21 +710,26 @@ export const Space = (data = {}) => {
             <div id="space-panel-notes" data-space-panel="notes" class="sp-card">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
                     <div>
-                        <h2 style="margin-bottom:2px;">${isZh ? '跨裝置私人筆記索引' : 'Personal Note Index'}</h2>
-                        <p class="sp-muted" style="margin:0;">${isZh ? '支援跨裝置置頂、關鍵字搜尋、多維排序與一鍵編輯／分享；筆記原本的密碼鎖與 Seal 維持不變。' : 'Pin important notes, search, sort, copy links, and jump straight to edit or view across devices without bypassing passwords or Seals.'}</p>
+                        <h2 style="margin-bottom:2px;">${isZh ? '私人知識與關聯索引' : 'Personal Knowledge & Association Index'}</h2>
+                        <p class="sp-muted" style="margin:0;">${isZh ? '登入時建立、編輯或瀏覽的筆記會自動歸檔並產生主題 Tag 與跨筆記關聯推薦，無需手動輸入分類。' : 'Notes created, edited, bookmarked, or viewed while signed in are auto-tagged and connected with related notes automatically.'}</p>
                     </div>
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                        <button type="button" id="space-ai-organize-btn" class="sp-btn sp-btn-primary">${isZh ? '✨ AI 智慧整理標籤與關聯' : '✨ AI Auto-Tag & Link'}</button>
                         <a href="/" class="sp-btn">${isZh ? '＋ 新增筆記' : '+ New Note'}</a>
-                        <button type="button" id="open-guest-import-btn" class="sp-btn sp-btn-primary">${isZh ? '匯入本機筆記與紀錄' : 'Import Local Notes & URLs'}</button>
+                        <button type="button" id="open-guest-import-btn" class="sp-btn">${isZh ? '匯入紀錄' : 'Import History'}</button>
                     </div>
                 </div>
 
                 <div class="sp-controls-bar">
                     <div class="sp-search-wrap">
-                        <input id="space-search-input" class="sp-input" type="search" placeholder="${isZh ? '搜尋標題或筆記路徑...' : 'Search by title or path...'}" aria-label="${isZh ? '搜尋我的空間筆記' : 'Search notes in My Space'}" />
+                        <input id="space-search-input" class="sp-input" type="search" placeholder="${isZh ? '搜尋標題、#主題標籤或路徑...' : 'Search by title, #tag, or path...'}" aria-label="${isZh ? '搜尋我的空間筆記' : 'Search notes in My Space'}" />
                         <button type="button" id="space-search-clear" class="sp-search-clear" aria-label="${isZh ? '清除搜尋' : 'Clear search'}" hidden>
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                         </button>
+                    </div>
+                    <div class="sp-view-switch" role="group" aria-label="${isZh ? '切換顯示模式' : 'Switch view mode'}">
+                        <button type="button" id="space-view-list-btn" class="sp-view-btn is-active" data-space-view="list">${isZh ? '清單' : 'List'}</button>
+                        <button type="button" id="space-view-clusters-btn" class="sp-view-btn" data-space-view="clusters">${isZh ? '主題關聯圖譜' : 'Topic Clusters'}</button>
                     </div>
                     <div class="sp-sort-wrap">
                         <label for="space-sort-select" class="sp-sort-label">${isZh ? '排序：' : 'Sort:'}</label>
@@ -625,6 +750,7 @@ export const Space = (data = {}) => {
                     <button type="button" class="sp-chip" data-facet="created">${isZh ? '我建立的' : 'Created'}<span class="sp-chip-count" data-facet-count="created"></span></button>
                     <button type="button" class="sp-chip" data-facet="edited">${isZh ? '參與編輯' : 'Edited'}<span class="sp-chip-count" data-facet-count="edited"></span></button>
                     <button type="button" class="sp-chip" data-facet="bookmarked">${isZh ? '我的收藏' : 'Bookmarked'}<span class="sp-chip-count" data-facet-count="bookmarked"></span></button>
+                    <button type="button" class="sp-chip" data-facet="viewed">${isZh ? '我看過的' : 'Viewed'}<span class="sp-chip-count" data-facet-count="viewed"></span></button>
                     <button type="button" class="sp-chip" data-facet="annotated">${isZh ? '參與批註' : 'Annotated'}<span class="sp-chip-count" data-facet-count="annotated"></span></button>
                 </div>
 
@@ -635,6 +761,8 @@ export const Space = (data = {}) => {
                     <button type="button" class="sp-chip" data-format="canvas">Canvas</button>
                     <button type="button" class="sp-chip" data-format="whiteboard">Whiteboard</button>
                 </div>
+
+                <div id="space-auto-tag-bar" class="sp-tag-bar" hidden></div>
 
                 <div id="space-items-list" class="sp-item-list"></div>
                 <div id="space-pagination" class="sp-pagination" hidden>

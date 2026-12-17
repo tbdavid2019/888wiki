@@ -9,6 +9,7 @@
  */
 
 import { extractNoteTitle, isBurnProtected, isShareBurned, isShareExpired } from './note_meta.js'
+import { extractAutoTags } from '../static/js/note-taxonomy.mjs'
 import { getAnnotationDb } from './annotation_data.mjs'
 
 export const ALLOWED_NOTES_DB_BINDINGS = Object.freeze(['NOTES_DB', 'NOTE_HISTORY_DB', 'DB'])
@@ -704,10 +705,17 @@ export async function commitAuthoritativeNoteWrite({
         const prevActiveShare = prevMeta.share === true && !isShareBurned(prevMeta) && !isShareExpired(prevMeta, nowUnix)
         const prevTokenValid = Boolean(prevToken && isCanonicalShareToken(prevToken, path, md5Path))
 
+        const titleSummary = computeTitleSummary(content, nextMetadata)
+        const autoTags = extractAutoTags({
+            content,
+            title: titleSummary,
+            editorFormat: nextMetadata.editorFormat || 'markdown',
+        })
         const committedMeta = {
             ...nextMetadata,
             ...(prevMeta.noteUid && !nextMetadata.noteUid ? { noteUid: prevMeta.noteUid } : {}),
-            titleSummary: computeTitleSummary(content, nextMetadata),
+            titleSummary,
+            autoTags,
         }
 
         if (committedMeta.share === true) {
@@ -791,6 +799,11 @@ export async function commitAuthoritativeNoteWrite({
     const prevActiveShare = prevMeta.share === true && !isShareBurned(prevMeta) && !isShareExpired(prevMeta, nowUnix)
     const wantsShare = nextMetadata.share === true
     const titleSummary = computeTitleSummary(content, nextMetadata)
+    const autoTags = extractAutoTags({
+        content,
+        title: titleSummary,
+        editorFormat: nextMetadata.editorFormat || 'markdown',
+    })
 
     // Determine if previous D1 row had a terminal legacy token not yet in share_token_registry
     let prevD1TerminalToken = null
@@ -834,6 +847,7 @@ export async function commitAuthoritativeNoteWrite({
             metaVersion: nextMetaVersion,
             shareOpNonce: opNonce,
             titleSummary,
+            autoTags,
         }
         delete committedMeta.claimNonce
 

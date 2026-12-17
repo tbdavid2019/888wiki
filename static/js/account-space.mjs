@@ -18,6 +18,7 @@ import {
     updateNickname,
 } from './account-auth.mjs'
 import { openCirclePicker } from './account-circle-picker.mjs'
+import { computeRelatedSpaceItems, extractAutoTags } from './note-taxonomy.mjs'
 import { offlineStore } from './offline-store.mjs'
 
 const SHARE_HISTORY_CREATED_KEY = 'cf-notepad:share-history:created'
@@ -28,7 +29,7 @@ const SPACE_PAGE_SIZE = 100
 const SPACE_SORT_STORAGE_KEY = 'cf-notepad:space-sort'
 const SPACE_DIRTY_STORAGE_KEY = 'cf-notepad:space-dirty-at'
 
-const VALID_FACETS = new Set(['all', 'created', 'edited', 'bookmarked', 'annotated'])
+const VALID_FACETS = new Set(['all', 'created', 'edited', 'bookmarked', 'viewed', 'annotated'])
 const VALID_FORMATS = new Set(['all', 'markdown', 'block', 'canvas', 'whiteboard'])
 const VALID_SORTS = new Set(['pinned_recent', 'recent', 'oldest', 'title_asc', 'title_desc', 'editable', 'format'])
 const VALID_PUBLISH_THEMES = new Set([
@@ -273,10 +274,19 @@ function getSpaceLabels(lang) {
         accessEdit: isZh ? '可編輯' : 'Editable',
         accessOpenWiki: isZh ? 'Wiki 公開編輯' : 'Open Wiki',
         accessShareOnly: isZh ? '唯讀分享' : 'View Only',
+        allTags: isZh ? '全部主題' : 'All Topics',
+        autoTagsLabel: isZh ? '自動主題：' : 'Topics:',
+        relatedToggle: count => isZh ? `🔗 ${count} 篇聯想` : `🔗 ${count} Related`,
+        relatedHeading: isZh ? '知識聯想（相關筆記）' : 'Related Notes',
+        aiOrganizing: isZh ? 'AI 正在分析整理...' : 'AI Organizing...',
+        aiOrganizeDone: (count, usedAi) => isZh
+            ? (usedAi ? `AI 已更新 ${count} 篇筆記的智慧主題標籤與知識關聯！` : `已重新計算並補齊 ${count} 篇筆記的主題標籤與知識關聯！`)
+            : `Updated tags & associations for ${count} note(s).`,
         facetLabels: {
             created: isZh ? '建立' : 'Created',
             edited: isZh ? '編輯' : 'Edited',
             bookmarked: isZh ? '收藏' : 'Saved',
+            viewed: isZh ? '瀏覽' : 'Viewed',
             annotated: isZh ? '批註' : 'Annotated',
         },
         formatLabels: {
@@ -342,6 +352,12 @@ export function initSpaceApp() {
         if (storedSort && VALID_SORTS.has(storedSort)) initialSort = storedSort
     } catch {}
 
+    let initialTag = ''
+    try {
+        const urlTag = new URL(window.location.href).searchParams.get('tag')
+        if (urlTag) initialTag = String(urlTag).trim()
+    } catch {}
+
     const state = {
         lang: bootstrap.lang === 'en-US' ? 'en-US' : 'zh-TW',
         pageTheme: bootstrap.pageTheme || 'claude-canvas',
@@ -356,6 +372,8 @@ export function initSpaceApp() {
         annotations: [],
         facet: 'all',
         format: 'all',
+        tag: initialTag,
+        viewMode: 'list',
         sort: initialSort,
         query: '',
         page: 1,
@@ -523,12 +541,76 @@ export function initSpaceApp() {
         })
     }
 
+    const getResolvedItemTags = item => {
+        if (!item || item.masked) return []
+        if (Array.isArray(item.autoTags) && item.autoTags.length > 0) return item.autoTags
+        return extractAutoTags({
+            title: item.titleSummary || item.title || '',
+            editorFormat: item.editorFormat || 'markdown',
+        })
+    }
+
+    const renderAutoTagBar = () => {
+        const bar = $('space-auto-tag-bar')
+        if (!bar) return
+        const t = getSpaceLabels(state.lang)
+        const pool = Array.isArray(state.allItemsCache) ? state.allItemsCache : state.items
+        const counts = new Map()
+        for (const item of pool) {
+            for (const tag of getResolvedItemTags(item)) {
+                counts.set(tag, (counts.get(tag) || 0) + 1)
+            }
+        }
+        const sortedTags = Array.from(counts.entries())
+            .sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0], 'zh-Hant'))
+            .slice(0, 14)
+
+        if (sortedTags.length === 0) {
+            bar.hidden = true
+            bar.innerHTML = ''
+            return
+        }
+
+        bar.hidden = false
+        bar.innerHTML = ''
+        const label = document.createElement('span')
+        label.className = 'sp-tag-bar-label'
+        label.textContent = t.autoTagsLabel
+        bar.appendChild(label)
+
+        const allBtn = document.createElement('button')
+        allBtn.type = 'button'
+        allBtn.className = `sp-tag-pill${!state.tag ? ' is-active' : ''}`
+        allBtn.textContent = t.allTags
+        allBtn.addEventListener('click', () => {
+            state.tag = ''
+            state.page = 1
+            loadSpaceItems().catch(() => {})
+        })
+        bar.appendChild(allBtn)
+
+        for (const [tag, count] of sortedTags) {
+            const btn = document.createElement('button')
+            btn.type = 'button'
+            const isActive = state.tag.toLowerCase() === tag.toLowerCase()
+            btn.className = `sp-tag-pill${isActive ? ' is-active' : ''}`
+            btn.textContent = `# ${tag} (${count})`
+            btn.addEventListener('click', () => {
+                state.tag = isActive ? '' : tag
+                state.page = 1
+                loadSpaceItems().catch(() => {})
+            })
+            bar.appendChild(btn)
+        }
+    }
+
     const applyClientFilterAndRender = () => {
         if (!Array.isArray(state.allItemsCache)) return false
         const cleanQuery = String(state.query || '').trim().toLowerCase()
+        const cleanTag = String(state.tag || '').trim().toLowerCase()
         const filtered = state.allItemsCache.filter(item => {
             if (item.masked) {
-                return state.facet === 'all' && state.format === 'all' && !cleanQuery
+                return state.facet === 'all' && state.format === 'all' && !cleanQuery && !cleanTag
             }
             if (state.facet !== 'all' && !(Array.isArray(item.facets) && item.facets.includes(state.facet))) {
                 return false
@@ -536,8 +618,12 @@ export function initSpaceApp() {
             if (state.format !== 'all' && (item.editorFormat || 'markdown') !== state.format) {
                 return false
             }
+            const itemTags = getResolvedItemTags(item)
+            if (cleanTag && !itemTags.some(tag => tag.toLowerCase() === cleanTag)) {
+                return false
+            }
             if (cleanQuery) {
-                const haystack = `${item.titleSummary || ''} ${item.title || ''} ${item.notePath || ''} ${item.shareId || ''}`.toLowerCase()
+                const haystack = `${item.titleSummary || ''} ${item.title || ''} ${item.notePath || ''} ${item.shareId || ''} ${itemTags.join(' ')}`.toLowerCase()
                 if (!haystack.includes(cleanQuery)) return false
             }
             return true
@@ -554,6 +640,56 @@ export function initSpaceApp() {
         return true
     }
 
+    const renderSpaceClusters = (listEl, t) => {
+        const clusters = new Map()
+        for (const item of state.items) {
+            if (item.masked) continue
+            const tags = getResolvedItemTags(item)
+            const primaryTag = tags[0] || (state.lang !== 'en-US' ? '未分類筆記' : 'General')
+            if (!clusters.has(primaryTag)) clusters.set(primaryTag, [])
+            clusters.get(primaryTag).push({ item, tags })
+        }
+        const grid = document.createElement('div')
+        grid.className = 'sp-cluster-grid'
+        const entries = Array.from(clusters.entries()).sort((a, b) => b[1].length - a[1].length)
+        for (const [clusterTag, entriesList] of entries) {
+            const card = document.createElement('section')
+            card.className = 'sp-cluster-card'
+            const head = document.createElement('div')
+            head.className = 'sp-cluster-head'
+            const heading = document.createElement('strong')
+            heading.textContent = `# ${clusterTag}`
+            const countBadge = document.createElement('span')
+            countBadge.className = 'sp-badge sp-badge-accent'
+            countBadge.textContent = String(entriesList.length)
+            head.append(heading, countBadge)
+            card.appendChild(head)
+
+            for (const { item } of entriesList) {
+                const row = document.createElement('div')
+                row.className = 'sp-cluster-item'
+                const link = document.createElement('a')
+                link.textContent = item.titleSummary || item.notePath || item.shareId || 'Untitled'
+                link.href = (item.accessLevel === 'edit' && item.notePath)
+                    ? `/${encodeURIComponent(item.notePath)}`
+                    : (item.openWikiEditable && item.shareId ? `/share/${encodeURIComponent(item.shareId)}/edit` : `/share/${encodeURIComponent(item.shareId || '')}`)
+                link.style.minWidth = '0'
+                link.style.overflow = 'hidden'
+                link.style.textOverflow = 'ellipsis'
+                link.style.whiteSpace = 'nowrap'
+                const timeSpan = document.createElement('span')
+                timeSpan.className = 'sp-muted'
+                timeSpan.style.fontSize = '11px'
+                timeSpan.style.whiteSpace = 'nowrap'
+                timeSpan.textContent = formatCompactDate(item.lastActivityAt)
+                row.append(link, timeSpan)
+                card.appendChild(row)
+            }
+            grid.appendChild(card)
+        }
+        listEl.appendChild(grid)
+    }
+
     const renderSpaceItems = () => {
         const listEl = $('space-items-list')
         const paginationEl = $('space-pagination')
@@ -563,10 +699,11 @@ export function initSpaceApp() {
         if (!listEl) return
         const t = getSpaceLabels(state.lang)
         updateFacetCounts()
+        renderAutoTagBar()
         listEl.innerHTML = ''
 
         if (!state.items.length) {
-            if (state.facet === 'all' && state.format === 'all' && !String(state.query || '').trim()) {
+            if (state.facet === 'all' && state.format === 'all' && !state.tag && !String(state.query || '').trim()) {
                 const emptyBox = document.createElement('div')
                 emptyBox.className = 'sp-item-card'
                 emptyBox.style.flexDirection = 'column'
@@ -615,7 +752,10 @@ export function initSpaceApp() {
                 empty.textContent = t.emptyItems
                 listEl.appendChild(empty)
             }
+        } else if (state.viewMode === 'clusters') {
+            renderSpaceClusters(listEl, t)
         } else {
+            const associationPool = Array.isArray(state.allItemsCache) ? state.allItemsCache : state.items
             for (const item of state.items) {
                 const isPinned = Number(item.pinnedAt || 0) > 0
                 const card = document.createElement('article')
@@ -708,10 +848,70 @@ export function initSpaceApp() {
 
                 main.append(title, meta)
 
+                const itemTags = !item.masked ? getResolvedItemTags(item) : []
+                if (itemTags.length > 0) {
+                    const tagRow = document.createElement('div')
+                    tagRow.className = 'sp-item-tags'
+                    for (const tag of itemTags) {
+                        const tagBtn = document.createElement('button')
+                        tagBtn.type = 'button'
+                        tagBtn.className = 'sp-note-tag'
+                        tagBtn.textContent = `# ${tag}`
+                        tagBtn.addEventListener('click', () => {
+                            state.tag = state.tag.toLowerCase() === tag.toLowerCase() ? '' : tag
+                            state.page = 1
+                            loadSpaceItems().catch(() => {})
+                        })
+                        tagRow.appendChild(tagBtn)
+                    }
+                    main.appendChild(tagRow)
+                }
+
+                const relatedMatches = (!item.masked && !item.stale)
+                    ? computeRelatedSpaceItems(item, associationPool, { limit: 4 })
+                    : []
+                let relatedDrawer = null
+
                 const actions = document.createElement('div')
                 actions.className = 'sp-item-actions'
 
                 if (!item.masked && !item.stale) {
+                    if (relatedMatches.length > 0) {
+                        const relBtn = document.createElement('button')
+                        relBtn.type = 'button'
+                        relBtn.className = 'sp-btn sp-btn-sm'
+                        relBtn.textContent = t.relatedToggle(relatedMatches.length)
+                        relBtn.addEventListener('click', () => {
+                            if (relatedDrawer) {
+                                relatedDrawer.hidden = !relatedDrawer.hidden
+                            }
+                        })
+                        actions.appendChild(relBtn)
+
+                        relatedDrawer = document.createElement('div')
+                        relatedDrawer.className = 'sp-related-drawer'
+                        relatedDrawer.hidden = true
+                        const relHeading = document.createElement('strong')
+                        relHeading.style.fontSize = '12px'
+                        relHeading.textContent = t.relatedHeading
+                        relatedDrawer.appendChild(relHeading)
+                        for (const rel of relatedMatches) {
+                            const rRow = document.createElement('div')
+                            rRow.className = 'sp-related-row'
+                            const rLink = document.createElement('a')
+                            rLink.textContent = rel.item.titleSummary || rel.item.notePath || rel.item.shareId || 'Note'
+                            rLink.href = (rel.item.accessLevel === 'edit' && rel.item.notePath)
+                                ? `/${encodeURIComponent(rel.item.notePath)}`
+                                : (rel.item.openWikiEditable && rel.item.shareId ? `/share/${encodeURIComponent(rel.item.shareId)}/edit` : `/share/${encodeURIComponent(rel.item.shareId || '')}`)
+                            const rMeta = document.createElement('span')
+                            rMeta.className = 'sp-muted'
+                            rMeta.style.fontSize = '12px'
+                            const reasons = [...(rel.sharedTags || []), ...(rel.sharedKeywords || [])].slice(0, 3)
+                            rMeta.textContent = reasons.join(' · ')
+                            rRow.append(rLink, rMeta)
+                            relatedDrawer.appendChild(rRow)
+                        }
+                    }
                     const pinBtn = document.createElement('button')
                     pinBtn.type = 'button'
                     pinBtn.className = `sp-btn sp-btn-sm sp-pin-btn${isPinned ? ' is-pinned' : ''}`
@@ -820,6 +1020,7 @@ export function initSpaceApp() {
                 actions.appendChild(removeBtn)
 
                 card.append(main, actions)
+                if (relatedDrawer) card.appendChild(relatedDrawer)
                 listEl.appendChild(card)
             }
         }
@@ -1344,6 +1545,7 @@ export function initSpaceApp() {
             const params = new URLSearchParams()
             if (state.facet && state.facet !== 'all') params.set('facet', state.facet)
             if (state.format && state.format !== 'all') params.set('format', state.format)
+            if (state.tag) params.set('tag', state.tag)
             if (state.sort && state.sort !== 'pinned_recent') params.set('sort', state.sort)
             if (String(state.query || '').trim()) params.set('q', String(state.query || '').trim())
             params.set('page', String(state.page))
@@ -1354,11 +1556,12 @@ export function initSpaceApp() {
             if (
                 state.facet === 'all'
                 && state.format === 'all'
+                && !state.tag
                 && !String(state.query || '').trim()
                 && fetchedPagination.total <= fetchedItems.length
             ) {
                 state.allItemsCache = [...fetchedItems]
-            } else if (forceNetwork && (state.facet !== 'all' || state.format !== 'all' || String(state.query || '').trim())) {
+            } else if (forceNetwork && (state.facet !== 'all' || state.format !== 'all' || state.tag || String(state.query || '').trim())) {
                 state.allItemsCache = null
             }
             state.items = fetchedItems
@@ -1428,6 +1631,41 @@ export function initSpaceApp() {
         btn.addEventListener('click', () => {
             switchSpaceTab(btn.getAttribute('data-space-tab'))
         })
+    })
+
+    // View Switch (List vs Topic Clusters) & AI Organize
+    document.querySelectorAll('[data-space-view]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const nextView = btn.getAttribute('data-space-view') || 'list'
+            state.viewMode = nextView === 'clusters' ? 'clusters' : 'list'
+            document.querySelectorAll('[data-space-view]').forEach(b => b.classList.toggle('is-active', b === btn))
+            renderSpaceItems()
+        })
+    })
+    $('space-ai-organize-btn')?.addEventListener('click', async () => {
+        const t = getSpaceLabels(state.lang)
+        const btn = $('space-ai-organize-btn')
+        const prevText = btn?.textContent || ''
+        if (btn) {
+            btn.disabled = true
+            btn.textContent = t.aiOrganizing
+        }
+        try {
+            const res = await accountFetch('/api/space/ai-organize', {
+                method: 'POST',
+                body: { limit: 30, useAi: true },
+            })
+            state.allItemsCache = null
+            await loadSpaceItems({ forceNetwork: true })
+            setStatus(t.aiOrganizeDone(Number(res?.updatedCount || 0), Boolean(res?.usedAi)), 'success')
+        } catch (err) {
+            setStatus(err?.message || 'AI organize failed.', 'error')
+        } finally {
+            if (btn) {
+                btn.disabled = false
+                btn.textContent = prevText
+            }
+        }
     })
 
     // Search & Sort controls
@@ -1927,8 +2165,10 @@ export function initSpaceApp() {
     // Initial render
     renderAuthVisibility()
     if (state.authenticated) {
-        if (state.sort !== 'pinned_recent' && Array.isArray(state.allItemsCache)) {
+        if ((state.sort !== 'pinned_recent' || state.tag) && Array.isArray(state.allItemsCache)) {
             applyClientFilterAndRender()
+        } else if (state.tag) {
+            loadSpaceItems({ forceNetwork: true }).catch(() => {})
         } else {
             renderSpaceItems()
         }

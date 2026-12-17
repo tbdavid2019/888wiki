@@ -2400,6 +2400,37 @@ async function renderSharePage(request, presentationMode = false, execution = {}
     const isVaultRestricted = isShareVaultRestricted(metadata)
     const allowShareEdit = !isBurnInterstitial && !isEditProtected && !isVaultRestricted
 
+    // Auto-index viewed public notes for signed-in Passkey users in background (zero latency impact, zero typing)
+    if (
+        request.method === 'GET'
+        && !embedMode
+        && !requestAcceptsMarkdown(request)
+        && !isBurnInterstitial
+        && !metadata.vpw
+        && !isVaultRestricted
+        && metadata.share === true
+        && metadata.noteUid
+        && cookie?.cn_account_session
+        && typeof execution?.waitUntil === 'function'
+    ) {
+        execution.waitUntil(
+            resolveAccountSession(request).then(async session => {
+                if (!session?.account_id) return
+                const effectiveTitle = metadata.titleSummary || extractNoteTitle(value, metadata?.title, '')
+                const effectiveFormat = resolveEditorFormat(metadata, value) || 'markdown'
+                await upsertSpaceActivity({
+                    accountId: session.account_id,
+                    notePath: path,
+                    noteUid: metadata.noteUid,
+                    editorFormat: effectiveFormat,
+                    titleSummary: effectiveTitle,
+                    accessLevel: isAuthor ? 'edit' : 'share_only',
+                    facet: 'viewed',
+                })
+            }).catch(() => {})
+        )
+    }
+
     const acceptsMarkdown = requestAcceptsMarkdown(request)
     if (acceptsMarkdown) {
         if (isShareTimeLocked(metadata, now) && !isAuthor) {

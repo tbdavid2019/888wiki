@@ -1,6 +1,6 @@
 /**
  * static/js/account-circle-picker.mjs
- * Reusable Private-First Bookmark & Share Circle Picker modal.
+ * Reusable Zero-Typing Bookmark, Auto-Tagging, Knowledge Association & Share Circle Picker modal.
  * Always saves to private /_space first; public Share Circles are unchecked opt-in only.
  */
 import { accountFetch, AccountApiError } from './account-auth.mjs'
@@ -11,6 +11,7 @@ const MODAL_ID = 'cf-circle-picker-modal'
 const CHECK_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>'
 const CLOSE_ICON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>'
 const EXTERNAL_ICON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>'
+const LINK_ICON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>'
 
 function ensurePickerStyles() {
     if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return
@@ -30,7 +31,7 @@ function ensurePickerStyles() {
 }
 #${MODAL_ID}[hidden] { display: none !important; }
 #${MODAL_ID} .cp-dialog {
-    width: min(460px, 100%);
+    width: min(490px, 100%);
     max-height: calc(100dvh - 32px);
     overflow-y: auto;
     border-radius: 14px;
@@ -80,7 +81,7 @@ function ensurePickerStyles() {
     border-radius: 10px;
     border: 1px solid rgba(34, 197, 94, 0.42);
     background: rgba(34, 197, 94, 0.1);
-    margin-bottom: 16px;
+    margin-bottom: 12px;
 }
 #${MODAL_ID} .cp-saved-left {
     display: flex;
@@ -108,7 +109,7 @@ body.dark-mode #${MODAL_ID} .cp-saved-icon,
 #${MODAL_ID} .cp-saved-copy {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     min-width: 0;
 }
 #${MODAL_ID} .cp-saved-title {
@@ -123,6 +124,27 @@ body.dark-mode #${MODAL_ID} .cp-saved-icon,
     font-size: 12px;
     opacity: 0.8;
     line-height: 1.4;
+}
+#${MODAL_ID} .cp-tags-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+#${MODAL_ID} .cp-tag-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--modal-border, var(--sp-border, #d1d5db));
+    background: var(--modal-surface, var(--sp-surface-muted, rgba(128, 128, 128, 0.1)));
+    text-decoration: none;
+    color: inherit;
+}
+#${MODAL_ID} .cp-tag-chip:hover {
+    border-color: var(--toolbar-accent, var(--sp-accent, #c8654b));
 }
 #${MODAL_ID} .cp-space-link {
     display: inline-flex;
@@ -143,33 +165,59 @@ body.dark-mode #${MODAL_ID} .cp-saved-icon,
     border-color: var(--toolbar-accent, var(--sp-accent, #c8654b));
 }
 #${MODAL_ID} .cp-section {
-    padding-top: 14px;
+    padding-top: 12px;
+    margin-top: 12px;
     border-top: 1px solid var(--modal-border, var(--sp-border, rgba(128, 128, 128, 0.22)));
 }
-#${MODAL_ID} .cp-section-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 4px;
-}
 #${MODAL_ID} .cp-section-title {
-    margin: 0;
-    font-size: 13px;
+    margin: 0 0 6px;
+    font-size: 12.5px;
     font-weight: 700;
+    opacity: 0.88;
 }
 #${MODAL_ID} .cp-section-desc {
-    margin: 0 0 12px;
-    font-size: 12.5px;
+    margin: 0 0 10px;
+    font-size: 12px;
     line-height: 1.5;
-    opacity: 0.78;
+    opacity: 0.76;
+}
+#${MODAL_ID} .cp-related-list {
+    display: grid;
+    gap: 6px;
+}
+#${MODAL_ID} .cp-related-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--modal-border, var(--sp-border, rgba(128, 128, 128, 0.25)));
+    background: var(--modal-surface, var(--sp-surface-muted, rgba(128, 128, 128, 0.08)));
+    text-decoration: none;
+    color: inherit;
+    font-size: 13px;
+}
+#${MODAL_ID} .cp-related-row:hover {
+    border-color: var(--toolbar-accent, var(--sp-accent, #c8654b));
+}
+#${MODAL_ID} .cp-related-reason {
+    font-size: 11.5px;
+    opacity: 0.72;
+    white-space: nowrap;
+}
+#${MODAL_ID} .cp-quick-suggest-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
 }
 #${MODAL_ID} .cp-banner {
     padding: 10px 12px;
     border-radius: 9px;
     font-size: 13px;
     line-height: 1.5;
-    margin-bottom: 12px;
+    margin: 10px 0;
     border: 1px solid var(--modal-border, var(--sp-border, #d1d5db));
     background: var(--modal-surface, var(--sp-surface-muted, #f3f4f6));
 }
@@ -230,7 +278,7 @@ body.dark-mode #${MODAL_ID} .cp-saved-icon,
     display: flex;
     gap: 8px;
     align-items: center;
-    margin: 4px 0 10px;
+    margin: 8px 0 4px;
 }
 #${MODAL_ID} .cp-input {
     flex: 1;
@@ -244,21 +292,19 @@ body.dark-mode #${MODAL_ID} .cp-saved-icon,
     font: inherit;
     font-size: 13px;
 }
-#${MODAL_ID} .cp-input:focus {
-    outline: 2px solid var(--toolbar-accent, var(--sp-accent, #c8654b));
-    outline-offset: 1px;
-}
 #${MODAL_ID} .cp-inline-toggle {
     background: none;
     border: none;
     padding: 2px 0;
     color: var(--toolbar-accent, var(--sp-accent, #c8654b));
     font: inherit;
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
+    opacity: 0.85;
 }
 #${MODAL_ID} .cp-inline-toggle:hover {
+    opacity: 1;
     text-decoration: underline;
 }
 #${MODAL_ID} .cp-actions {
@@ -351,30 +397,32 @@ function getTexts(lang) {
     const isZh = lang !== 'en-US'
     return {
         isZh,
-        title: isZh ? '收藏筆記' : 'Save Note',
+        title: isZh ? '已收藏並自動整理' : 'Saved & Auto-Tagged',
         close: isZh ? '關閉' : 'Close',
-        loading: isZh ? '正在收藏至我的空間...' : 'Saving to My Space...',
-        signInDesc: isZh ? '登入 Passkey 帳號後，即可將筆記跨裝置私密收藏至「我的空間」，並可選擇整理成分享圈。' : 'Sign in with Passkey to bookmark notes privately across devices and organize them into Share Circles.',
+        loading: isZh ? '正在收藏並萃取主題標籤與關聯...' : 'Saving and indexing tags & related notes...',
+        signInDesc: isZh ? '登入 Passkey 帳號後，所有瀏覽／編輯過的筆記都會自動收錄至「我的空間」，並自動產生主題標籤與關聯筆記。' : 'Sign in with Passkey to automatically index, auto-tag, and connect related notes across devices.',
         goToSpaceSignIn: isZh ? '前往我的空間登入' : 'Sign in at My Space',
         openMySpace: isZh ? '前往我的空間' : 'Open My Space',
-        viewSaved: isZh ? '查看收藏' : 'View Space',
+        viewSaved: isZh ? '查看我的空間' : 'View Space',
         disabledDesc: isZh ? '此部署目前未啟用帳號功能（純 KV 模式）。' : 'Passkey accounts are disabled in this deployment.',
-        savedSub: isZh ? '已私密收藏至我的空間（僅自己可見）' : 'Saved privately to My Space (only visible to you)',
+        savedSub: isZh ? '已私密收錄至我的空間（免打字自動歸檔）' : 'Saved privately to My Space with auto-tags',
         untitledNote: isZh ? '目前筆記' : 'Current Note',
-        circlesHeading: isZh ? '同時整理進分享圈（選填）' : 'Also add to a Share Circle (optional)',
-        circlesDesc: isZh ? '分享圈可將多篇公開筆記彙整成一個專屬精選集連結；未勾選時維持私密。' : 'Share Circles bundle selected public notes into one shareable collection link. Leave unchecked to keep private.',
-        createPlaceholder: isZh ? '輸入新分享圈名稱（如：技術筆記）' : 'New circle name (e.g. Architecture Notes)',
+        relatedHeading: isZh ? '知識聯想（空間內相關筆記）' : 'Related Notes in Your Space',
+        circlesHeading: isZh ? '公開分享圈（選填 · 預設維持私密）' : 'Share Circles (Optional · Private by Default)',
+        circlesDesc: isZh ? '可一鍵收入主題分享圈集結成精選集；不點選則僅自己可見。' : 'Bundle into a shareable collection in one click, or leave unselected to keep private.',
+        quickCreateTagCircle: tag => isZh ? `＋ 一鍵建立「${tag}」分享圈並收入` : `+ 1-Click Create & Add to "${tag}"`,
+        createPlaceholder: isZh ? '自訂分享圈名稱' : 'Custom circle name',
         createAndAdd: isZh ? '建立並加入' : 'Create & Add',
         creating: isZh ? '建立中...' : 'Creating...',
-        newCircleToggle: isZh ? '+ 新增分享圈' : '+ New Share Circle',
+        customCircleToggle: isZh ? '+ 自訂其他分享圈名稱...' : '+ Custom circle name...',
         onLabel: isZh ? '公開' : 'ON',
         offLabel: isZh ? '未公開' : 'OFF',
         addSelected: isZh ? '加入選取的分享圈' : 'Add to Selected',
         adding: isZh ? '加入中...' : 'Adding...',
         done: isZh ? '完成' : 'Done',
-        legacyIneligible: isZh ? '此筆記已私密收藏至 /_space，但無法加入公開分享圈（僅新版 CSPRNG 且未設閱讀鎖/封印/焚毀的公開分享可加入分享圈）。' : 'Saved privately to /_space, but ineligible for public Share Circles (requires a live public CSPRNG share without vpw/Seal/burn).',
-        addedSuccess: count => isZh ? `已加入 ${count} 個分享圈，可於「我的空間」管理公開連結。` : `Added to ${count} Share Circle(s). Manage links in My Space.`,
-        createdAndAdded: name => isZh ? `已建立分享圈「${name}」並加入此筆記（預設未公開，可至我的空間開啟分享連結）。` : `Created circle "${name}" and added this note (private until enabled in My Space).`,
+        legacyIneligible: isZh ? '此筆記已私密收藏至 /_space，但無法加入公開分享圈（僅新版公開分享可加入）。' : 'Saved privately to /_space, but ineligible for public Share Circles.',
+        addedSuccess: count => isZh ? `已加入 ${count} 個分享圈。` : `Added to ${count} Share Circle(s).`,
+        createdAndAdded: name => isZh ? `已一鍵建立「${name}」分享圈並收入此筆記。` : `Created "${name}" circle and added this note.`,
         selectCirclePrompt: isZh ? '請先勾選至少一個分享圈，或直接點擊「完成」。' : 'Check at least one Share Circle, or click Done.',
         emptyCircleName: isZh ? '請輸入分享圈名稱。' : 'Please enter a circle name.',
     }
@@ -432,9 +480,7 @@ export async function openCirclePicker(options = {}) {
     modal.setAttribute('aria-hidden', 'false')
 
     const onKeyDown = event => {
-        if (event.key === 'Escape') {
-            cleanup()
-        }
+        if (event.key === 'Escape') cleanup()
     }
     const onBackdropClick = event => {
         if (event.target === modal) cleanup()
@@ -482,6 +528,9 @@ export async function openCirclePicker(options = {}) {
         }
 
         let spaceItem = options.spaceItem || null
+        let autoTags = Array.isArray(spaceItem?.autoTags) ? spaceItem.autoTags : []
+        let relatedItems = []
+
         if (!options.skipAutoBookmark || !spaceItem?.itemKey) {
             const bookmarkRes = await bookmarkToPrivateSpace({
                 shareId: options.shareId,
@@ -491,6 +540,8 @@ export async function openCirclePicker(options = {}) {
                 titleSummary: options.titleSummary,
             })
             spaceItem = bookmarkRes?.item || bookmarkRes
+            autoTags = Array.isArray(bookmarkRes?.autoTags) ? bookmarkRes.autoTags : (Array.isArray(spaceItem?.autoTags) ? spaceItem.autoTags : [])
+            relatedItems = Array.isArray(bookmarkRes?.relatedItems) ? bookmarkRes.relatedItems : []
         }
 
         if (typeof window !== 'undefined') {
@@ -517,7 +568,7 @@ export async function openCirclePicker(options = {}) {
         const circlesRes = await listUserCircles()
         const circles = Array.isArray(circlesRes?.circles) ? circlesRes.circles : (Array.isArray(circlesRes) ? circlesRes : [])
 
-        // Replace loading banner with a clean saved-note confirmation strip
+        // 1. Saved confirmation strip (title ALWAYS synced with Space titleSummary)
         const noteLabel = String(spaceItem?.titleSummary || options.titleSummary || '').trim() || t.untitledNote
         const savedStrip = document.createElement('div')
         savedStrip.className = 'cp-saved-strip'
@@ -548,16 +599,76 @@ export async function openCirclePicker(options = {}) {
         savedStrip.append(savedLeft, viewSpaceLink)
         statusBox.replaceWith(savedStrip)
 
-        // Share Circles section
+        // 2. Auto-generated Topic Tags (zero typing; click to jump to filtered Space!)
+        if (autoTags.length > 0) {
+            const tagsRow = document.createElement('div')
+            tagsRow.className = 'cp-tags-row'
+            for (const tag of autoTags) {
+                const chip = document.createElement('a')
+                chip.className = 'cp-tag-chip'
+                chip.href = `/_space?tag=${encodeURIComponent(tag)}`
+                chip.target = '_blank'
+                chip.rel = 'noopener noreferrer'
+                chip.textContent = `# ${tag}`
+                tagsRow.appendChild(chip)
+            }
+            body.appendChild(tagsRow)
+        }
+
+        // 3. Related Notes Associations (聯想推薦)
+        if (relatedItems.length > 0) {
+            const relSection = document.createElement('div')
+            relSection.className = 'cp-section'
+            const relTitle = document.createElement('div')
+            relTitle.className = 'cp-section-title'
+            relTitle.textContent = t.relatedHeading
+            const relList = document.createElement('div')
+            relList.className = 'cp-related-list'
+
+            for (const rel of relatedItems) {
+                const href = rel.notePath
+                    ? `/${encodeURIComponent(rel.notePath)}`
+                    : (rel.shareId ? `/share/${encodeURIComponent(rel.shareId)}` : '/_space')
+                const row = document.createElement('a')
+                row.className = 'cp-related-row'
+                row.href = href
+                row.target = '_blank'
+                row.rel = 'noopener noreferrer'
+
+                const titleSpan = document.createElement('span')
+                titleSpan.style.display = 'inline-flex'
+                titleSpan.style.alignItems = 'center'
+                titleSpan.style.gap = '6px'
+                titleSpan.style.minWidth = '0'
+                titleSpan.style.overflow = 'hidden'
+                titleSpan.style.textOverflow = 'ellipsis'
+                titleSpan.style.whiteSpace = 'nowrap'
+                titleSpan.innerHTML = `${LINK_ICON_SVG}<span></span>`
+                titleSpan.querySelector('span').textContent = rel.titleSummary || rel.notePath || rel.shareId
+
+                const reasonParts = []
+                if (Array.isArray(rel.sharedTags) && rel.sharedTags.length > 0) {
+                    reasonParts.push(rel.sharedTags.slice(0, 2).join(' · '))
+                } else if (Array.isArray(rel.sharedKeywords) && rel.sharedKeywords.length > 0) {
+                    reasonParts.push(rel.sharedKeywords.slice(0, 2).join(' · '))
+                }
+                const reasonSpan = document.createElement('span')
+                reasonSpan.className = 'cp-related-reason'
+                reasonSpan.textContent = reasonParts.join(' · ')
+
+                row.append(titleSpan, reasonSpan)
+                relList.appendChild(row)
+            }
+            relSection.append(relTitle, relList)
+            body.appendChild(relSection)
+        }
+
+        // 4. Zero-Typing Share Circles Section
         const section = document.createElement('div')
         section.className = 'cp-section'
-        const sectionHead = document.createElement('div')
-        sectionHead.className = 'cp-section-head'
         const sectionTitle = document.createElement('h3')
         sectionTitle.className = 'cp-section-title'
         sectionTitle.textContent = t.circlesHeading
-        sectionHead.appendChild(sectionTitle)
-
         const sectionDesc = document.createElement('p')
         sectionDesc.className = 'cp-section-desc'
         sectionDesc.textContent = t.circlesDesc
@@ -619,7 +730,62 @@ export async function openCirclePicker(options = {}) {
             noteUid: spaceItem?.accessLevel === 'edit' ? (spaceItem.noteUid || options.noteUid || '') : '',
         })
 
-        // Inline Quick-Create Share Circle form (always visible when 0 circles, toggleable when >= 1)
+        const handleCreateAndAdd = async (circleName, triggerBtn = null) => {
+            if (!circleName) return
+            if (triggerBtn) triggerBtn.disabled = true
+            try {
+                const createdRes = await createUserCircle(circleName, { isEnabled: false })
+                const createdCircle = createdRes?.circle || createdRes
+                const newCircleId = createdCircle?.id
+                if (!newCircleId) throw new Error('Circle creation returned no id')
+                try {
+                    await addItemToCircle(newCircleId, buildItemPayload())
+                    appendCircleRow({ ...createdCircle, itemCount: 1 }, true)
+                    feedbackBox.className = 'cp-banner is-success'
+                    feedbackBox.textContent = t.createdAndAdded(circleName)
+                    feedbackBox.hidden = false
+                    if (typeof options.onAddedToCircles === 'function') {
+                        options.onAddedToCircles([String(newCircleId)])
+                    }
+                    if (triggerBtn) triggerBtn.hidden = true
+                } catch (addErr) {
+                    appendCircleRow({ ...createdCircle, itemCount: 0 }, false)
+                    feedbackBox.className = (addErr instanceof AccountApiError && (addErr.code === 'LEGACY_TOKEN_INELIGIBLE' || addErr.code === 'INELIGIBLE_NOTE' || addErr.status === 422))
+                        ? 'cp-banner is-warn'
+                        : 'cp-banner is-error'
+                    feedbackBox.textContent = addErr?.code === 'LEGACY_TOKEN_INELIGIBLE' ? t.legacyIneligible : (addErr?.message || 'Failed to add note.')
+                    feedbackBox.hidden = false
+                    if (triggerBtn) triggerBtn.disabled = false
+                }
+            } catch (err) {
+                feedbackBox.className = 'cp-banner is-error'
+                feedbackBox.textContent = err?.message || 'Failed to create circle.'
+                feedbackBox.hidden = false
+                if (triggerBtn) triggerBtn.disabled = false
+            }
+        }
+
+        // 1-Click Auto-Tag Circle Suggestions (Zero typing!)
+        const existingNamesLower = new Set(circles.map(c => String(c.name || '').trim().toLowerCase()))
+        const suggestedTagNames = autoTags
+            .filter(tag => !existingNamesLower.has(String(tag).toLowerCase()))
+            .slice(0, 2)
+
+        let quickSuggestRow = null
+        if (suggestedTagNames.length > 0) {
+            quickSuggestRow = document.createElement('div')
+            quickSuggestRow.className = 'cp-quick-suggest-row'
+            for (const tagName of suggestedTagNames) {
+                const oneClickBtn = document.createElement('button')
+                oneClickBtn.type = 'button'
+                oneClickBtn.className = 'cp-btn'
+                oneClickBtn.textContent = t.quickCreateTagCircle(tagName)
+                oneClickBtn.addEventListener('click', () => handleCreateAndAdd(tagName, oneClickBtn))
+                quickSuggestRow.appendChild(oneClickBtn)
+            }
+        }
+
+        // Optional custom circle form is collapsed behind a subtle toggle (never forces typing!)
         const createForm = document.createElement('form')
         createForm.className = 'cp-create-form'
         const nameInput = document.createElement('input')
@@ -633,21 +799,18 @@ export async function openCirclePicker(options = {}) {
         createBtn.textContent = t.createAndAdd
         createForm.append(nameInput, createBtn)
 
-        let toggleCreateBtn = null
-        if (circles.length > 0) {
-            toggleCreateBtn = document.createElement('button')
-            toggleCreateBtn.type = 'button'
-            toggleCreateBtn.className = 'cp-inline-toggle'
-            toggleCreateBtn.textContent = t.newCircleToggle
-            toggleCreateBtn.addEventListener('click', () => {
-                if (createForm.isConnected) {
-                    createForm.remove()
-                } else {
-                    toggleCreateBtn.after(createForm)
-                    nameInput.focus()
-                }
-            })
-        }
+        const toggleCustomBtn = document.createElement('button')
+        toggleCustomBtn.type = 'button'
+        toggleCustomBtn.className = 'cp-inline-toggle'
+        toggleCustomBtn.textContent = t.customCircleToggle
+        toggleCustomBtn.addEventListener('click', () => {
+            if (createForm.isConnected) {
+                createForm.remove()
+            } else {
+                toggleCustomBtn.after(createForm)
+                nameInput.focus()
+            }
+        })
 
         createForm.addEventListener('submit', async event => {
             event.preventDefault()
@@ -661,50 +824,15 @@ export async function openCirclePicker(options = {}) {
             }
             createBtn.disabled = true
             createBtn.textContent = t.creating
-            try {
-                const createdRes = await createUserCircle(circleName, { isEnabled: false })
-                const createdCircle = createdRes?.circle || createdRes
-                const newCircleId = createdCircle?.id
-                if (!newCircleId) throw new Error('Circle creation returned no id')
-
-                try {
-                    await addItemToCircle(newCircleId, buildItemPayload())
-                    appendCircleRow({ ...createdCircle, itemCount: 1 }, true)
-                    nameInput.value = ''
-                    feedbackBox.className = 'cp-banner is-success'
-                    feedbackBox.textContent = t.createdAndAdded(circleName)
-                    feedbackBox.hidden = false
-                    if (typeof options.onAddedToCircles === 'function') {
-                        options.onAddedToCircles([String(newCircleId)])
-                    }
-                } catch (addErr) {
-                    appendCircleRow({ ...createdCircle, itemCount: 0 }, false)
-                    if (addErr instanceof AccountApiError && (addErr.code === 'LEGACY_TOKEN_INELIGIBLE' || addErr.code === 'INELIGIBLE_NOTE' || addErr.status === 422)) {
-                        feedbackBox.className = 'cp-banner is-warn'
-                        feedbackBox.textContent = t.legacyIneligible
-                    } else {
-                        feedbackBox.className = 'cp-banner is-error'
-                        feedbackBox.textContent = addErr?.message || 'Failed to add note to new circle.'
-                    }
-                    feedbackBox.hidden = false
-                }
-            } catch (err) {
-                feedbackBox.className = 'cp-banner is-error'
-                feedbackBox.textContent = err?.message || 'Failed to create circle.'
-                feedbackBox.hidden = false
-            } finally {
-                createBtn.disabled = false
-                createBtn.textContent = t.createAndAdd
-            }
+            await handleCreateAndAdd(circleName)
+            nameInput.value = ''
+            createBtn.disabled = false
+            createBtn.textContent = t.createAndAdd
         })
 
-        section.append(sectionHead, sectionDesc, listEl)
-        if (toggleCreateBtn) {
-            section.appendChild(toggleCreateBtn)
-        } else {
-            section.appendChild(createForm)
-        }
-        section.appendChild(feedbackBox)
+        section.append(sectionTitle, sectionDesc, listEl)
+        if (quickSuggestRow) section.appendChild(quickSuggestRow)
+        section.append(toggleCustomBtn, feedbackBox)
 
         // Footer actions
         const actions = document.createElement('div')
@@ -784,7 +912,7 @@ export async function openCirclePicker(options = {}) {
 
         actions.append(spaceFooterLink, rightActions)
         body.append(section, actions)
-        return { authenticated: true, spaceItem }
+        return { authenticated: true, spaceItem, autoTags, relatedItems }
     } catch (err) {
         if (err instanceof AccountApiError && (err.status === 401 || err.code === 'UNAUTHORIZED')) {
             renderSignInState()
