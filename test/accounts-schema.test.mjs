@@ -59,6 +59,7 @@ test('all schema files execute idempotently on a single consolidated D1 database
         'account_passkeys',
         'account_sessions',
         'account_space_items',
+        'account_space_pins',
         'accounts',
         'annotation_messages',
         'annotation_thread_meta',
@@ -109,6 +110,7 @@ test('split-DB bindings execute their respective schemas idempotently without cr
         'account_passkeys',
         'account_sessions',
         'account_space_items',
+        'account_space_pins',
         'accounts',
         'annotation_messages',
         'annotation_thread_meta',
@@ -139,7 +141,7 @@ test('split-DB bindings execute their respective schemas idempotently without cr
     ])
 })
 
-test('accounts.sql defines all 12 tables with exact columns and indexes', () => {
+test('accounts.sql defines all 13 tables with exact columns and indexes', () => {
     const db = new DatabaseSync(':memory:')
     db.exec(SCHEMAS.accounts)
 
@@ -167,6 +169,7 @@ test('accounts.sql defines all 12 tables with exact columns and indexes', () => 
             'title_summary', 'status', 'import_batch_id', 'pending_import_commit_id',
             'pending_import_facets', 'last_activity_at', 'created_at', 'updated_at',
         ],
+        account_space_pins: ['account_id', 'item_key', 'pinned_at'],
         pending_import_finalizations: ['commit_id', 'account_id', 'candidates_json', 'created_at'],
         share_circles: ['id', 'account_id', 'public_token', 'name', 'is_enabled', 'created_at', 'updated_at'],
         share_circle_items: ['circle_id', 'space_item_id', 'added_at'],
@@ -175,7 +178,7 @@ test('accounts.sql defines all 12 tables with exact columns and indexes', () => 
         ],
     }
 
-    assert.equal(Object.keys(expectedColumns).length, 12)
+    assert.equal(Object.keys(expectedColumns).length, 13)
     assert.deepEqual(getTables(db).sort(), Object.keys(expectedColumns).sort())
 
     for (const [table, cols] of Object.entries(expectedColumns)) {
@@ -190,6 +193,7 @@ test('accounts.sql defines all 12 tables with exact columns and indexes', () => 
         'idx_stepup_grants_account_expires',
         'idx_account_sessions_account_revoked_expires',
         'idx_account_space_items_account_status_activity',
+        'idx_account_space_pins_account_pinned',
         'idx_share_circles_account_id',
         'idx_account_annotation_links_account_note',
     ]) {

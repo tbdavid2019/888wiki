@@ -13,6 +13,7 @@ import {
     isShareDeadmanLocked,
     isShareExpired,
     isShareTimeLocked,
+    isShareVaultRestricted,
     resolveEditorFormat,
 } from './note_meta.js'
 import {
@@ -1764,10 +1765,13 @@ async function batchLoadNotesMetadataMap(notesDb, notePaths = [], now = nowSec()
     const map = new Map()
     if (!notesDb || !uniquePaths.length) return map
 
+    const chunks = []
     for (let i = 0; i < uniquePaths.length; i += 40) {
-        const chunk = uniquePaths.slice(i, i + 40)
-        const placeholders = chunk.map(() => '?').join(', ')
+        chunks.push(uniquePaths.slice(i, i + 40))
+    }
 
+    const chunkResults = await Promise.all(chunks.map(async chunk => {
+        const placeholders = chunk.map(() => '?').join(', ')
         const [noteRes, tombRes, regRes] = await Promise.all([
             notesDb.prepare(`SELECT path, metadata FROM notes WHERE path IN (${placeholders})`).bind(...chunk).all(),
             notesDb.prepare(`SELECT path, deleted_note_uid FROM note_tombstones WHERE path IN (${placeholders})`).bind(...chunk).all(),
@@ -1779,7 +1783,10 @@ async function batchLoadNotesMetadataMap(notesDb, notePaths = [], now = nowSec()
                 ORDER BY is_csprng_v1 DESC, created_at DESC
             `).bind(...chunk).all(),
         ])
+        return { chunk, noteRes, tombRes, regRes }
+    }))
 
+    for (const { chunk, noteRes, tombRes, regRes } of chunkResults) {
         for (const p of chunk) {
             map.set(p, { exists: false, metadata: {}, tombstones: new Set(), activeTokens: [] })
         }
@@ -1932,6 +1939,7 @@ export async function upsertSpaceActivity({
     titleSummary = '',
     accessLevel = 'edit',
     facet = 'edited',
+    bumpActivity = false,
     nowUnix,
 } = {}) {
     const { accountDb } = await assertAccountFeatureReady(env, { write: true })
@@ -1970,7 +1978,7 @@ export async function upsertSpaceActivity({
             || (existing.access_level === 'edit' && accessLevel === 'share_only')
         const facetAlreadyRecorded = existingUserFacets.includes(facet) && existingFacets.includes(facet)
 
-        if (existing.status === 'active' && exactAccessMatch && facetAlreadyRecorded) {
+        if (existing.status === 'active' && exactAccessMatch && facetAlreadyRecorded && !bumpActivity) {
             return {
                 skipped: true,
                 id: existing.id,
@@ -2170,6 +2178,7 @@ export async function bookmarkNoteToSpace({
             titleSummary: resolvedTitle,
             accessLevel: explicitEditAccess ? 'edit' : 'share_only',
             facet: 'bookmarked',
+            bumpActivity: true,
             nowUnix: now,
         })
 
@@ -2246,6 +2255,7 @@ export async function bookmarkNoteToSpace({
         titleSummary: resolvedTitle,
         accessLevel: 'edit',
         facet: 'bookmarked',
+        bumpActivity: true,
         nowUnix: now,
     })
 
@@ -2303,8 +2313,39 @@ async function computeSyntheticAnnKey(notePath, noteUid) {
     return `ann_${bytesToBase64Url(digest).slice(0, 22)}`
 }
 
+const VALID_SPACE_SORTS = new Set(['pinned_recent', 'recent', 'oldest', 'title_asc', 'title_desc', 'editable', 'format'])
+
+function compareSpaceItems(a, b, sortMode = 'pinned_recent') {
+    const aPin = Number(a.pinnedAt || 0)
+    const bPin = Number(b.pinnedAt || 0)
+    if (sortMode === 'pinned_recent' && aPin !== bPin) {
+        return bPin - aPin
+    }
+    if (sortMode === 'oldest') {
+        return (a.lastActivityAt - b.lastActivityAt) || String(a.itemKey).localeCompare(String(b.itemKey))
+    }
+    if (sortMode === 'title_asc') {
+        return String(a.titleSummary || a.notePath || '').localeCompare(String(b.titleSummary || b.notePath || ''), 'zh-Hant')
+            || (b.lastActivityAt - a.lastActivityAt)
+    }
+    if (sortMode === 'title_desc') {
+        return String(b.titleSummary || b.notePath || '').localeCompare(String(a.titleSummary || a.notePath || ''), 'zh-Hant')
+            || (b.lastActivityAt - a.lastActivityAt)
+    }
+    if (sortMode === 'editable') {
+        const aScore = a.accessLevel === 'edit' ? 2 : 1
+        const bScore = b.accessLevel === 'edit' ? 2 : 1
+        if (aScore !== bScore) return bScore - aScore
+    }
+    if (sortMode === 'format') {
+        const fmtCmp = String(a.editorFormat || 'markdown').localeCompare(String(b.editorFormat || 'markdown'))
+        if (fmtCmp !== 0) return fmtCmp
+    }
+    return (b.lastActivityAt - a.lastActivityAt) || String(b.itemKey).localeCompare(String(a.itemKey))
+}
+
 /**
- * List paginated Personal Space items (<= 50/page) with annotation link merges,
+ * List paginated Personal Space items with annotation link merges,
  * zero content SQL reads, and uniform anti-oracle masking for share_only items.
  */
 export async function listSpaceItems({
@@ -2312,6 +2353,8 @@ export async function listSpaceItems({
     accountId,
     facet = 'all',
     format = 'all',
+    q = '',
+    sort = 'pinned_recent',
     page = 1,
     pageSize = 50,
     cursor = null,
@@ -2322,32 +2365,40 @@ export async function listSpaceItems({
     if (!accountId) throw new AccountServiceError(401, 'UNAUTHORIZED', 'Authentication required')
     const now = nowSec(nowUnix)
 
-    const effectiveLimit = Math.min(50, Math.max(1, Number(limit ?? pageSize) || 50))
+    const effectiveLimit = Math.min(100, Math.max(1, Number(limit ?? pageSize) || 50))
     const cleanFacet = VALID_SPACE_FACETS.has(facet) ? facet : 'all'
     const cleanFormat = VALID_EDITOR_FORMATS.has(format) ? format : 'all'
+    const cleanSort = VALID_SPACE_SORTS.has(sort) ? sort : 'pinned_recent'
+    const cleanQuery = String(q || '').trim().toLowerCase()
 
-    const spaceRes = await accountDb.prepare(`
-        SELECT id, item_key, note_path, note_uid, access_level, facets,
-               editor_format, title_summary, last_activity_at, created_at, updated_at
-        FROM account_space_items
-        WHERE account_id = ?
-          AND status = 'active'
-        ORDER BY last_activity_at DESC, id DESC
-    `).bind(accountId).all()
-
-    let annRows = []
-    try {
-        const annRes = await accountDb.prepare(`
+    const [spaceRes, annRes, pinRes] = await Promise.all([
+        accountDb.prepare(`
+            SELECT id, item_key, note_path, note_uid, access_level, facets,
+                   editor_format, title_summary, last_activity_at, created_at, updated_at
+            FROM account_space_items
+            WHERE account_id = ?
+              AND status = 'active'
+            ORDER BY last_activity_at DESC, id DESC
+        `).bind(accountId).all(),
+        accountDb.prepare(`
             SELECT l.note_path, l.note_uid, COUNT(*) AS ann_count, MAX(l.created_at) AS last_ann_at
             FROM account_annotation_links l
             JOIN annotation_messages m ON m.id = l.message_id
             WHERE l.account_id = ?
               AND m.deleted_at IS NULL
             GROUP BY l.note_path, l.note_uid
-        `).bind(accountId).all()
-        annRows = annRes?.results || []
-    } catch {
-        annRows = []
+        `).bind(accountId).all().catch(() => ({ results: [] })),
+        accountDb.prepare(`
+            SELECT item_key, pinned_at
+            FROM account_space_pins
+            WHERE account_id = ?
+        `).bind(accountId).all().catch(() => ({ results: [] })),
+    ])
+
+    const annRows = annRes?.results || []
+    const pinMap = new Map()
+    for (const p of (pinRes?.results || [])) {
+        if (p?.item_key) pinMap.set(p.item_key, Number(p.pinned_at || 0))
     }
 
     const annMap = new Map()
@@ -2382,6 +2433,7 @@ export async function listSpaceItems({
             editorFormat: row.editor_format || 'markdown',
             titleSummary: row.title_summary || '',
             lastActivityAt,
+            pinnedAt: pinMap.get(row.item_key) || 0,
             syntheticAnnotationOnly: false,
         })
     }
@@ -2392,9 +2444,10 @@ export async function listSpaceItems({
             if (!a?.note_path || !a?.note_uid) continue
             const pairKey = `${a.note_path}\n${a.note_uid}`
             if (seenPairs.has(pairKey)) continue
+            const itemKey = await computeSyntheticAnnKey(a.note_path, a.note_uid)
             merged.push({
                 id: null,
-                itemKey: await computeSyntheticAnnKey(a.note_path, a.note_uid),
+                itemKey,
                 notePath: a.note_path,
                 noteUid: a.note_uid,
                 accessLevel: 'share_only',
@@ -2403,6 +2456,7 @@ export async function listSpaceItems({
                 editorFormat: 'markdown',
                 titleSummary: '',
                 lastActivityAt: Number(a.last_ann_at || 0),
+                pinnedAt: pinMap.get(itemKey) || 0,
                 syntheticAnnotationOnly: true,
             })
         }
@@ -2425,10 +2479,15 @@ export async function listSpaceItems({
             }
             if (fmt !== cleanFormat) return false
         }
+        if (cleanQuery) {
+            const titleMatch = String(item.titleSummary || '').toLowerCase().includes(cleanQuery)
+            const pathMatch = item.accessLevel === 'edit' && String(item.notePath || '').toLowerCase().includes(cleanQuery)
+            if (!titleMatch && !pathMatch) return false
+        }
         return true
     })
 
-    filtered.sort((a, b) => (b.lastActivityAt - a.lastActivityAt) || String(b.itemKey).localeCompare(String(a.itemKey)))
+    filtered.sort((a, b) => compareSpaceItems(a, b, cleanSort))
 
     const total = filtered.length
     const totalPages = Math.max(1, Math.ceil(total / effectiveLimit))
@@ -2472,6 +2531,7 @@ export async function listSpaceItems({
                     facets: item.facets,
                     annotationCount: item.annotationCount,
                     lastActivityAt: item.lastActivityAt,
+                    pinnedAt: item.pinnedAt || 0,
                     shareId: '',
                     protectionBadge: 'deleted',
                     isBurnProtected: false,
@@ -2493,6 +2553,7 @@ export async function listSpaceItems({
                 facets: item.facets,
                 annotationCount: item.annotationCount,
                 lastActivityAt: item.lastActivityAt,
+                pinnedAt: item.pinnedAt || 0,
                 shareId: activeReg?.share_id || '',
                 protectionBadge: getEditProtectionBadge(meta, now),
                 isBurnProtected: isBurnProtected(meta),
@@ -2506,6 +2567,7 @@ export async function listSpaceItems({
             return makeMaskedSpacePlaceholder(item.itemKey)
         }
         const meta = live.metadata || {}
+        const openWikiEditable = Boolean(!meta.pw && !meta.vpw && !isShareVaultRestricted(meta))
         return {
             masked: false,
             itemKey: item.itemKey,
@@ -2515,7 +2577,9 @@ export async function listSpaceItems({
             facets: item.facets,
             annotationCount: item.annotationCount,
             lastActivityAt: item.lastActivityAt,
+            pinnedAt: item.pinnedAt || 0,
             shareId: vis.activeToken.share_id,
+            openWikiEditable,
             protectionBadge: null,
             isBurnProtected: false,
         }
@@ -2534,6 +2598,36 @@ export async function listSpaceItems({
     }
 }
 
+export async function pinSpaceItem({ env = globalThis, accountId, itemKey, pinned = true, nowUnix } = {}) {
+    const { accountDb } = await assertAccountFeatureReady(env, { write: true })
+    if (!accountId) throw new AccountServiceError(401, 'UNAUTHORIZED', 'Authentication required')
+    const cleanKey = String(itemKey || '').trim()
+    if (!cleanKey) throw new AccountServiceError(400, 'INVALID_ITEM_KEY', 'itemKey is required')
+    const now = nowSec(nowUnix)
+
+    if (!pinned) {
+        await accountDb.prepare('DELETE FROM account_space_pins WHERE account_id = ? AND item_key = ?')
+            .bind(accountId, cleanKey)
+            .run()
+        return { itemKey: cleanKey, pinned: false, pinnedAt: 0 }
+    }
+
+    const row = await accountDb.prepare(
+        "SELECT 1 FROM account_space_items WHERE account_id = ? AND item_key = ? AND status = 'active' LIMIT 1"
+    ).bind(accountId, cleanKey).first()
+    if (!row && !cleanKey.startsWith('ann_')) {
+        throw new AccountServiceError(404, 'SPACE_ITEM_NOT_FOUND', 'Space item not found')
+    }
+
+    await accountDb.prepare(`
+        INSERT INTO account_space_pins (account_id, item_key, pinned_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(account_id, item_key) DO UPDATE SET pinned_at = excluded.pinned_at
+    `).bind(accountId, cleanKey, now).run()
+
+    return { itemKey: cleanKey, pinned: true, pinnedAt: now }
+}
+
 export async function deleteSpaceItem({ env = globalThis, accountId, itemKey } = {}) {
     const { accountDb } = await assertAccountFeatureReady(env, { write: true })
     if (!accountId) throw new AccountServiceError(401, 'UNAUTHORIZED', 'Authentication required')
@@ -2549,6 +2643,10 @@ export async function deleteSpaceItem({ env = globalThis, accountId, itemKey } =
         `).bind(accountId, cleanKey),
         accountDb.prepare(`
             DELETE FROM account_space_items
+            WHERE account_id = ? AND item_key = ?
+        `).bind(accountId, cleanKey),
+        accountDb.prepare(`
+            DELETE FROM account_space_pins
             WHERE account_id = ? AND item_key = ?
         `).bind(accountId, cleanKey),
     ])

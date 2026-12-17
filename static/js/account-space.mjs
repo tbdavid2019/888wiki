@@ -24,10 +24,13 @@ const SHARE_HISTORY_CREATED_KEY = 'cf-notepad:share-history:created'
 const SHARE_HISTORY_VIEWED_KEY = 'cf-notepad:share-history:viewed'
 const SPACE_IMPORT_PROMPTED_KEY = 'cf-notepad:space-import-prompted'
 const MAX_IMPORT_CANDIDATES = 50
-const SPACE_PAGE_SIZE = 50
+const SPACE_PAGE_SIZE = 100
+const SPACE_SORT_STORAGE_KEY = 'cf-notepad:space-sort'
+const SPACE_DIRTY_STORAGE_KEY = 'cf-notepad:space-dirty-at'
 
 const VALID_FACETS = new Set(['all', 'created', 'edited', 'bookmarked', 'annotated'])
 const VALID_FORMATS = new Set(['all', 'markdown', 'block', 'canvas', 'whiteboard'])
+const VALID_SORTS = new Set(['pinned_recent', 'recent', 'oldest', 'title_asc', 'title_desc', 'editable', 'format'])
 const VALID_PUBLISH_THEMES = new Set([
     'ayu-light', 'claude-canvas', 'catppuccin-latte', 'botanical', 'shopify-mint',
     'newsprint', 'notion-clean', 'retro', 'organic', 'green-simple', 'professional',
@@ -258,11 +261,30 @@ function getSpaceLabels(lang) {
     const isZh = lang !== 'en-US'
     return {
         isZh,
-        maskedTitle: 'Unavailable or Protected Note',
+        maskedTitle: isZh ? '無法存取或受密碼保護的筆記' : 'Unavailable or Protected Note',
         remove: isZh ? '移除' : 'Remove',
         edit: isZh ? '編輯' : 'Edit',
         openShare: isZh ? '開啟分享' : 'Open Share',
+        copyShare: isZh ? '複製連結' : 'Copy Link',
+        copied: isZh ? '已複製' : 'Copied',
+        pin: isZh ? '置頂' : 'Pin',
+        pinned: isZh ? '已置頂' : 'Pinned',
         addToCircle: isZh ? '加入分享圈' : 'Add to Circle',
+        accessEdit: isZh ? '可編輯' : 'Editable',
+        accessOpenWiki: isZh ? 'Wiki 公開編輯' : 'Open Wiki',
+        accessShareOnly: isZh ? '唯讀分享' : 'View Only',
+        facetLabels: {
+            created: isZh ? '建立' : 'Created',
+            edited: isZh ? '編輯' : 'Edited',
+            bookmarked: isZh ? '收藏' : 'Saved',
+            annotated: isZh ? '批註' : 'Annotated',
+        },
+        formatLabels: {
+            markdown: 'Markdown',
+            block: 'Block',
+            canvas: 'Canvas',
+            whiteboard: 'Whiteboard',
+        },
         emptyItems: isZh ? '目前沒有符合條件的筆記項目。' : 'No matching notes in your Space yet.',
         emptyTitle: isZh ? '您的私人空間目前是空的' : 'Your Personal Space is empty',
         emptyHint: isZh ? '登入前的匿名筆記與本機瀏覽紀錄不會在背景自動上傳；您可以立即匯入此瀏覽器曾編輯／分享的筆記、貼上既有筆記網址認領，或前往「本機草稿」發布同步。' : 'Existing browser history and anonymous notes are never uploaded silently. You can import notes edited or shared in this browser, paste existing URLs to claim them, or publish local drafts.',
@@ -312,6 +334,14 @@ function getSpaceLabels(lang) {
 export function initSpaceApp() {
     if (typeof document === 'undefined') return null
     const bootstrap = readBootstrapState()
+    const initialItems = Array.isArray(bootstrap.items) ? bootstrap.items : []
+    const initialPagination = bootstrap.pagination || { page: 1, pageSize: SPACE_PAGE_SIZE, total: initialItems.length, totalPages: 1 }
+    let initialSort = 'pinned_recent'
+    try {
+        const storedSort = localStorage.getItem(SPACE_SORT_STORAGE_KEY)
+        if (storedSort && VALID_SORTS.has(storedSort)) initialSort = storedSort
+    } catch {}
+
     const state = {
         lang: bootstrap.lang === 'en-US' ? 'en-US' : 'zh-TW',
         pageTheme: bootstrap.pageTheme || 'claude-canvas',
@@ -319,12 +349,15 @@ export function initSpaceApp() {
         authenticated: Boolean(bootstrap.authenticated),
         account: bootstrap.account || null,
         passkeys: Array.isArray(bootstrap.passkeys) ? bootstrap.passkeys : [],
-        items: Array.isArray(bootstrap.items) ? bootstrap.items : [],
-        pagination: bootstrap.pagination || { page: 1, pageSize: SPACE_PAGE_SIZE, total: 0, totalPages: 1 },
+        items: initialItems,
+        allItemsCache: initialPagination.total <= initialItems.length ? [...initialItems] : null,
+        pagination: initialPagination,
         circles: Array.isArray(bootstrap.circles) ? bootstrap.circles : [],
         annotations: [],
         facet: 'all',
         format: 'all',
+        sort: initialSort,
+        query: '',
         page: 1,
         turnstileToken: '',
         turnstileWidgetId: null,
@@ -434,6 +467,93 @@ export function initSpaceApp() {
         }
     }
 
+    const formatCompactDate = unixOrMs => {
+        const num = Number(unixOrMs || 0)
+        if (!Number.isFinite(num) || num <= 0) return '—'
+        const ms = num > 1e12 ? num : num * 1000
+        const diffSec = Math.floor((Date.now() - ms) / 1000)
+        const isZh = state.lang !== 'en-US'
+        if (diffSec >= 0 && diffSec < 60) return isZh ? '剛剛' : 'Just now'
+        if (diffSec >= 60 && diffSec < 3600) {
+            const mins = Math.floor(diffSec / 60)
+            return isZh ? `${mins} 分鐘前` : `${mins}m ago`
+        }
+        if (diffSec >= 3600 && diffSec < 86400) {
+            const hrs = Math.floor(diffSec / 3600)
+            return isZh ? `${hrs} 小時前` : `${hrs}h ago`
+        }
+        return formatDate(unixOrMs)
+    }
+
+    const compareClientItems = (a, b, sortMode) => {
+        const aPin = Number(a.pinnedAt || 0)
+        const bPin = Number(b.pinnedAt || 0)
+        if (sortMode === 'pinned_recent' && aPin !== bPin) return bPin - aPin
+        if (sortMode === 'oldest') return Number(a.lastActivityAt || 0) - Number(b.lastActivityAt || 0)
+        if (sortMode === 'title_asc') {
+            return String(a.titleSummary || a.title || a.notePath || '').localeCompare(String(b.titleSummary || b.title || b.notePath || ''), 'zh-Hant')
+        }
+        if (sortMode === 'title_desc') {
+            return String(b.titleSummary || b.title || b.notePath || '').localeCompare(String(a.titleSummary || a.title || a.notePath || ''), 'zh-Hant')
+        }
+        if (sortMode === 'editable') {
+            const aScore = a.accessLevel === 'edit' ? 3 : (a.openWikiEditable ? 2 : 1)
+            const bScore = b.accessLevel === 'edit' ? 3 : (b.openWikiEditable ? 2 : 1)
+            if (aScore !== bScore) return bScore - aScore
+        }
+        if (sortMode === 'format') {
+            const fmtCmp = String(a.editorFormat || 'markdown').localeCompare(String(b.editorFormat || 'markdown'))
+            if (fmtCmp !== 0) return fmtCmp
+        }
+        return Number(b.lastActivityAt || 0) - Number(a.lastActivityAt || 0)
+    }
+
+    const updateFacetCounts = () => {
+        const source = Array.isArray(state.allItemsCache) ? state.allItemsCache : null
+        document.querySelectorAll('[data-facet-count]').forEach(el => {
+            const facetKey = el.getAttribute('data-facet-count')
+            if (!source) {
+                el.textContent = ''
+                return
+            }
+            const count = facetKey === 'all'
+                ? source.length
+                : source.filter(it => Array.isArray(it.facets) && it.facets.includes(facetKey)).length
+            el.textContent = count > 0 ? ` (${count})` : ''
+        })
+    }
+
+    const applyClientFilterAndRender = () => {
+        if (!Array.isArray(state.allItemsCache)) return false
+        const cleanQuery = String(state.query || '').trim().toLowerCase()
+        const filtered = state.allItemsCache.filter(item => {
+            if (item.masked) {
+                return state.facet === 'all' && state.format === 'all' && !cleanQuery
+            }
+            if (state.facet !== 'all' && !(Array.isArray(item.facets) && item.facets.includes(state.facet))) {
+                return false
+            }
+            if (state.format !== 'all' && (item.editorFormat || 'markdown') !== state.format) {
+                return false
+            }
+            if (cleanQuery) {
+                const haystack = `${item.titleSummary || ''} ${item.title || ''} ${item.notePath || ''} ${item.shareId || ''}`.toLowerCase()
+                if (!haystack.includes(cleanQuery)) return false
+            }
+            return true
+        })
+        filtered.sort((a, b) => compareClientItems(a, b, state.sort))
+        state.items = filtered
+        state.pagination = {
+            page: 1,
+            pageSize: SPACE_PAGE_SIZE,
+            total: filtered.length,
+            totalPages: 1,
+        }
+        renderSpaceItems()
+        return true
+    }
+
     const renderSpaceItems = () => {
         const listEl = $('space-items-list')
         const paginationEl = $('space-pagination')
@@ -442,10 +562,11 @@ export function initSpaceApp() {
         const nextBtn = $('space-next-page')
         if (!listEl) return
         const t = getSpaceLabels(state.lang)
+        updateFacetCounts()
         listEl.innerHTML = ''
 
         if (!state.items.length) {
-            if (state.facet === 'all' && state.format === 'all') {
+            if (state.facet === 'all' && state.format === 'all' && !String(state.query || '').trim()) {
                 const emptyBox = document.createElement('div')
                 emptyBox.className = 'sp-item-card'
                 emptyBox.style.flexDirection = 'column'
@@ -496,8 +617,9 @@ export function initSpaceApp() {
             }
         } else {
             for (const item of state.items) {
+                const isPinned = Number(item.pinnedAt || 0) > 0
                 const card = document.createElement('article')
-                card.className = `sp-item-card${item.masked ? ' is-masked' : ''}`
+                card.className = `sp-item-card${item.masked ? ' is-masked' : ''}${isPinned ? ' is-pinned' : ''}`
 
                 const main = document.createElement('div')
                 main.className = 'sp-item-main'
@@ -507,29 +629,60 @@ export function initSpaceApp() {
                 if (item.masked) {
                     title.textContent = item.title || t.maskedTitle
                 } else {
-                    title.textContent = item.titleSummary || item.title || item.notePath || item.shareId || 'Untitled'
+                    const displayTitle = item.titleSummary || item.title || item.notePath || item.shareId || 'Untitled'
+                    if (item.accessLevel === 'edit' && item.notePath) {
+                        const titleLink = document.createElement('a')
+                        titleLink.href = `/${encodeURIComponent(item.notePath)}`
+                        titleLink.textContent = displayTitle
+                        title.appendChild(titleLink)
+                    } else if (item.shareId) {
+                        const titleLink = document.createElement('a')
+                        titleLink.href = `/share/${encodeURIComponent(item.shareId)}`
+                        titleLink.textContent = displayTitle
+                        title.appendChild(titleLink)
+                    } else {
+                        title.textContent = displayTitle
+                    }
                 }
 
                 const meta = document.createElement('div')
                 meta.className = 'sp-item-meta'
 
                 if (!item.masked) {
+                    if (isPinned) {
+                        const pinBadge = document.createElement('span')
+                        pinBadge.className = 'sp-badge sp-badge-accent'
+                        pinBadge.textContent = `★ ${t.pinned}`
+                        meta.appendChild(pinBadge)
+                    }
+
+                    const fmtKey = String(item.editorFormat || 'markdown')
                     const fmtBadge = document.createElement('span')
                     fmtBadge.className = 'sp-badge'
-                    fmtBadge.textContent = String(item.editorFormat || 'markdown')
+                    fmtBadge.textContent = t.formatLabels[fmtKey] || fmtKey
                     meta.appendChild(fmtBadge)
 
                     const levelBadge = document.createElement('span')
-                    levelBadge.className = `sp-badge ${item.accessLevel === 'edit' ? 'sp-badge-accent' : ''}`
-                    levelBadge.textContent = item.accessLevel === 'edit' ? 'edit' : 'share_only'
+                    if (item.accessLevel === 'edit') {
+                        levelBadge.className = 'sp-badge sp-badge-accent'
+                        levelBadge.textContent = t.accessEdit
+                    } else if (item.openWikiEditable) {
+                        levelBadge.className = 'sp-badge sp-badge-success'
+                        levelBadge.textContent = t.accessOpenWiki
+                    } else {
+                        levelBadge.className = 'sp-badge'
+                        levelBadge.textContent = t.accessShareOnly
+                    }
                     meta.appendChild(levelBadge)
 
-                    if (Array.isArray(item.facets)) {
-                        for (const facet of item.facets) {
-                            const fBadge = document.createElement('span')
-                            fBadge.className = 'sp-badge'
-                            fBadge.textContent = String(facet)
-                            meta.appendChild(fBadge)
+                    if (Array.isArray(item.facets) && item.facets.length > 0) {
+                        const localizedFacets = item.facets
+                            .map(f => t.facetLabels[f] || f)
+                            .filter(Boolean)
+                        if (localizedFacets.length > 0) {
+                            const fSpan = document.createElement('span')
+                            fSpan.textContent = localizedFacets.join(' · ')
+                            meta.appendChild(fSpan)
                         }
                     }
 
@@ -547,7 +700,8 @@ export function initSpaceApp() {
 
                     if (item.lastActivityAt) {
                         const timeSpan = document.createElement('span')
-                        timeSpan.textContent = formatDate(item.lastActivityAt)
+                        timeSpan.textContent = formatCompactDate(item.lastActivityAt)
+                        timeSpan.title = formatDate(item.lastActivityAt)
                         meta.appendChild(timeSpan)
                     }
                 }
@@ -558,10 +712,44 @@ export function initSpaceApp() {
                 actions.className = 'sp-item-actions'
 
                 if (!item.masked && !item.stale) {
+                    const pinBtn = document.createElement('button')
+                    pinBtn.type = 'button'
+                    pinBtn.className = `sp-btn sp-btn-sm sp-pin-btn${isPinned ? ' is-pinned' : ''}`
+                    pinBtn.textContent = isPinned ? `★ ${t.pinned}` : `☆ ${t.pin}`
+                    pinBtn.addEventListener('click', async () => {
+                        const nextPinned = !(Number(item.pinnedAt || 0) > 0)
+                        const optimisticPinAt = nextPinned ? Math.floor(Date.now() / 1000) : 0
+                        item.pinnedAt = optimisticPinAt
+                        if (Array.isArray(state.allItemsCache)) {
+                            const cached = state.allItemsCache.find(c => c.itemKey === item.itemKey)
+                            if (cached) cached.pinnedAt = optimisticPinAt
+                            applyClientFilterAndRender()
+                        } else {
+                            renderSpaceItems()
+                        }
+                        try {
+                            await accountFetch(`/api/space/items/${encodeURIComponent(item.itemKey)}/pin`, {
+                                method: 'POST',
+                                body: { pinned: nextPinned },
+                            })
+                        } catch (err) {
+                            item.pinnedAt = nextPinned ? 0 : Math.floor(Date.now() / 1000)
+                            setStatus(err?.message || 'Failed to update pin.', 'error')
+                            renderSpaceItems()
+                        }
+                    })
+                    actions.appendChild(pinBtn)
+
                     if (item.accessLevel === 'edit' && item.notePath) {
                         const editLink = document.createElement('a')
                         editLink.className = 'sp-btn sp-btn-sm sp-btn-primary'
                         editLink.href = `/${encodeURIComponent(item.notePath)}`
+                        editLink.textContent = t.edit
+                        actions.appendChild(editLink)
+                    } else if (item.openWikiEditable && item.shareId) {
+                        const editLink = document.createElement('a')
+                        editLink.className = 'sp-btn sp-btn-sm sp-btn-primary'
+                        editLink.href = `/share/${encodeURIComponent(item.shareId)}/edit`
                         editLink.textContent = t.edit
                         actions.appendChild(editLink)
                     }
@@ -571,6 +759,23 @@ export function initSpaceApp() {
                         shareLink.href = `/share/${encodeURIComponent(item.shareId)}`
                         shareLink.textContent = t.openShare
                         actions.appendChild(shareLink)
+                    }
+                    const targetCopyUrl = item.shareId
+                        ? `${window.location.origin}/share/${encodeURIComponent(item.shareId)}`
+                        : (item.accessLevel === 'edit' && item.notePath ? `${window.location.origin}/${encodeURIComponent(item.notePath)}` : '')
+                    if (targetCopyUrl) {
+                        const copyBtn = document.createElement('button')
+                        copyBtn.type = 'button'
+                        copyBtn.className = 'sp-btn sp-btn-sm'
+                        copyBtn.textContent = t.copyShare
+                        copyBtn.addEventListener('click', async () => {
+                            try {
+                                await navigator.clipboard.writeText(targetCopyUrl)
+                                copyBtn.textContent = t.copied
+                                setTimeout(() => { copyBtn.textContent = t.copyShare }, 1400)
+                            } catch {}
+                        })
+                        actions.appendChild(copyBtn)
                     }
                     const circleBtn = document.createElement('button')
                     circleBtn.type = 'button'
@@ -601,7 +806,12 @@ export function initSpaceApp() {
                     removeBtn.disabled = true
                     try {
                         await accountFetch(`/api/space/items/${encodeURIComponent(item.itemKey)}`, { method: 'DELETE' })
-                        await loadSpaceItems()
+                        if (Array.isArray(state.allItemsCache)) {
+                            state.allItemsCache = state.allItemsCache.filter(c => c.itemKey !== item.itemKey)
+                            applyClientFilterAndRender()
+                        } else {
+                            await loadSpaceItems({ forceNetwork: true })
+                        }
                     } catch (err) {
                         setStatus(err?.message || 'Failed to remove item.', 'error')
                         removeBtn.disabled = false
@@ -896,7 +1106,7 @@ export function initSpaceApp() {
                         const res = await publishAndSyncSingleDraft(draft)
                         if (res.ok) {
                             renderLocalDrafts()
-                            await loadSpaceItems()
+                            await loadSpaceItems({ forceNetwork: true })
                         } else {
                             pubBtn.disabled = false
                             pubBtn.textContent = t.publishAndSync
@@ -923,7 +1133,7 @@ export function initSpaceApp() {
                         })
                         if (Number(res?.importedCount || 0) > 0) {
                             setStatus(t.importSuccess(res.importedCount), 'success')
-                            await loadSpaceItems()
+                            await loadSpaceItems({ forceNetwork: true })
                         } else {
                             setStatus(t.draftSyncNone, 'warn')
                         }
@@ -1123,17 +1333,40 @@ export function initSpaceApp() {
         }
     }
 
-    async function loadSpaceItems() {
+    async function loadSpaceItems({ forceNetwork = false } = {}) {
         if (!state.authenticated) return
-        const params = new URLSearchParams()
-        if (state.facet && state.facet !== 'all') params.set('facet', state.facet)
-        if (state.format && state.format !== 'all') params.set('format', state.format)
-        params.set('page', String(state.page))
-        params.set('pageSize', String(SPACE_PAGE_SIZE))
-        const res = await accountFetch(`/api/space/items?${params.toString()}`, { method: 'GET' })
-        state.items = Array.isArray(res?.items) ? res.items : []
-        state.pagination = res?.pagination || { page: state.page, pageSize: SPACE_PAGE_SIZE, total: state.items.length, totalPages: 1 }
-        renderSpaceItems()
+        if (!forceNetwork && applyClientFilterAndRender()) {
+            return
+        }
+        const listEl = $('space-items-list')
+        listEl?.classList.add('is-loading')
+        try {
+            const params = new URLSearchParams()
+            if (state.facet && state.facet !== 'all') params.set('facet', state.facet)
+            if (state.format && state.format !== 'all') params.set('format', state.format)
+            if (state.sort && state.sort !== 'pinned_recent') params.set('sort', state.sort)
+            if (String(state.query || '').trim()) params.set('q', String(state.query || '').trim())
+            params.set('page', String(state.page))
+            params.set('pageSize', String(SPACE_PAGE_SIZE))
+            const res = await accountFetch(`/api/space/items?${params.toString()}`, { method: 'GET' })
+            const fetchedItems = Array.isArray(res?.items) ? res.items : []
+            const fetchedPagination = res?.pagination || { page: state.page, pageSize: SPACE_PAGE_SIZE, total: fetchedItems.length, totalPages: 1 }
+            if (
+                state.facet === 'all'
+                && state.format === 'all'
+                && !String(state.query || '').trim()
+                && fetchedPagination.total <= fetchedItems.length
+            ) {
+                state.allItemsCache = [...fetchedItems]
+            } else if (forceNetwork && (state.facet !== 'all' || state.format !== 'all' || String(state.query || '').trim())) {
+                state.allItemsCache = null
+            }
+            state.items = fetchedItems
+            state.pagination = fetchedPagination
+            renderSpaceItems()
+        } finally {
+            listEl?.classList.remove('is-loading')
+        }
     }
 
     async function loadPasskeys() {
@@ -1186,7 +1419,7 @@ export function initSpaceApp() {
         state.account = me.account || null
         renderAuthVisibility()
         renderLocalDrafts()
-        await Promise.all([loadSpaceItems(), loadPasskeys(), loadAnnotations(), loadCircles()])
+        await Promise.all([loadSpaceItems({ forceNetwork: true }), loadPasskeys(), loadAnnotations(), loadCircles()])
         maybeAutoPromptLocalImport({ forceCheck: fromAuthAction }).catch(() => {})
     }
 
@@ -1195,6 +1428,71 @@ export function initSpaceApp() {
         btn.addEventListener('click', () => {
             switchSpaceTab(btn.getAttribute('data-space-tab'))
         })
+    })
+
+    // Search & Sort controls
+    const searchInput = $('space-search-input')
+    const searchClear = $('space-search-clear')
+    const sortSelect = $('space-sort-select')
+    if (sortSelect && VALID_SORTS.has(state.sort)) {
+        sortSelect.value = state.sort
+    }
+    let searchTimer = null
+    searchInput?.addEventListener('input', () => {
+        state.query = searchInput.value || ''
+        if (searchClear) searchClear.hidden = !state.query.trim()
+        state.page = 1
+        if (applyClientFilterAndRender()) return
+        clearTimeout(searchTimer)
+        searchTimer = setTimeout(() => {
+            loadSpaceItems({ forceNetwork: true }).catch(err => setStatus(err?.message || 'Search failed', 'error'))
+        }, 160)
+    })
+    searchClear?.addEventListener('click', () => {
+        if (searchInput) searchInput.value = ''
+        state.query = ''
+        searchClear.hidden = true
+        state.page = 1
+        loadSpaceItems().catch(() => {})
+        searchInput?.focus()
+    })
+    sortSelect?.addEventListener('change', () => {
+        const nextSort = sortSelect.value || 'pinned_recent'
+        if (!VALID_SORTS.has(nextSort)) return
+        state.sort = nextSort
+        try { localStorage.setItem(SPACE_SORT_STORAGE_KEY, nextSort) } catch {}
+        state.page = 1
+        loadSpaceItems().catch(err => setStatus(err?.message || 'Sort failed', 'error'))
+    })
+
+    // Cross-tab bookmark sync when returning to an already-open /_space tab
+    let lastKnownDirtyAt = 0
+    try { lastKnownDirtyAt = Number(localStorage.getItem(SPACE_DIRTY_STORAGE_KEY) || 0) } catch {}
+    const syncIfDirtyAcrossTabs = () => {
+        if (!state.authenticated) return
+        state.allItemsCache = null
+        loadSpaceItems({ forceNetwork: true }).catch(() => {})
+    }
+    if (typeof BroadcastChannel === 'function') {
+        try {
+            const ch = new BroadcastChannel('cf-notepad:space')
+            ch.addEventListener('message', ev => {
+                if (ev?.data?.type === 'bookmarked') syncIfDirtyAcrossTabs()
+            })
+        } catch {}
+    }
+    window.addEventListener('storage', ev => {
+        if (ev.key === SPACE_DIRTY_STORAGE_KEY) syncIfDirtyAcrossTabs()
+    })
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return
+        try {
+            const dirtyAt = Number(localStorage.getItem(SPACE_DIRTY_STORAGE_KEY) || 0)
+            if (dirtyAt > lastKnownDirtyAt) {
+                lastKnownDirtyAt = dirtyAt
+                syncIfDirtyAcrossTabs()
+            }
+        } catch {}
     })
 
     // Facet & Format filters
@@ -1222,14 +1520,14 @@ export function initSpaceApp() {
     $('space-prev-page')?.addEventListener('click', () => {
         if (state.page > 1) {
             state.page -= 1
-            loadSpaceItems().catch(() => {})
+            loadSpaceItems({ forceNetwork: true }).catch(() => {})
         }
     })
     $('space-next-page')?.addEventListener('click', () => {
         const totalPages = Number(state.pagination?.totalPages || 1)
         if (state.page < totalPages) {
             state.page += 1
-            loadSpaceItems().catch(() => {})
+            loadSpaceItems({ forceNetwork: true }).catch(() => {})
         }
     })
 
@@ -1272,6 +1570,7 @@ export function initSpaceApp() {
         state.authenticated = false
         state.account = null
         state.items = []
+        state.allItemsCache = null
         state.passkeys = []
         state.circles = []
         state.annotations = []
@@ -1575,7 +1874,7 @@ export function initSpaceApp() {
         }
         renderLocalDrafts()
         if (publishedCount > 0) {
-            await loadSpaceItems().catch(() => {})
+            await loadSpaceItems({ forceNetwork: true }).catch(() => {})
             if (!blocked) setStatus(t.importSuccess(publishedCount), 'success')
         }
         if (btn) {
@@ -1613,7 +1912,7 @@ export function initSpaceApp() {
             try { localStorage.setItem(SPACE_IMPORT_PROMPTED_KEY, '1') } catch {}
             closeImportModal()
             setStatus(t.importSuccess(importedCount), 'success')
-            await loadSpaceItems()
+            await loadSpaceItems({ forceNetwork: true })
         } catch (err) {
             const statusEl = $('guest-import-status')
             if (statusEl) {
@@ -1628,13 +1927,23 @@ export function initSpaceApp() {
     // Initial render
     renderAuthVisibility()
     if (state.authenticated) {
-        renderSpaceItems()
+        if (state.sort !== 'pinned_recent' && Array.isArray(state.allItemsCache)) {
+            applyClientFilterAndRender()
+        } else {
+            renderSpaceItems()
+        }
         renderPasskeys()
         renderCircles()
         renderLocalDrafts()
-        loadAnnotations().catch(() => {})
         maybeAutoPromptLocalImport({ forceCheck: false }).catch(() => {})
     }
+
+    // Lazy-load annotations only when switching to Annotations tab (or when idle)
+    document.querySelector('[data-space-tab="annotations"]')?.addEventListener('click', () => {
+        if (state.authenticated && state.annotations.length === 0) {
+            loadAnnotations().catch(() => {})
+        }
+    })
 
     return { state, loadSpaceItems, loadCircles, loadPasskeys, loadAnnotations, openImportModal }
 }

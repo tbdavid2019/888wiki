@@ -30,6 +30,7 @@ import {
     loginPasskeyStart,
     logoutSession,
     parseSessionCookie,
+    pinSpaceItem,
     previewGuestHistoryImport,
     readBoundedJsonBody,
     registerPasskeyFinish,
@@ -155,7 +156,7 @@ async function handleSpacePage(request, env, url) {
 
         if (session) {
             const [spaceRes, pkRes, circleRes] = await Promise.all([
-                listSpaceItems({ env, accountId: session.account_id, page: 1, pageSize: 50 }),
+                listSpaceItems({ env, accountId: session.account_id, page: 1, pageSize: 100 }),
                 listAccountPasskeys(env, session.account_id),
                 listCircles({ env, accountId: session.account_id }),
             ])
@@ -412,8 +413,10 @@ export async function handleAccountRoutes(request, env = globalThis) {
                 accountId: session.account_id,
                 facet: url.searchParams.get('facet') || 'all',
                 format: url.searchParams.get('format') || 'all',
+                q: url.searchParams.get('q') || '',
+                sort: url.searchParams.get('sort') || 'pinned_recent',
                 page: url.searchParams.get('page') || 1,
-                pageSize: url.searchParams.get('pageSize') || 50,
+                pageSize: url.searchParams.get('pageSize') || 100,
                 cursor: url.searchParams.get('cursor'),
                 limit: url.searchParams.get('limit'),
             })
@@ -435,6 +438,28 @@ export async function handleAccountRoutes(request, env = globalThis) {
                 editorFormat: body.editorFormat || 'markdown',
                 titleSummary: body.titleSummary || '',
                 request,
+            })
+            return jsonSuccess(data)
+        }
+
+        const spacePinMatch = pathname.match(/^\/api\/space\/items\/([^/]+)\/pin$/)
+        if (spacePinMatch) {
+            if (method !== 'POST') return methodNotAllowed(['POST'])
+            enforceAccountCsrf(request, env)
+            enforceJsonContentType(request)
+            const body = await readBoundedJsonBody(request, undefined, { allowEmpty: true })
+            const session = await requireAccountSession(request, env)
+            let itemKey = spacePinMatch[1]
+            try {
+                itemKey = decodeURIComponent(itemKey)
+            } catch {
+                throw new AccountServiceError(400, 'INVALID_ITEM_KEY', 'Invalid itemKey encoding')
+            }
+            const data = await pinSpaceItem({
+                env,
+                accountId: session.account_id,
+                itemKey,
+                pinned: body?.pinned !== false,
             })
             return jsonSuccess(data)
         }

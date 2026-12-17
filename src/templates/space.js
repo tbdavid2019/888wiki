@@ -277,7 +277,59 @@ a:hover { text-decoration: underline; }
     cursor: pointer;
 }
 .sp-chip.is-active { background: var(--sp-accent); color: var(--sp-accent-text); border-color: var(--sp-accent); }
-.sp-item-list { display: grid; gap: 12px; }
+.sp-chip-count {
+    display: inline-block;
+    margin-left: 4px;
+    opacity: 0.78;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+.sp-controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+.sp-search-wrap {
+    position: relative;
+    flex: 1 1 240px;
+    min-width: 0;
+}
+.sp-search-wrap .sp-input {
+    padding-right: 32px;
+}
+.sp-search-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: transparent;
+    color: var(--sp-muted);
+    cursor: pointer;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+.sp-search-clear:hover { color: var(--sp-text); background: var(--sp-surface-muted); }
+.sp-sort-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.sp-sort-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--sp-muted);
+    white-space: nowrap;
+}
+.sp-item-list { display: grid; gap: 10px; transition: opacity 0.15s ease; }
+.sp-item-list.is-loading { opacity: 0.55; pointer-events: none; }
 .sp-item-card {
     display: flex;
     flex-wrap: wrap;
@@ -288,6 +340,15 @@ a:hover { text-decoration: underline; }
     border-radius: 10px;
     border: 1px solid var(--sp-border);
     background: var(--sp-bg);
+}
+.sp-item-card.is-pinned {
+    border-color: color-mix(in srgb, var(--sp-accent) 55%, var(--sp-border));
+    background: color-mix(in srgb, var(--sp-accent) 4%, var(--sp-bg));
+}
+.sp-pin-btn.is-pinned {
+    border-color: color-mix(in srgb, var(--sp-accent) 55%, var(--sp-border));
+    color: var(--sp-accent);
+    background: color-mix(in srgb, var(--sp-accent) 10%, var(--sp-surface));
 }
 .sp-item-card.is-masked { opacity: 0.88; border-style: dashed; }
 .sp-item-main { flex: 1 1 260px; min-width: 0; }
@@ -351,9 +412,17 @@ function sanitizeBootstrapSpaceItem(item) {
         editorFormat: item.editorFormat || 'markdown',
         titleSummary: String(item.titleSummary || item.title || ''),
         lastActivityAt: Number(item.lastActivityAt || 0),
+        pinnedAt: Number(item.pinnedAt || 0),
+        annotationCount: Number(item.annotationCount || 0),
         shareId: item.shareId ? String(item.shareId) : '',
+        openWikiEditable: item.openWikiEditable === true,
         protectionBadge: item.protectionBadge || null,
         isBurnProtected: item.isBurnProtected === true,
+    }
+    if (item.stale) {
+        base.stale = true
+        base.status = item.status || 'unavailable'
+        base.actions = Array.isArray(item.actions) ? item.actions : ['remove']
     }
     if (accessLevel === 'edit') {
         base.notePath = String(item.notePath || '')
@@ -440,6 +509,9 @@ export const Space = (data = {}) => {
     <title>${escapeHtml(pageTitle)}</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+    <link rel="modulepreload" href="/js/account-space.mjs" />
+    <link rel="modulepreload" href="/js/account-auth.mjs" />
+    <link rel="modulepreload" href="/js/account-circle-picker.mjs" />
     <style>${getAccountSpaceThemeCss()}</style>
     ${turnstileEnabled ? '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>' : ''}
 </head>
@@ -516,20 +588,44 @@ export const Space = (data = {}) => {
             </div>
 
             <div id="space-panel-notes" data-space-panel="notes" class="sp-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
                     <div>
                         <h2 style="margin-bottom:2px;">${isZh ? '跨裝置私人筆記索引' : 'Personal Note Index'}</h2>
-                        <p class="sp-muted" style="margin:0;">${isZh ? '僅索引您建立、編輯、收藏或批註的項目；筆記本身的閱讀鎖與編輯鎖維持不變。' : 'Indexes notes you created, edited, bookmarked, or annotated without bypassing note passwords or Seals.'}</p>
+                        <p class="sp-muted" style="margin:0;">${isZh ? '支援跨裝置置頂、關鍵字搜尋、多維排序與一鍵編輯／分享；筆記原本的密碼鎖與 Seal 維持不變。' : 'Pin important notes, search, sort, copy links, and jump straight to edit or view across devices without bypassing passwords or Seals.'}</p>
                     </div>
-                    <button type="button" id="open-guest-import-btn" class="sp-btn sp-btn-primary">${isZh ? '匯入本機筆記與紀錄' : 'Import Local Notes & URLs'}</button>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <a href="/" class="sp-btn">${isZh ? '＋ 新增筆記' : '+ New Note'}</a>
+                        <button type="button" id="open-guest-import-btn" class="sp-btn sp-btn-primary">${isZh ? '匯入本機筆記與紀錄' : 'Import Local Notes & URLs'}</button>
+                    </div>
+                </div>
+
+                <div class="sp-controls-bar">
+                    <div class="sp-search-wrap">
+                        <input id="space-search-input" class="sp-input" type="search" placeholder="${isZh ? '搜尋標題或筆記路徑...' : 'Search by title or path...'}" aria-label="${isZh ? '搜尋我的空間筆記' : 'Search notes in My Space'}" />
+                        <button type="button" id="space-search-clear" class="sp-search-clear" aria-label="${isZh ? '清除搜尋' : 'Clear search'}" hidden>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </button>
+                    </div>
+                    <div class="sp-sort-wrap">
+                        <label for="space-sort-select" class="sp-sort-label">${isZh ? '排序：' : 'Sort:'}</label>
+                        <select id="space-sort-select" class="sp-select" style="width:auto;min-height:38px;font-size:13px;" aria-label="${isZh ? '筆記排序方式' : 'Sort notes by'}">
+                            <option value="pinned_recent">${isZh ? '置頂優先 · 最近更新' : 'Pinned · Recent Activity'}</option>
+                            <option value="recent">${isZh ? '最近更新（新 → 舊）' : 'Newest First'}</option>
+                            <option value="oldest">${isZh ? '最早更新（舊 → 新）' : 'Oldest First'}</option>
+                            <option value="title_asc">${isZh ? '標題 A → Z' : 'Title A → Z'}</option>
+                            <option value="title_desc">${isZh ? '標題 Z → A' : 'Title Z → A'}</option>
+                            <option value="editable">${isZh ? '可編輯優先' : 'Editable First'}</option>
+                            <option value="format">${isZh ? '依格式分類' : 'By Format'}</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="sp-chip-row" id="space-facet-filters" aria-label="${isZh ? '活動分類篩選' : 'Activity facet filter'}">
-                    <button type="button" class="sp-chip is-active" data-facet="all">${isZh ? '全部 / All' : 'All'}</button>
-                    <button type="button" class="sp-chip" data-facet="created">${isZh ? '我建立的 / Created' : 'Created'}</button>
-                    <button type="button" class="sp-chip" data-facet="edited">${isZh ? '參與編輯 / Edited' : 'Edited'}</button>
-                    <button type="button" class="sp-chip" data-facet="bookmarked">${isZh ? '收藏 / Bookmarked' : 'Bookmarked'}</button>
-                    <button type="button" class="sp-chip" data-facet="annotated">${isZh ? '參與批註 / Annotated' : 'Annotated'}</button>
+                    <button type="button" class="sp-chip is-active" data-facet="all">${isZh ? '全部' : 'All'}<span class="sp-chip-count" data-facet-count="all"></span></button>
+                    <button type="button" class="sp-chip" data-facet="created">${isZh ? '我建立的' : 'Created'}<span class="sp-chip-count" data-facet-count="created"></span></button>
+                    <button type="button" class="sp-chip" data-facet="edited">${isZh ? '參與編輯' : 'Edited'}<span class="sp-chip-count" data-facet-count="edited"></span></button>
+                    <button type="button" class="sp-chip" data-facet="bookmarked">${isZh ? '我的收藏' : 'Bookmarked'}<span class="sp-chip-count" data-facet-count="bookmarked"></span></button>
+                    <button type="button" class="sp-chip" data-facet="annotated">${isZh ? '參與批註' : 'Annotated'}<span class="sp-chip-count" data-facet-count="annotated"></span></button>
                 </div>
 
                 <div class="sp-chip-row" id="space-format-filters" aria-label="${isZh ? '格式篩選' : 'Format filter'}">

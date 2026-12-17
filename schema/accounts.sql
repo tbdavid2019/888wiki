@@ -88,6 +88,13 @@ CREATE TABLE IF NOT EXISTS account_space_items (
     UNIQUE (account_id, note_path, note_uid)
 );
 
+CREATE TABLE IF NOT EXISTS account_space_pins (
+    account_id TEXT NOT NULL,
+    item_key TEXT NOT NULL,
+    pinned_at INTEGER NOT NULL,
+    PRIMARY KEY (account_id, item_key)
+);
+
 CREATE TABLE IF NOT EXISTS pending_import_finalizations (
     commit_id TEXT PRIMARY KEY,
     account_id TEXT NOT NULL,
@@ -160,3 +167,6 @@ ON account_annotation_links (account_id, note_path, note_uid);
 
 CREATE INDEX IF NOT EXISTS idx_account_annotation_links_thread_id
 ON account_annotation_links (thread_id);
+
+CREATE INDEX IF NOT EXISTS idx_account_space_pins_account_pinned
+ON account_space_pins (account_id, pinned_at DESC);

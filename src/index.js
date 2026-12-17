@@ -2517,6 +2517,26 @@ async function renderSharePage(request, presentationMode = false, execution = {}
     }, viewDeviceCookie ? { 'Set-Cookie': viewDeviceCookie } : {})
 }
 
+router.get('/share/:shareId/edit', async (request) => {
+    const { shareId } = request.params
+    const origin = new URL(request.url).origin
+    const cookie = Cookies.parse(request.headers.get('Cookie') || '')
+    const now = Math.floor(Date.now() / 1000)
+    const resolved = await resolveAuthoritativeShare(shareId, { includeContent: false, nowUnix: now })
+    if (resolved?.status !== 'active' || !resolved.path || resolved.metadata?.share !== true) {
+        return Response.redirect(`${origin}/share/${encodeURIComponent(shareId)}`, 302)
+    }
+    const path = resolved.path
+    const metadata = resolved.metadata || {}
+    const isAuthor = await isNoteAuthor(request, path, cookie, { noteUid: metadata?.noteUid || '' })
+    const { valid, role } = await checkAuth(cookie, path, { shareId, noteUid: metadata?.noteUid || '' })
+    const isOpenWiki = !metadata.pw && !metadata.vpw && !isBurnProtected(metadata) && !isShareVaultRestricted(metadata)
+    if (isOpenWiki || isAuthor || (valid && role === 'edit' && !isShareVaultRestricted(metadata))) {
+        return Response.redirect(`${origin}/${encodeURIComponent(path)}`, 302)
+    }
+    return Response.redirect(`${origin}/share/${encodeURIComponent(shareId)}`, 302)
+})
+
 router.get('/share/:shareId', async (request, execution) => {
     return renderSharePage(request, false, execution)
 })

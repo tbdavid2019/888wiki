@@ -881,3 +881,66 @@ test('legacy notes lacking metadata.titleSummary extract heading title from cont
     const bm = await bookmarkNoteToSpace({ env, accountId, shareId: legacyShareId })
     assert.equal(bm.item.titleSummary, '📊 Legacy Markdown Heading')
 })
+
+test('bookmarking bumps activity timestamp, Space supports pin/sort/search, and open-Wiki shares flag openWikiEditable without leaking notePath', async () => {
+    const { accountDb, env } = makeSpaceEnv()
+    const { accountId, cookie } = seedAccountAndSession(accountDb)
+
+    const alpha = await commitAuthoritativeNoteWrite({
+        path: 'alpha-wiki',
+        content: '# Alpha Guide',
+        nextMetadata: { share: true, title: 'Alpha Guide', editorFormat: 'markdown' },
+        isNewNote: true,
+        nowUnix: 1000,
+        env,
+    })
+    const zeta = await commitAuthoritativeNoteWrite({
+        path: 'zeta-pw',
+        content: '# Zeta Locked',
+        nextMetadata: { share: true, title: 'Zeta Locked', pw: 'pw-hash', editorFormat: 'block' },
+        isNewNote: true,
+        nowUnix: 2000,
+        env,
+    })
+
+    const bmAlpha1 = await bookmarkNoteToSpace({ env, accountId, shareId: alpha.shareId, nowUnix: 1000 })
+    const bmZeta = await bookmarkNoteToSpace({ env, accountId, shareId: zeta.shareId, nowUnix: 2000 })
+
+    // Re-bookmarking alpha later MUST bump lastActivityAt above zeta
+    await bookmarkNoteToSpace({ env, accountId, shareId: alpha.shareId, nowUnix: 3000 })
+    const recentList = await listSpaceItems({ env, accountId, sort: 'recent' })
+    assert.equal(recentList.items[0].itemKey, bmAlpha1.item.itemKey)
+    assert.equal(recentList.items[0].lastActivityAt, 3000)
+    assert.equal(recentList.items[0].notePath, undefined)
+    assert.equal(recentList.items[0].openWikiEditable, true)
+
+    // Pin zeta via HTTP endpoint so pinned_recent puts zeta first
+    const pinRes = await handleAccountRoutes(req(`/api/space/items/${encodeURIComponent(bmZeta.item.itemKey)}/pin`, {
+        method: 'POST',
+        cookie,
+        body: { pinned: true },
+    }), env)
+    assert.equal(pinRes.status, 200)
+
+    const pinnedFirst = await (await handleAccountRoutes(req('/api/space/items?sort=pinned_recent', { cookie }), env)).json()
+    assert.equal(pinnedFirst.items[0].itemKey, bmZeta.item.itemKey)
+    assert.ok(pinnedFirst.items[0].pinnedAt > 0)
+    assert.equal(pinnedFirst.items[0].openWikiEditable, false)
+
+    // Sort by title_asc & search query q
+    const titleAsc = await (await handleAccountRoutes(req('/api/space/items?sort=title_asc', { cookie }), env)).json()
+    assert.equal(titleAsc.items[0].titleSummary, 'Alpha Guide')
+    const searched = await (await handleAccountRoutes(req('/api/space/items?q=zeta', { cookie }), env)).json()
+    assert.equal(searched.items.length, 1)
+    assert.equal(searched.items[0].itemKey, bmZeta.item.itemKey)
+
+    // Unpin zeta
+    const unpinRes = await handleAccountRoutes(req(`/api/space/items/${encodeURIComponent(bmZeta.item.itemKey)}/pin`, {
+        method: 'POST',
+        cookie,
+        body: { pinned: false },
+    }), env)
+    assert.equal(unpinRes.status, 200)
+    const afterUnpin = await listSpaceItems({ env, accountId, sort: 'pinned_recent' })
+    assert.equal(afterUnpin.items[0].pinnedAt, 0)
+})

@@ -479,6 +479,22 @@ test('share footer consolidates Recent Share Links and My Space into the rightmo
         const pickerSource = readFileSync(new URL('../static/js/account-circle-picker.mjs', import.meta.url), 'utf8')
         assert.doesNotMatch(pickerSource, /textContent\s*=\s*'✕'/)
         assert.match(pickerSource, /<svg[^>]*><line x1="18" y1="6" x2="6" y2="18"><\/line>/)
+
+        // /share/:shareId/edit redirects directly to /<path> for open Wiki notes, and back to /share/:shareId for protected notes
+        const openEditRes = await worker.fetch(new Request(`https://wiki.david888.com/share/${shareId}/edit`, { redirect: 'manual' }), env, ctx)
+        assert.equal(openEditRes.status, 302)
+        assert.equal(openEditRes.headers.get('Location'), 'https://wiki.david888.com/footer-merge-note')
+
+        const createPwRes = await worker.fetch(new Request('https://wiki.david888.com/api/locked-edit-note', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: '# Locked', share: true, pw: 'secret123' }),
+        }), env, ctx)
+        assert.equal(createPwRes.status, 200)
+        const pwShareId = (await createPwRes.json()).data.shareUrl.split('/share/')[1]
+        const pwEditRes = await worker.fetch(new Request(`https://wiki.david888.com/share/${pwShareId}/edit`, { redirect: 'manual' }), env, ctx)
+        assert.equal(pwEditRes.status, 302)
+        assert.equal(pwEditRes.headers.get('Location'), `https://wiki.david888.com/share/${pwShareId}`)
     } finally {
         cleanupGlobals()
     }

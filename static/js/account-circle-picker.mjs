@@ -494,6 +494,14 @@ export async function openCirclePicker(options = {}) {
         }
 
         if (typeof window !== 'undefined') {
+            try { localStorage.setItem('cf-notepad:space-dirty-at', String(Date.now())) } catch {}
+            if (typeof BroadcastChannel === 'function') {
+                try {
+                    const ch = new BroadcastChannel('cf-notepad:space')
+                    ch.postMessage({ type: 'bookmarked', shareId: spaceItem?.shareId || options.shareId || '' })
+                    ch.close()
+                } catch {}
+            }
             window.dispatchEvent(new CustomEvent('cf-notepad:space-bookmarked', {
                 detail: {
                     itemKey: spaceItem?.itemKey || '',
@@ -510,7 +518,7 @@ export async function openCirclePicker(options = {}) {
         const circles = Array.isArray(circlesRes?.circles) ? circlesRes.circles : (Array.isArray(circlesRes) ? circlesRes : [])
 
         // Replace loading banner with a clean saved-note confirmation strip
-        const noteLabel = String(options.titleSummary || spaceItem?.titleSummary || '').trim() || t.untitledNote
+        const noteLabel = String(spaceItem?.titleSummary || options.titleSummary || '').trim() || t.untitledNote
         const savedStrip = document.createElement('div')
         savedStrip.className = 'cp-saved-strip'
 
