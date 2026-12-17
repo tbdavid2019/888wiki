@@ -735,7 +735,7 @@ export const PASSKEY_DROPDOWN_MENU = (lang, { accountEnabled = false, isBurnInte
                         </span>
                     </a>
                     ` : ''}
-                    <button type="button"${includeShareHistoryId ? ' id="share-history-btn"' : ''} class="toolbar-icon-button share-history-trigger dropdown-item dropdown-item-rich" data-tooltip="${t.recentSharesTitle}" title="${isZh ? '最近分享紀錄' : 'Recent shares'}" aria-label="${isZh ? '最近分享紀錄' : 'Recent shares'}" aria-haspopup="dialog" aria-expanded="false" role="menuitem">
+                    <button type="button"${includeShareHistoryId ? ' id="share-history-btn"' : ''} class="share-history-trigger dropdown-item dropdown-item-rich" data-tooltip="${t.recentSharesTitle}" title="${isZh ? '最近分享紀錄' : 'Recent shares'}" aria-label="${isZh ? '最近分享紀錄' : 'Recent shares'}" aria-haspopup="dialog" aria-expanded="false" role="menuitem">
                         ${SVG_ICONS.shareHistory}
                         <span class="dropdown-item-copy">
                             <strong>${isZh ? '最近分享紀錄' : 'Recent Share Links'}</strong>
@@ -1076,7 +1076,7 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
                                         <div class="dropdown-menu-label">${lang === 'zh-TW' ? '版本與紀錄' : 'History & Records'}</div>
                                         <div class="dropdown-group-card">
                                             ${showNoteHistory ? `
-                                                <button type="button" id="note-history-btn" class="toolbar-icon-button note-history-trigger dropdown-item dropdown-item-rich" data-tooltip="${t.historyTitle}" aria-haspopup="dialog" aria-expanded="false" title="${t.historyTitle}" aria-label="${t.historyTitle}">
+                                                <button type="button" id="note-history-btn" class="note-history-trigger dropdown-item dropdown-item-rich" data-tooltip="${t.historyTitle}" aria-haspopup="dialog" aria-expanded="false" title="${t.historyTitle}" aria-label="${t.historyTitle}">
                                                     ${SVG_ICONS.history}
                                                     <span class="dropdown-item-copy">
                                                         <strong>${t.historyTitle}</strong>
@@ -1085,7 +1085,7 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
                                                     <span class="sr-only">${t.historyTitle}</span>
                                                 </button>
                                             ` : ''}
-                                            <button type="button" id="share-history-btn" class="toolbar-icon-button share-history-trigger dropdown-item dropdown-item-rich" data-tooltip="${t.recentSharesTitle}" title="${lang === 'zh-TW' ? '最近分享紀錄' : 'Recent shares'}" aria-label="${lang === 'zh-TW' ? '最近分享紀錄' : 'Recent shares'}" aria-haspopup="dialog" aria-expanded="false">
+                                            <button type="button" id="share-history-btn" class="share-history-trigger dropdown-item dropdown-item-rich" data-tooltip="${t.recentSharesTitle}" title="${lang === 'zh-TW' ? '最近分享紀錄' : 'Recent shares'}" aria-label="${lang === 'zh-TW' ? '最近分享紀錄' : 'Recent shares'}" aria-haspopup="dialog" aria-expanded="false">
                                                 ${SVG_ICONS.shareHistory}
                                                 <span class="dropdown-item-copy">
                                                     <strong>${t.recentSharesTitle}</strong>
@@ -1124,7 +1124,7 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
                                         <div class="dropdown-menu-label">${lang === 'zh-TW' ? '版本與紀錄' : 'History & Records'}</div>
                                         <div class="dropdown-group-card">
                                             ${showNoteHistory ? `
-                                                <button type="button" id="note-history-btn-draft" class="toolbar-icon-button note-history-trigger dropdown-item dropdown-item-rich" data-tooltip="${t.historyTitle}" aria-haspopup="dialog" aria-expanded="false" title="${t.historyTitle}" aria-label="${t.historyTitle}">
+                                                <button type="button" id="note-history-btn-draft" class="note-history-trigger dropdown-item dropdown-item-rich" data-tooltip="${t.historyTitle}" aria-haspopup="dialog" aria-expanded="false" title="${t.historyTitle}" aria-label="${t.historyTitle}">
                                                     ${SVG_ICONS.history}
                                                     <span class="dropdown-item-copy">
                                                         <strong>${t.historyTitle}</strong>
@@ -1133,7 +1133,7 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
                                                     <span class="sr-only">${t.historyTitle}</span>
                                                 </button>
                                             ` : ''}
-                                            <button type="button" id="share-history-btn-draft" class="toolbar-icon-button share-history-trigger dropdown-item dropdown-item-rich" data-tooltip="${t.recentSharesTitle}" title="${lang === 'zh-TW' ? '最近分享紀錄' : 'Recent shares'}" aria-label="${lang === 'zh-TW' ? '最近分享紀錄' : 'Recent shares'}" aria-haspopup="dialog" aria-expanded="false">
+                                            <button type="button" id="share-history-btn-draft" class="share-history-trigger dropdown-item dropdown-item-rich" data-tooltip="${t.recentSharesTitle}" title="${lang === 'zh-TW' ? '最近分享紀錄' : 'Recent shares'}" aria-label="${lang === 'zh-TW' ? '最近分享紀錄' : 'Recent shares'}" aria-haspopup="dialog" aria-expanded="false">
                                                 ${SVG_ICONS.shareHistory}
                                                 <span class="dropdown-item-copy">
                                                     <strong>${t.recentSharesTitle}</strong>

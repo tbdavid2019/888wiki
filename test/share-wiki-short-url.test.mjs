@@ -471,10 +471,14 @@ test('share footer consolidates Recent Share Links and My Space into the rightmo
         // Consolidated dropdown exists on the far right with #footer-passkey-btn and #share-history-btn inside
         assert.match(html, /id="footer-passkey-dropdown"/)
         assert.match(html, /id="footer-passkey-btn"/)
-        assert.match(html, /id="share-history-btn"/)
+        assert.match(html, /id="share-history-btn" class="share-history-trigger dropdown-item dropdown-item-rich"/)
         // No duplicate standalone "紀錄" or "我的空間" toolbar button labels in the middle footer bar
         assert.doesNotMatch(html, /<span class="toolbar-button-label">紀錄<\/span>/)
         assert.doesNotMatch(html, /<span class="toolbar-button-label">我的空間<\/span>/)
+        // Circle picker modal uses inline SVG close icon instead of raw Unicode ✕ (which renders as tofu in some fonts)
+        const pickerSource = readFileSync(new URL('../static/js/account-circle-picker.mjs', import.meta.url), 'utf8')
+        assert.doesNotMatch(pickerSource, /textContent\s*=\s*'✕'/)
+        assert.match(pickerSource, /<svg[^>]*><line x1="18" y1="6" x2="6" y2="18"><\/line>/)
     } finally {
         cleanupGlobals()
     }

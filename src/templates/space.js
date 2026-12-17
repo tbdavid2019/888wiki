@@ -629,7 +629,7 @@ export const Space = (data = {}) => {
         <div class="sp-modal-dialog">
             <div class="sp-modal-header">
                 <h2 id="guest-import-title" style="margin:0;">${isZh ? '匯入本機筆記、分享紀錄或貼上網址' : 'Import Local Notes, Share History & URLs'}</h2>
-                <button type="button" id="guest-import-close" class="sp-btn sp-btn-sm" aria-label="${isZh ? '關閉' : 'Close'}">✕</button>
+                <button type="button" id="guest-import-close" class="sp-btn sp-btn-sm" aria-label="${isZh ? '關閉' : 'Close'}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
             </div>
             <p class="sp-muted" style="margin-top:0;">${isZh ? '自動讀取本機曾編輯過的已發布筆記（憑瀏覽器授權可還原 edit 編輯權限）與 cf-notepad:share-history 分享連結；亦可手動貼上既有筆記或分享網址進行認領。未發布草稿不會被靜默上傳。' : 'Reads locally edited published notes (restoring edit access when browser proof matches) and cf-notepad:share-history links, or paste existing note/share URLs below to claim them. Unpublished drafts are never uploaded silently.'}</p>
             <div class="sp-field" style="margin-bottom:12px;">
