@@ -2396,6 +2396,10 @@ async function renderSharePage(request, presentationMode = false, execution = {}
     const canonicalPath = presentationMode ? presentationPath : sharePath
     const canonicalUrl = `${origin}${canonicalPath}`
 
+    const isEditProtected = Boolean(metadata.pw || metadata.vpw)
+    const isVaultRestricted = isShareVaultRestricted(metadata)
+    const allowShareEdit = !isBurnInterstitial && !isEditProtected && !isVaultRestricted
+
     const acceptsMarkdown = requestAcceptsMarkdown(request)
     if (acceptsMarkdown) {
         if (isShareTimeLocked(metadata, now) && !isAuthor) {
@@ -2417,7 +2421,7 @@ async function renderSharePage(request, presentationMode = false, execution = {}
                 canonical_url: canonicalUrl,
                 share_url: `${origin}${sharePath}`,
                 presentation_url: presentationMode ? canonicalUrl : `${origin}${presentationPath}`,
-                ...(isAuthor ? { note_path: path } : {}),
+                ...((isAuthor || allowShareEdit) ? { note_path: path, edit_url: `${origin}/${path}` } : {}),
             }),
         )
     }
@@ -2466,9 +2470,6 @@ async function renderSharePage(request, presentationMode = false, execution = {}
     const tocParam = (shareReqUrl.searchParams.get('toc') || '').toLowerCase()
     const autoToc = tocParam === '1' || tocParam === 'true' || tocParam === 'pinned' || shareReqUrl.searchParams.has('toc')
 
-    const isEditProtected = Boolean(metadata.pw || metadata.vpw)
-    const isVaultRestricted = isShareVaultRestricted(metadata)
-    const allowShareEdit = !isBurnInterstitial && !isEditProtected && !isVaultRestricted
     const safeExtBase = isAuthor ? metadata : sanitizePublicNoteMetadata(metadata)
 
     return returnPage('Share', {
@@ -2629,6 +2630,147 @@ async function handlePulseRequest(request) {
         remaining: formatShareRemainingTime(nextDueAt, now, lang),
     })
 }
+
+router.get('/api/shares/:shareId', async (request) => {
+    const { shareId } = request.params
+    const url = new URL(request.url)
+    const origin = url.origin
+    const cookie = Cookies.parse(request.headers.get('Cookie') || '')
+    const now = Math.floor(Date.now() / 1000)
+    const resolved = await resolveAuthoritativeShare(shareId, { includeContent: true, nowUnix: now })
+
+    if (resolved?.status === 'burned') {
+        return returnJSON(410, 'Share has been burned and destroyed', { status: 410 })
+    }
+    if (resolved?.status === 'expired') {
+        return returnJSON(410, 'Share has expired', { status: 410 })
+    }
+    if (resolved?.status !== 'active' || !resolved.path) {
+        return returnJSON(404, 'Share not found', { status: 404 })
+    }
+
+    const path = resolved.path
+    const value = resolved.value || ''
+    const metadata = resolved.metadata || {}
+    const noteResult = { value, metadata, _source: resolved.source || 'd1' }
+    const isAuthor = await isNoteAuthor(request, path, cookie, { noteUid: metadata?.noteUid || '' })
+
+    if (metadata.share !== true) {
+        if (isShareBurned(metadata)) {
+            return returnJSON(410, 'Share has been burned and destroyed', { status: 410 })
+        }
+        if (metadata.shareExpiresAt && metadata.shareExpiresAt <= now) {
+            return returnJSON(410, 'Share has expired', { status: 410 })
+        }
+        return returnJSON(404, 'Share not found', { status: 404 })
+    }
+
+    if (!isAuthor) {
+        if (isShareBurned(metadata) || metadata.shareBurnedAt) {
+            return returnJSON(410, 'Share has been burned and destroyed', { status: 410 })
+        }
+        if (metadata.shareExpiresAt && metadata.shareExpiresAt <= now) {
+            return returnJSON(410, 'Share has expired', { status: 410 })
+        }
+        if (isShareTimeLocked(metadata, now)) {
+            return returnJSON(423, 'Share is time-locked and cannot be viewed yet', { status: 423 })
+        }
+        if (metadata.shareMode === 'deadman' && metadata.sharePulseDueAt && metadata.sharePulseDueAt > now) {
+            return returnJSON(423, "Dead Man's Switch is active. Vault is sealed until check-in expires.", { status: 423 })
+        }
+        if (isBurnProtected(metadata)) {
+            if (resolved.unbackfilled || isUnbackfilledBurnNote(noteResult)) {
+                return returnJSON(409, 'Burn-after-reading share requires D1 backfill before access', { status: 409 })
+            }
+            return returnJSON(400, 'Burn-after-reading shares must be revealed via /share/:shareId or /api/shares/:shareId/reveal', { status: 400 })
+        }
+    }
+
+    const queryPw = url.searchParams.get('pw')
+    const authHeader = request.headers.get('Authorization')
+    const headerPw = authHeader ? authHeader.replace('Bearer ', '').trim() : null
+    const providedPw = queryPw || headerPw
+    let hasEditAuth = isAuthor
+
+    if (metadata.vpw || metadata.pw) {
+        const authResult = await checkAuth(cookie, path, { shareId, noteUid: metadata?.noteUid || '' })
+        const cookieAuthed = Boolean(authResult?.valid)
+        if (authResult?.role === 'edit') {
+            hasEditAuth = true
+        }
+        const matchesEditPw = Boolean(providedPw && metadata.pw && await passwordMatches(providedPw, metadata.pw))
+        const matchesViewPw = Boolean(providedPw && metadata.vpw && await passwordMatches(providedPw, metadata.vpw))
+        if (matchesEditPw) {
+            hasEditAuth = true
+        }
+        if (metadata.vpw && !isAuthor && !cookieAuthed && !matchesViewPw && !matchesEditPw) {
+            if (!providedPw) return returnJSON(401, 'Unauthorized: Password required', { status: 401 })
+            return returnJSON(403, 'Forbidden: Incorrect password', { status: 403 })
+        }
+    }
+
+    const isEditProtected = Boolean(metadata.pw || metadata.vpw)
+    const isVaultRestricted = isShareVaultRestricted(metadata)
+    const allowShareEdit = !isEditProtected && !isVaultRestricted
+    const canExposeEditPath = isAuthor || allowShareEdit || (hasEditAuth && !isVaultRestricted)
+
+    if (url.searchParams.get('format') === 'raw') {
+        return new Response(value || '', {
+            headers: {
+                'Content-Type': ['block', 'canvas', 'whiteboard'].includes(resolveEditorFormat(metadata, value))
+                    ? 'application/json;charset=UTF-8'
+                    : 'text/markdown;charset=UTF-8',
+                'Access-Control-Allow-Origin': '*',
+            },
+        })
+    }
+
+    const displayMetadata = isAuthor ? { ...metadata } : sanitizePublicNoteMetadata(metadata)
+    delete displayMetadata.pw
+    delete displayMetadata.vpw
+
+    return returnJSON(0, {
+        shareId,
+        shareUrl: `${origin}/share/${shareId}`,
+        editable: canExposeEditPath,
+        ...(canExposeEditPath ? {
+            path,
+            editUrl: `${origin}/${path}`,
+            apiUrl: `${origin}/api/${path}`,
+        } : {}),
+        content: value,
+        metadata: displayMetadata,
+    })
+})
+
+router.post('/api/shares/:shareId', async (request) => {
+    if (isMaintenanceMode()) return maintenanceModeResponse()
+    const { shareId } = request.params
+    const cookie = Cookies.parse(request.headers.get('Cookie') || '')
+    const now = Math.floor(Date.now() / 1000)
+    const resolved = await resolveAuthoritativeShare(shareId, { includeContent: true, nowUnix: now })
+
+    if (resolved?.status === 'burned') {
+        return returnJSON(410, 'Share has been burned and destroyed', { status: 410 })
+    }
+    if (resolved?.status === 'expired') {
+        return returnJSON(410, 'Share has expired', { status: 410 })
+    }
+    if (resolved?.status !== 'active' || !resolved.path) {
+        return returnJSON(404, 'Share not found', { status: 404 })
+    }
+
+    const metadata = resolved.metadata || {}
+    if (metadata.share !== true) {
+        return returnJSON(404, 'Share not found', { status: 404 })
+    }
+    const isAuthor = await isNoteAuthor(request, resolved.path, cookie, { noteUid: metadata?.noteUid || '' })
+    if (!isAuthor && isShareVaultRestricted(metadata)) {
+        return returnJSON(403, 'Forbidden: Vault or expiring shares cannot be edited via share link', { status: 403 })
+    }
+
+    return handleApiNotePost(request, resolved.path)
+})
 
 router.get('/api/shares/:shareId/pulse', async request => handlePulseRequest(request))
 router.post('/api/shares/:shareId/pulse', async request => handlePulseRequest(request))
@@ -3982,9 +4124,8 @@ router.get('/api/:path/pdf', async (request) => handleNotePdfExport(request))
 
 router.post('/api/upload', async (request) => handleR2ImageUpload(request, { requireTurnstile: false }))
 
-router.post('/api/:path', async (request) => {
+async function handleApiNotePost(request, path) {
     if (isMaintenanceMode()) return maintenanceModeResponse()
-    const { path } = request.params
     if (isReservedSlug(path)) {
         return returnJSON(400, 'Reserved path cannot be used for notes', { status: 400 })
     }
@@ -4302,7 +4443,9 @@ router.post('/api/:path', async (request) => {
         console.error('API Error:', error)
         return returnJSON(500, `API Internal Error: ${error.message}`)
     }
-})
+}
+
+router.post('/api/:path', async (request) => handleApiNotePost(request, request.params.path))
 
 async function handleDirectNoteRequest(request, { isHead = false } = {}) {
     const lang = getI18n(request)

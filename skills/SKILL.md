@@ -83,10 +83,17 @@ curl -X GET "https://wiki.david888.com/share/<share-id>" \
 
 You can use the same header on `https://wiki.david888.com/<path>`.
 
+Reading & editing from a public `/share/<share-id>` link:
+- **Open Wiki shares** (no `pw`/`vpw`, no Seal/expiration) are collaborative by default — they are **NOT** read-only!
+- `GET /share/<share-id>` with `Accept: text/markdown` includes `note_path` and `edit_url` in the YAML frontmatter for open Wiki shares.
+- `GET /api/shares/<share-id>` returns JSON with `editable`, `path`, `editUrl`, `apiUrl`, `content`, and `metadata` (password-protected or Seal/expiring shares omit `path` unless edit credentials are supplied).
+- `POST /api/shares/<share-id>` accepts the exact same write/append payload as `POST /api/<path>` (e.g., `{"text": "...", "append": true}`).
+- Native MCP `read_note`, `write_note`, and `append_note` also accept `share_id`, `share_url`, or a `/share/<share-id>` URL directly in `path`.
+
 Reading priority for agents:
 1. Prefer `GET /api/<path>` when you know the note path.
-2. Otherwise use `GET /share/<share-id>` with `Accept: text/markdown`.
-3. Only fall back to HTML parsing when markdown negotiation is unavailable.
+2. When given a `/share/<share-id>` URL, use `GET /api/shares/<share-id>` (or `GET /share/<share-id>` with `Accept: text/markdown`) to read and resolve `note_path`, or call `POST /api/shares/<share-id>` / MCP directly to update or append.
+3. Only fall back to HTML parsing when markdown negotiation and API routes are unavailable.
 
 ### 2. Create/Overwrite a Page (POST)
 ```bash

@@ -164,7 +164,8 @@ test('security locks are consolidated in share options dropdown and share link o
 })
 
 test('footer uses icon-first controls for history and docs', () => {
-    assert.match(commonTemplateSource, /id="share-history-btn" class="toolbar-icon-button share-history-trigger"/)
+    assert.match(commonTemplateSource, /id="footer-passkey-dropdown"/)
+    assert.match(commonTemplateSource, /id="share-history-btn"[\s\S]*?share-history-trigger/)
     assert.match(commonTemplateSource, /id="note-history-btn"[\s\S]*?note-history-trigger/)
     assert.match(commonTemplateSource, /class="sr-only">\$\{t\.recentSharesTitle\}<\/span>/)
     assert.match(commonTemplateSource, /class="sr-only">\$\{t\.historyTitle\}<\/span>/)

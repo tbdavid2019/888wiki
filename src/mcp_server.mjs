@@ -9,6 +9,7 @@ import {
     isMaintenanceMode,
     isNotesRegistryEnabled,
     isUnbackfilledBurnNote,
+    resolveAuthoritativeShare,
 } from './storage_driver.mjs'
 import { renderMarkdownToHtml, extractMarkdownData, lintMarkdownText } from './markdown-processor.mjs'
 import { renderMarkdownToPdf } from './pdf_service.mjs'
@@ -21,7 +22,7 @@ import { AGENT_SKILL_MARKDOWN } from './generated/agent-skill.generated.mjs'
 import { parseCanvasDocument, validateCanvasDocument } from './canvas_document.mjs'
 import { parseWhiteboardDocument, validateWhiteboardDocument, whiteboardToMarkdown } from './whiteboard_document.mjs'
 import { buildWikiLinkCanvas } from '../static/js/canvas-v2/model/wikiGraphGenerator.mjs'
-import { parseExpirationSeconds, formatShareRemainingTime, isBurnProtected, isShareBurned } from './note_meta.js'
+import { parseExpirationSeconds, formatShareRemainingTime, isBurnProtected, isShareBurned, isShareTimeLocked, isShareVaultRestricted } from './note_meta.js'
 
 export const MCP_SERVER_INFO = {
     name: 'david888-wiki',
@@ -42,31 +43,46 @@ export const MCP_TOOLS_DEFINITIONS = [
     },
     {
         name: 'read_note',
-        description: 'Retrieve the markdown content and metadata of a note from David888 Wiki / Cloud Notepad.',
+        description: 'Retrieve the markdown content and metadata of a note from David888 Wiki / Cloud Notepad. Accepts either a note slug/path OR a public /share/<shareId> URL or share_id (unpassworded open Wiki shares also return their note_path and edit_url).',
         inputSchema: {
             type: 'object',
             properties: {
                 path: {
                     type: 'string',
-                    description: 'The unique slug/path of the note (e.g. "my-project-note" or "meeting-summary").',
+                    description: 'The note slug/path (e.g. "my-project-note") OR a /share/<shareId> path/URL (e.g. "https://wiki.david888.com/share/abc123").',
+                },
+                share_id: {
+                    type: 'string',
+                    description: 'Optional public shareId (e.g. "geilm1csAmQuhldLBFcHrw" or "3v8M1J") instead of path.',
+                },
+                share_url: {
+                    type: 'string',
+                    description: 'Optional full public share URL (e.g. "https://wiki.david888.com/share/3v8M1J") instead of path.',
                 },
                 password: {
                     type: 'string',
                     description: 'Optional View Lock or Edit Lock password if the note is password-protected.',
                 },
             },
-            required: ['path'],
         },
     },
     {
         name: 'write_note',
-        description: 'Create or overwrite a markdown note on David888 Wiki / Cloud Notepad. Returns both the edit URL and the public Share URL. Supports 2D slide presentations ("---"/"--") and Book Mode ("/book"). For the multi-chapter Book Orchestration SOP, call "get_authoring_skill_guide".',
+        description: 'Create or overwrite a markdown note on David888 Wiki / Cloud Notepad. Accepts either a note slug/path OR an open Wiki /share/<shareId> URL or share_id. Returns both the edit URL and the public Share URL. Supports 2D slide presentations ("---"/"--") and Book Mode ("/book"). For the multi-chapter Book Orchestration SOP, call "get_authoring_skill_guide".',
         inputSchema: {
             type: 'object',
             properties: {
                 path: {
                     type: 'string',
-                    description: 'The unique slug/path for the note (kebab-case recommended).',
+                    description: 'The unique slug/path for the note (kebab-case recommended) OR a /share/<shareId> path/URL for an existing open Wiki note.',
+                },
+                share_id: {
+                    type: 'string',
+                    description: 'Optional public shareId to resolve and update an existing open Wiki note.',
+                },
+                share_url: {
+                    type: 'string',
+                    description: 'Optional full public share URL to resolve and update an existing open Wiki note.',
                 },
                 text: {
                     type: 'string',
@@ -114,7 +130,7 @@ export const MCP_TOOLS_DEFINITIONS = [
                     description: 'Author pulse check-in interval for deadman switch (e.g. "3d", "7d", "14d", "30d"). If author fails to check in, the note auto-releases.',
                 },
             },
-            required: ['path', 'text'],
+            required: ['text'],
         },
     },
     {
@@ -224,13 +240,21 @@ export const MCP_TOOLS_DEFINITIONS = [
     },
     {
         name: 'append_note',
-        description: 'Append markdown content to the bottom of an existing note on David888 Wiki / Cloud Notepad.',
+        description: 'Append markdown content to the bottom of an existing note on David888 Wiki / Cloud Notepad. Accepts either a note slug/path OR an open Wiki /share/<shareId> URL or share_id.',
         inputSchema: {
             type: 'object',
             properties: {
                 path: {
                     type: 'string',
-                    description: 'The slug/path of the note.',
+                    description: 'The slug/path of the note OR a /share/<shareId> path/URL for an existing open Wiki note.',
+                },
+                share_id: {
+                    type: 'string',
+                    description: 'Optional public shareId to resolve and append to an existing open Wiki note.',
+                },
+                share_url: {
+                    type: 'string',
+                    description: 'Optional full public share URL to resolve and append to an existing open Wiki note.',
                 },
                 text: {
                     type: 'string',
@@ -241,7 +265,7 @@ export const MCP_TOOLS_DEFINITIONS = [
                     description: 'Optional Edit Lock credential if the note is protected.',
                 },
             },
-            required: ['path', 'text'],
+            required: ['text'],
         },
     },
     {
@@ -510,6 +534,66 @@ async function persistMcpNote({
     return commitResult
 }
 
+function extractShareIdFromTarget(raw = '') {
+    const trimmed = String(raw || '').trim()
+    if (!trimmed) return ''
+    const urlMatch = trimmed.match(/^(?:https?:\/\/[^/]+)?\/?share\/([A-Za-z0-9_-]+)(?:\/(?:present|book))?(?:[?#].*)?$/i)
+    return urlMatch ? urlMatch[1] : ''
+}
+
+async function resolveMcpNoteTarget(args = {}, { requireEdit = false } = {}) {
+    const explicitShareId = String(args.share_id || '').trim()
+    const shareUrlId = extractShareIdFromTarget(args.share_url || '')
+    const rawPath = String(args.path || '').trim()
+    const pathShareId = extractShareIdFromTarget(rawPath)
+    const shareId = explicitShareId || shareUrlId || pathShareId
+
+    if (shareId) {
+        const nowUnix = dayjs().unix()
+        const resolved = await resolveAuthoritativeShare(shareId, { includeContent: true, nowUnix })
+        if (resolved?.status === 'burned') {
+            return { error: { isError: true, text: `Error (410): Share "${shareId}" has been burned and destroyed.` } }
+        }
+        if (resolved?.status === 'expired') {
+            return { error: { isError: true, text: `Error (410): Share "${shareId}" has expired.` } }
+        }
+        if (resolved?.status !== 'active' || !resolved.path || resolved.metadata?.share !== true) {
+            return { error: { isError: true, text: `Error (404): Share "${shareId}" not found.` } }
+        }
+        const metadata = resolved.metadata || {}
+        if (isShareTimeLocked(metadata, nowUnix)) {
+            return { error: { isError: true, text: `Error (423): Share "${shareId}" is time-locked and cannot be accessed yet.` } }
+        }
+        if (metadata.shareMode === 'deadman' && metadata.sharePulseDueAt && metadata.sharePulseDueAt > nowUnix) {
+            return { error: { isError: true, text: `Error (423): Share "${shareId}" is sealed by Dead Man's Switch.` } }
+        }
+        if (requireEdit && isShareVaultRestricted(metadata)) {
+            return { error: { isError: true, text: `Error (403): Vault or expiring share "${shareId}" cannot be edited via share link.` } }
+        }
+        return {
+            path: resolved.path,
+            shareId,
+            resolvedFromShare: true,
+            noteResult: {
+                value: resolved.value || '',
+                metadata,
+                _source: resolved.source || 'd1',
+                unbackfilled: Boolean(resolved.unbackfilled),
+            },
+        }
+    }
+
+    if (!rawPath) {
+        return { error: { isError: true, text: 'Error: "path", "share_id", or "share_url" parameter is required.' } }
+    }
+    return {
+        path: rawPath,
+        shareId: '',
+        resolvedFromShare: false,
+        noteResult: null,
+    }
+}
+
 async function checkMcpBurnReadGuard({ path, noteResult, password = '' }) {
     const metadata = noteResult?.metadata || {}
     if (!isBurnProtected(metadata) && !isShareBurned(metadata)) {
@@ -578,27 +662,30 @@ async function executeMcpTool(name, args = {}, requestUrl) {
         }
 
         case 'read_note': {
-            const path = String(args.path || '').trim()
-            if (!path) {
-                return { isError: true, text: 'Error: "path" parameter is required.' }
-            }
-            const noteResult = await driverQueryNote(path)
+            const target = await resolveMcpNoteTarget(args, { requireEdit: false })
+            if (target.error) return target.error
+            const path = target.path
+            const noteResult = target.noteResult || await driverQueryNote(path)
             const { value, metadata } = noteResult
             if (!value && (!metadata || Object.keys(metadata).length === 0)) {
                 return { isError: true, text: `Error: Note "${path}" not found.` }
             }
 
             // Check passwords if protected
+            let hasEditAuth = false
             if (metadata.pw || metadata.vpw) {
                 const password = args.password || ''
                 let authorized = false
-                if (metadata.pw && await checkPasswordMatch(password, metadata.pw)) authorized = true
+                if (metadata.pw && await checkPasswordMatch(password, metadata.pw)) {
+                    authorized = true
+                    hasEditAuth = true
+                }
                 if (metadata.vpw && await checkPasswordMatch(password, metadata.vpw)) authorized = true
 
                 if (!authorized) {
                     return {
                         isError: true,
-                        text: `Error: Password required to access protected note "${path}". Please provide the "password" argument.`,
+                        text: `Error: Password required to access protected note "${target.resolvedFromShare ? target.shareId : path}". Please provide the "password" argument.`,
                     }
                 }
             }
@@ -608,9 +695,18 @@ async function executeMcpTool(name, args = {}, requestUrl) {
 
             const shareSlug = metadata.share && (metadata.shareSlug || metadata.shareId)
             const shareUrl = shareSlug ? `${origin}/share/${shareSlug}` : null
+            const canExposeEditPath = (!metadata.pw && !metadata.vpw && !isShareVaultRestricted(metadata)) || hasEditAuth
             let responseText = value || ''
+            const footerLines = []
             if (shareUrl) {
-                responseText += `\n\n---\n*Share URL:* ${shareUrl}`
+                footerLines.push(`*Share URL:* ${shareUrl}`)
+            }
+            if (canExposeEditPath) {
+                footerLines.push(`*Note Path:* ${path}`)
+                footerLines.push(`*Edit URL:* ${origin}/${path}`)
+            }
+            if (footerLines.length > 0) {
+                responseText += `\n\n---\n${footerLines.join('\n')}`
             }
             return { isError: false, text: responseText }
         }
@@ -921,11 +1017,10 @@ async function executeMcpTool(name, args = {}, requestUrl) {
         }
 
         case 'write_note': {
-            const path = String(args.path || '').trim()
+            const target = await resolveMcpNoteTarget(args, { requireEdit: true })
+            if (target.error) return target.error
+            const path = target.path
             const text = typeof args.text === 'string' ? args.text : ''
-            if (!path) {
-                return { isError: true, text: 'Error: "path" parameter is required.' }
-            }
             if (isReservedSlug(path)) {
                 return { isError: true, text: `Error: Path "${path}" is reserved and cannot be used.` }
             }
@@ -933,7 +1028,7 @@ async function executeMcpTool(name, args = {}, requestUrl) {
                 return { isError: true, text: 'Error: Invalid theme.' }
             }
 
-            const prevNoteResult = await driverQueryNote(path)
+            const prevNoteResult = target.noteResult || await driverQueryNote(path)
             const { value: prevValue, metadata: prevMeta } = prevNoteResult
             const metadata = prevMeta || {}
 
@@ -944,7 +1039,7 @@ async function executeMcpTool(name, args = {}, requestUrl) {
                 if (role !== 'edit') {
                     return {
                         isError: true,
-                        text: `Error: Edit password required to modify note "${path}". Please provide a valid "password" argument.`,
+                        text: `Error: Edit password required to modify note "${target.resolvedFromShare ? target.shareId : path}". Please provide a valid "password" argument.`,
                     }
                 }
             }
@@ -1034,11 +1129,10 @@ async function executeMcpTool(name, args = {}, requestUrl) {
         }
 
         case 'append_note': {
-            const path = String(args.path || '').trim()
+            const target = await resolveMcpNoteTarget(args, { requireEdit: true })
+            if (target.error) return target.error
+            const path = target.path
             const text = typeof args.text === 'string' ? args.text : ''
-            if (!path) {
-                return { isError: true, text: 'Error: "path" parameter is required.' }
-            }
             if (isReservedSlug(path)) {
                 return { isError: true, text: `Error: Path "${path}" is reserved and cannot be used.` }
             }
@@ -1046,7 +1140,7 @@ async function executeMcpTool(name, args = {}, requestUrl) {
                 return { isError: true, text: 'Error: "text" parameter is required.' }
             }
 
-            const prevNoteResult = await driverQueryNote(path)
+            const prevNoteResult = target.noteResult || await driverQueryNote(path)
             const { value: prevValue, metadata: prevMeta } = prevNoteResult
             const metadata = prevMeta || {}
 
@@ -1056,7 +1150,7 @@ async function executeMcpTool(name, args = {}, requestUrl) {
                 if (role !== 'edit') {
                     return {
                         isError: true,
-                        text: `Error: Edit password required to append to note "${path}".`,
+                        text: `Error: Edit password required to append to note "${target.resolvedFromShare ? target.shareId : path}".`,
                     }
                 }
             }

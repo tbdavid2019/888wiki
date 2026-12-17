@@ -5,17 +5,18 @@
 import dayjs from 'dayjs'
 import { DARK_PREVIEW_THEMES, DEFAULT_PREVIEW_WIDTH, SUPPORTED_LANG, VAULT_QUICK_PRESETS } from '../constant.js'
 import { SHARE_FONTS, DEFAULT_SHARE_FONT, normalizeShareFont, getShareFontMeta } from '../font_data.js'
-import { formatUtcTimestamp } from '../note_meta.js'
 import { EMBED_PROVIDERS } from '../../static/js/media-preview.mjs'
 import { THEMES } from '../theme_data.js'
+import { formatUtcTimestamp } from '../note_meta.js'
+
+const escapeHtml = (value = '') => String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
 
 const getLangText = lang => SUPPORTED_LANG[lang] || SUPPORTED_LANG['en-US']
-const escapeHtml = value => String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
 
 const SECURITY_CONTROLS_RENDER = ({ lang, pw, vpw, suffix = '' }) => {
     const isZh = lang === 'zh-TW'
@@ -710,6 +711,43 @@ export const DEV_INFO_DROPDOWN_MENU = (lang, t = getLangText(lang)) => {
     `
 }
 
+export const PASSKEY_DROPDOWN_MENU = (lang, { accountEnabled = false, isBurnInterstitial = false, includeShareHistoryId = false, t = getLangText(lang) } = {}) => {
+    if (isBurnInterstitial) return ''
+    const isZh = lang === 'zh-TW'
+    const tooltipText = accountEnabled
+        ? (isZh ? 'Passkey · 我的空間與紀錄' : 'Passkey · My Space & Recent')
+        : (isZh ? '最近分享紀錄' : 'Recent Share Links')
+    return `
+        <div class="dropdown-container footer-passkey-dropdown" id="footer-passkey-dropdown">
+            <button type="button" id="footer-passkey-btn" class="toolbar-icon-button dropdown-trigger footer-passkey-btn" data-tooltip="${tooltipText}" title="${tooltipText}" aria-label="${tooltipText}" aria-haspopup="menu" aria-expanded="false">
+                ${accountEnabled ? SVG_ICONS.passkey : SVG_ICONS.shareHistory}
+                <span class="toolbar-button-caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="dropdown-menu footer-passkey-dropdown-menu" role="menu">
+                <div class="dropdown-menu-label">${accountEnabled ? (isZh ? 'Passkey 與紀錄' : 'Passkey & Recent') : (isZh ? '分享紀錄' : 'Recent Shares')}</div>
+                <div class="dropdown-group-card">
+                    ${accountEnabled ? `
+                    <a href="/_space" target="_blank" rel="noopener noreferrer" class="dropdown-item dropdown-item-rich" role="menuitem">
+                        ${SVG_ICONS.passkey}
+                        <span class="dropdown-item-copy">
+                            <strong>${isZh ? '我的空間' : 'My Space'}</strong>
+                            <small>${isZh ? 'Passkey 登入｜跨裝置管理筆記與分享圈' : 'Passkey sign-in · Manage notes & circles'}</small>
+                        </span>
+                    </a>
+                    ` : ''}
+                    <button type="button"${includeShareHistoryId ? ' id="share-history-btn"' : ''} class="toolbar-icon-button share-history-trigger dropdown-item dropdown-item-rich" data-tooltip="${t.recentSharesTitle}" title="${isZh ? '最近分享紀錄' : 'Recent shares'}" aria-label="${isZh ? '最近分享紀錄' : 'Recent shares'}" aria-haspopup="dialog" aria-expanded="false" role="menuitem">
+                        ${SVG_ICONS.shareHistory}
+                        <span class="dropdown-item-copy">
+                            <strong>${isZh ? '最近分享紀錄' : 'Recent Share Links'}</strong>
+                            <small>${isZh ? '檢視本機建立與瀏覽過的分享連結' : 'View created and visited share URLs'}</small>
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    `
+}
+
 const LANGUAGE_SELECTOR_CONTROL = (lang, t) => `
     <div class="footer-control-group footer-toggle-control-group">
         <div id="language-selector">
@@ -746,32 +784,41 @@ export const SHARE_META_BAR = ({ lang = 'zh-TW', viewCount, updateAt, isAuthor =
         : ''
     if (safeViewCount === null && !formattedUpdated) return ''
 
+    const items = []
+    if (safeViewCount !== null) {
+        items.push(`
+            <span id="share-view-count" class="share-view-count share-meta-item" title="${escapeHtml(viewCountTooltip)}" aria-label="${escapeHtml(viewCountText)}">
+                ${SVG_ICONS.eye}
+                <span>${escapeHtml(viewCountText)}</span>
+            </span>
+        `)
+    }
+    if (formattedUpdated) {
+        const updatedLabel = isZh ? '更新於' : 'Updated'
+        items.push(`
+            <span class="share-meta-item" title="${escapeHtml(`${updatedLabel} ${formattedUpdated}`)}">
+                <span>${escapeHtml(updatedLabel)}</span>
+                <time id="share-updated-at" data-timestamp="${updatedSeconds}">${escapeHtml(formattedUpdated)}</time>
+            </span>
+        `)
+    }
+    if (isAuthor) {
+        items.push(`
+            <span class="share-meta-author-badge" title="${escapeHtml(isZh ? '作者本人檢視不重複計入瀏覽次數' : 'Author views do not increment visitor count')}">
+                👑 ${escapeHtml(isZh ? '作者檢視' : 'Author View')}
+            </span>
+        `)
+    }
+
     return `
     <div id="share-meta-bar" class="share-meta-bar" role="region" aria-label="${escapeHtml(isZh ? '文章資訊' : 'Article metadata')}">
         <div class="share-meta-bar-inner">
             <div class="share-meta-bar-items">
-                ${safeViewCount === null ? '' : `
-                    <span id="share-view-count" class="share-view-count share-meta-item" title="${escapeHtml(viewCountTooltip)}" aria-label="${escapeHtml(viewCountText)}">
-                        ${SVG_ICONS.eye}
-                        <span>${escapeHtml(viewCountText)}</span>
-                    </span>
-                `}
-                ${formattedUpdated ? `
-                    <span class="share-meta-item share-meta-updated" title="${escapeHtml(isZh ? '最後更新時間' : 'Last updated')}">
-                        ${safeViewCount !== null ? '<span class="share-meta-dot" aria-hidden="true">·</span>' : ''}
-                        <span>${escapeHtml(isZh ? '更新於' : 'Updated')}</span>
-                        <time id="share-updated-at" class="share-meta-time" datetime="${escapeHtml(String(updatedSeconds))}" data-timestamp="${escapeHtml(String(updatedSeconds))}">${escapeHtml(formattedUpdated)}</time>
-                    </span>
-                ` : ''}
+                ${items.join('<span class="share-meta-dot" aria-hidden="true">·</span>')}
             </div>
-            ${isAuthor ? `
-                <span class="share-meta-author-badge" title="${escapeHtml(isZh ? '以作者身分檢視（不計入不重複瀏覽數）' : 'Viewing as author (excluded from unique views)')}">
-                    <span aria-hidden="true">👑</span>
-                    <span>${escapeHtml(isZh ? '作者檢視' : 'Author view')}</span>
-                </span>
-            ` : ''}
         </div>
-    </div>`
+    </div>
+    `
 }
 
 export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, updateAt, pw, vpw, mode, share, shareId, path, theme, width, shareFont = DEFAULT_SHARE_FONT, sharePath, noteHistoryEnabled, publicIndex, authPath, autosave, viewCount, annotationsEnabled, accountEnabled = false, editorFormat = 'markdown', shareExpiresAt, shareExpiresIn = 'none', shareBurnAfterReading = false, shareMode = 'standard', shareUnlockIn = '1d', sharePulseInterval = 604800, sharePulseDueAt, sharePulseToken, shareMaxViews = 1 }) => {
@@ -799,6 +846,11 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
         ? (lang === 'zh-TW' ? '匯入內容（轉成 Block）' : 'Import content (Blocks)')
         : (lang === 'zh-TW' ? '匯入內容' : 'Import content')
     const moreToolsTitle = lang === 'zh-TW' ? '顯示更多工具' : 'Show more tools'
+    const safeViewCount = Number.isSafeInteger(viewCount) && viewCount >= 0 ? viewCount : null
+    const formattedViewCount = safeViewCount === null ? '' : new Intl.NumberFormat(lang).format(safeViewCount)
+    const viewCountText = safeViewCount === null
+        ? ''
+        : (lang === 'zh-TW' ? `${formattedViewCount} 次瀏覽` : `${formattedViewCount} views`)
     const getThemeLabel = themeName => {
         const description = THEME_OPTION_LABELS[themeName]?.[lang] || ''
         const baseLabel = description ? `${themeName} · ${description}` : themeName
@@ -1156,11 +1208,6 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
                             <span class="toolbar-button-label">${lang === 'zh-TW' ? '嵌入' : 'Embed'}</span>
                         </button>
                         ` : ''}
-                        <button type="button" id="share-history-btn" class="toolbar-icon-button share-history-trigger" data-tooltip="${t.recentSharesTitle}" title="${lang === 'zh-TW' ? '最近分享紀錄' : 'Recent shares'}" aria-label="${lang === 'zh-TW' ? '最近分享紀錄' : 'Recent shares'}" aria-haspopup="dialog" aria-expanded="false">
-                            ${SVG_ICONS.shareHistory}
-                            <span class="toolbar-button-label">${lang === 'zh-TW' ? '紀錄' : 'Recent'}</span>
-                        </button>
-                        ${accountEnabled ? `<a href="/_space" target="_blank" rel="noopener noreferrer" class="toolbar-icon-button" title="${lang === 'zh-TW' ? 'Passkey · 我的空間' : 'Passkey · My Space'}">${SVG_ICONS.passkey}<span class="toolbar-button-label">${lang === 'zh-TW' ? '我的空間' : 'My Space'}</span></a>` : ''}
                     ` : '')}
                     ${!isEdit ? MORE_DROPDOWN_MENU(lang, { isEdit }) : ''}
                     ${accountEnabled && !isBurnInterstitial && (isEdit || shareId) ? `<button type="button" id="circle-picker-btn" class="toolbar-icon-button" title="${lang === 'zh-TW' ? '收藏至我的空間' : 'Save to My Space'}">${SVG_ICONS.shareHistory}<span class="toolbar-button-label">${lang === 'zh-TW' ? '收藏' : 'Save'}</span></button>` : ''}
@@ -1235,7 +1282,7 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
                             <kbd class="ide-kbd" aria-hidden="true">⌘⇧P</kbd>
                         </button>
                         ${LANGUAGE_SELECTOR_CONTROL(lang, t)}
-                        ${accountEnabled ? `<a href="/_space" target="_blank" rel="noopener noreferrer" id="footer-passkey-btn" class="toolbar-icon-button footer-passkey-btn" style="text-decoration:none;" data-tooltip="${lang === 'zh-TW' ? 'Passkey · 我的空間' : 'Passkey · My Space'}" title="${lang === 'zh-TW' ? 'Passkey · 我的空間' : 'Passkey · My Space'}" aria-label="${lang === 'zh-TW' ? 'Passkey · 我的空間' : 'Passkey · My Space'}">${SVG_ICONS.passkey}</a>` : ''}
+                        ${PASSKEY_DROPDOWN_MENU(lang, { accountEnabled, isBurnInterstitial: false, includeShareHistoryId: false, t })}
                         ${MORE_DROPDOWN_MENU(lang, { isEdit })}
                     ` : `
                         ${sharePath ? `
@@ -1282,7 +1329,7 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
             <div class="footer-section footer-section-info">
                 <div class="footer-section-body">
                     ${DEV_INFO_DROPDOWN_MENU(lang, t)}
-                    ${accountEnabled && !isBurnInterstitial ? `<a href="/_space" target="_blank" rel="noopener noreferrer" id="footer-passkey-btn" class="toolbar-icon-button footer-passkey-btn" style="text-decoration:none;" data-tooltip="${lang === 'zh-TW' ? 'Passkey · 我的空間' : 'Passkey · My Space'}" title="${lang === 'zh-TW' ? 'Passkey · 我的空間' : 'Passkey · My Space'}" aria-label="${lang === 'zh-TW' ? 'Passkey · 我的空間' : 'Passkey · My Space'}">${SVG_ICONS.passkey}</a>` : ''}
+                    ${PASSKEY_DROPDOWN_MENU(lang, { accountEnabled, isBurnInterstitial, includeShareHistoryId: true, t })}
                 </div>
             </div>
             ` : ''}

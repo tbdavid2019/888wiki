@@ -45,8 +45,8 @@ This service exposes note publishing and reading APIs for agents.
 
 ## Practical Guidance
 
-- Use public share URLs for human-facing read-only access.
-- Use the REST API for agent writes and reads.
+- Open Wiki share URLs (\`/share/<shareId>\` without \`pw\`/\`vpw\` and without Seal/expiration) are collaborative by default: agents can resolve their \`note_path\` / \`edit_url\` via \`GET /share/<shareId>\` (\`Accept: text/markdown\`) or \`GET /api/shares/<shareId>\`, and write/append directly via \`POST /api/shares/<shareId>\`, \`POST /api/<path>\`, or MCP \`read_note\` / \`write_note\` / \`append_note\`.
+- Password-protected (\`pw\`/\`vpw\`) or Seal/expiring shares do not expose \`note_path\` without credentials.
 - If a protected note returns \`401\` or \`403\`, request the note password from the user.
 `
 
@@ -101,6 +101,7 @@ export function buildLlmsTxt(origin = 'https://wiki.david888.com') {
 
 ## 變更紀錄與更新摘要 (Changelog & Updates)
 
+- **2026-12-17**: Enable open-Wiki \`/share/<shareId>\` resolution and editing across \`Accept: text/markdown\` (exposes \`note_path\` and \`edit_url\` for unprotected non-vault shares), REST API (\`GET /api/shares/{shareId}\` & \`POST /api/shares/{shareId}\`), and MCP (\`read_note\` / \`write_note\` / \`append_note\` now accept \`share_id\`, \`share_url\`, or \`/share/<shareId>\` in \`path\`); merge footer Recent Share Links and My Space into the rightmost Passkey dropdown menu.
 - **2026-12-10**: Restore 6-character CSPRNG short share URLs (\`/share/<6-char>\`, preserving 22-char and legacy MD5 compatibility), add collaborative bottom-left Edit button on non-sealed, non-expiring \`/share/:shareId\` pages (direct for public notes, password-unlocked via \`POST /share/:shareId/auth\` for \`pw\`-protected notes), restrict author preview banner to active Seal/expiration shares, and remove live ASR dictation while retaining Whisper recording.
 - **2026-12-07**: Add \`localStorage\` paste/drop image action preference (\`upload\` / \`ocr\` / \`table\`) with \`Cmd/Ctrl + Shift + P\` switcher; migrate Tier 1 LLM gateway default to \`llm.glsoft.ai\`.
 - **2026-12-01**: Launch Google Docs-style floating AI collaborator (\`Cmd/Ctrl + J\`) across Markdown, BlockNote, Canvas, and Whiteboard editors; add local \`Luciole Mono\` font (12 preview/reader fonts total) and Seal Time-Lock IANA timezone selector.
@@ -194,6 +195,10 @@ export function buildLlmsFullTxt(origin = 'https://wiki.david888.com') {
   - \`POST ${siteOrigin}/api/{path}\` with JSON body \`{"editorFormat":"whiteboard","share":true,"text":"{\\"type\\":\\"excalidraw\\",\\"version\\":2,\\"elements\\":[...]}"}\` (or \`"editorFormat":"canvas"\` with \`nodes\` / \`edges\`). Both return \`url\` / \`shareUrl\`.
 - **Upload Image**: \`POST ${siteOrigin}/api/upload\`
   Uploads an image file to R2 storage and returns the image CDN URL.
+- **Read or Resolve Share**: \`GET ${siteOrigin}/api/shares/{shareId}\`
+  Reads a shared note by \`shareId\`. For unprotected, non-vault Wiki shares (no \`pw\`/\`vpw\`, no Seal/expiration), returns \`editable: true\`, \`path\`, \`editUrl\`, \`apiUrl\`, \`content\`, and \`metadata\`. Protected or vault shares omit \`path\` unless edit credentials are supplied.
+- **Write / Append via Share**: \`POST ${siteOrigin}/api/shares/{shareId}\`
+  Resolves an active non-vault share and writes or appends to the underlying note using the same payload contract as \`POST /api/{path}\` (enforcing \`pw\` when edit-locked).
 - **Share Vault & Temporal Lifecycle Endpoints**:
   - Pulse Heartbeat: \`GET\` / \`POST ${siteOrigin}/api/shares/{shareId}/pulse?token={pulseToken}\` (resets Dead Man's Switch timer)
   - Reveal Burn Secret: \`POST ${siteOrigin}/api/shares/{shareId}/reveal\` (atomically claims and destroys single-use secrets)
@@ -699,6 +704,64 @@ export function buildOpenApiDocument(origin) {
                         '200': {
                             description: 'Lint results with issues and fixed markdown.',
                         },
+                    },
+                },
+            },
+            '/api/shares/{shareId}': {
+                get: {
+                    summary: 'Read a shared note and resolve its edit path for open Wiki shares',
+                    description: 'Returns share content and metadata. For open Wiki shares (no pw/vpw, no Seal/expiration) or when edit credentials are provided, also returns editable=true, path, editUrl, and apiUrl.',
+                    parameters: [
+                        { name: 'shareId', in: 'path', required: true, schema: { type: 'string' } },
+                        { name: 'format', in: 'query', required: false, schema: { type: 'string', enum: ['json', 'raw'] } },
+                        { name: 'pw', in: 'query', required: false, schema: { type: 'string' } },
+                    ],
+                    responses: {
+                        '200': { description: 'Share JSON payload (including path/editUrl for open Wiki shares) or raw content.' },
+                        '401': { description: 'View password required.' },
+                        '404': { description: 'Share not found.' },
+                        '410': { description: 'Share expired or burned.' },
+                        '423': { description: 'Share is time-locked or sealed by Dead Man Switch.' },
+                    },
+                },
+                post: {
+                    summary: 'Write or append to an existing note via its shareId',
+                    description: 'Resolves an active non-vault shareId and applies the same write/append payload as POST /api/{path}. Enforces edit password (pw) when set; blocks vault/expiring shares for non-authors.',
+                    parameters: [
+                        { name: 'shareId', in: 'path', required: true, schema: { type: 'string' } },
+                    ],
+                    requestBody: {
+                        required: true,
+                        content: {
+                            'application/json': {
+                                schema: {
+                                    oneOf: [
+                                        { $ref: '#/components/schemas/NoteWriteRequest' },
+                                        { $ref: '#/components/schemas/CanvasWriteRequest' },
+                                        { $ref: '#/components/schemas/WhiteboardWriteRequest' },
+                                    ],
+                                },
+                            },
+                            'text/markdown': {
+                                schema: { type: 'string', format: 'binary' },
+                            },
+                            'text/plain': {
+                                schema: { type: 'string' },
+                            },
+                        },
+                    },
+                    responses: {
+                        '200': {
+                            description: 'Save result with edit and share URLs.',
+                            content: {
+                                'application/json': {
+                                    schema: { $ref: '#/components/schemas/NoteWriteResponse' },
+                                },
+                            },
+                        },
+                        '403': { description: 'Edit password required or vault/expiring share cannot be edited via share link.' },
+                        '404': { description: 'Share not found.' },
+                        '410': { description: 'Share expired or burned.' },
                     },
                 },
             },

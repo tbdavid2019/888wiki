@@ -57,7 +57,7 @@ npx --yes skills add tbdavid2019/888wiki -g -y
 
 Seal 將內容密碼與釋出時機分開設定。可預約時間解鎖（自動偵測瀏覽器時區並提供時區選單與即時生效預覽，訪客倒數頁亦以本地時區顯示）、設定瀏覽次數後銷毀公開分享、作者漏掉簽到後自動釋出，或設定連結到期（僅在實際啟用 Seal 或有效期限時才於分享頁上方顯示作者預覽提示橫幅）。10 種範本涵蓋單次瀏覽憑據分享（含「一次性密碼」範本；1 小時到期）、機密金鑰分享（1 天到期）、加密資產傳承、緊急災備、吹哨揭弊、產品發布、生日驚喜、司法保全、闖關線索與課程教材。「一次性密碼」範本控制分享連結，不會產生或驗證 OTP 驗證碼。範本不會改寫筆記內文；分享銷毀後，作者原始筆記仍保留。
 
-**協作編輯與 Seal／LLM 隔離邊界：** 一般公開 Wiki 筆記會在 `/share/:shareId` 左下角顯示「**編輯**」按鈕（有 `pw` 則先驗證編輯密碼），而啟用 **Seal 或有效期限**的筆記對訪客完全隱藏編輯區 `path` 與「編輯」按鈕；任何 REST API、MCP 工具、`Accept: text/markdown` 協商或 `/api/shares/:shareId/reveal` 均**不提供由 `shareId` 反查 `editUrl`**。作者憑證（`cn_author_*`）僅於首次建立存檔或通過 `edit` 權限驗證後簽發（匿名 `GET` 載入不發放）；存放極高機密之 6 碼短網址建議同步搭配閱讀密碼（`vpw`）。詳見 [分享編輯與 Seal 隔離說明](docs/USAGE.zh-TW.md#分享編輯與-seal-隔離邊界)。
+**協作編輯與 Seal／LLM 隔離邊界：** 一般開放式 Wiki 分享連結（無 `pw`/`vpw`、非 Seal／限時）預設為協作模式：人類在 `/share/:shareId` 左下角可直接點「**編輯**」（有 `pw` 則先驗證編輯密碼），底欄的「我的空間」與「最近分享紀錄」統一收整至最右側 Passkey 下拉選單；AI 代理與腳本則可透過 `GET /share/:shareId`（`Accept: text/markdown`）或 `GET /api/shares/:shareId` 取得 `note_path`／`editUrl`，並直接使用 `POST /api/shares/:shareId` 或 MCP（`read_note`／`write_note`／`append_note` 支援 `share_id`、`share_url` 或 `/share/<shareId>`）讀寫與追加。相對地，受密碼（`pw`/`vpw`）、**Seal 或有效期限**保護的筆記對未授權訪客完全隱藏編輯區 `path` 與「編輯」按鈕。作者憑證（`cn_author_*`）僅於首次建立存檔或通過 `edit` 權限驗證後簽發（匿名 `GET` 載入不發放）；存放極高機密之 6 碼短網址建議同步搭配閱讀密碼（`vpw`）。詳見 [分享編輯與 Seal 隔離說明](docs/USAGE.zh-TW.md#分享編輯與-seal-隔離邊界)。
 
 ## 寫作與發布工作區
 

@@ -14,7 +14,7 @@ The underlying page storage can hold very large markdown pages, but that is **no
 - Use `append: true` for incremental updates instead of repeatedly re-sending large full-page bodies.
 
 **Two different access models exist:**
-- **Headless API flow**: use `/api/...` routes with note passwords (`pw`, `vpw`) when needed.
+- **Headless API flow**: use `/api/...` routes with note passwords (`pw`, `vpw`) when needed. For open Wiki share links (`/share/<shareId>` without `pw`/`vpw` and without Seal/expiration), you can also resolve the edit path via `GET /api/shares/<shareId>` (or `GET /share/<shareId>` with `Accept: text/markdown`, which includes `note_path` and `edit_url`) and write/append directly via `POST /api/shares/<shareId>` or MCP `read_note` / `write_note` / `append_note` (passing `share_id`, `share_url`, or `/share/<shareId>` as `path`).
 - **Browser/editor session flow**: use normal note routes such as `/:path/setting` or `/:path/pw` only when you already have an authenticated editor session cookie.
 
 Do not assume these two flows are interchangeable.

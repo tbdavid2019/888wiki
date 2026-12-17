@@ -1,5 +1,14 @@
 # Changelog
 
+## [2026-12-17]
+
+- **開放式 Wiki 分享連結（`/share/<shareId>`）全面打通 AI / REST / MCP 讀寫與反查，並整併底欄 Passkey 選單**：
+  - **Markdown 內容協商 (`Accept: text/markdown`)**：於 [src/index.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/index.js) `renderSharePage()` 為無密碼、非 Seal／限時的開放式 Wiki 分享頁於 YAML frontmatter 自動附上 `note_path` 與 `edit_url`；受密碼（`pw`/`vpw`）或 Seal／有效期限保護之分享頁仍嚴格不洩漏編輯路徑。
+  - **REST API 新增 `/api/shares/:shareId`**：新增 `GET /api/shares/:shareId`（回傳分享內容與 metadata，開放式 Wiki 或通過編輯密碼驗證時回傳 `editable: true`、`path`、`editUrl`、`apiUrl`；支援 `?format=raw`）與 `POST /api/shares/:shareId`（直接透過 `shareId` 寫入或追加底層筆記，複用 `POST /api/:path` 之 `pw` 權限與寫入邏輯，並對非作者阻擋 Seal／限時分享）。
+  - **MCP 工具原生支援 `/share/<shareId>`**：於 [src/mcp_server.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/src/mcp_server.mjs) 更新 `read_note`、`write_note`、`append_note`，可直接傳入 `share_id`、`share_url` 或在 `path` 傳入完整 `/share/<shareId>` 網址自動反查並讀寫（`read_note` 讀取開放式 Wiki 時同步回傳 `Note Path` 與 `Edit URL`）。
+  - **底欄去重整併**：於 [src/templates/common.js](file:///Users/david/git/tbdavid2019/cf-notepad/src/templates/common.js) 新增 `PASSKEY_DROPDOWN_MENU()`，將分享頁底欄重複的「紀錄」與「我的空間」按鈕移除並統一收進最右側 Passkey 下拉選單（編輯頁右側 Passkey 圖示亦升級為包含「我的空間」與「最近分享紀錄」的下拉選單）。
+  - **規格與文件同步**：更新 [src/discovery.mjs](file:///Users/david/git/tbdavid2019/cf-notepad/src/discovery.mjs)（`openapi.json`、`auth.md`、`llms.txt`、`llms-full.txt`）、[skills/SKILL.md](file:///Users/david/git/tbdavid2019/cf-notepad/skills/SKILL.md)、[LLM_API_DOCS.md](file:///Users/david/git/tbdavid2019/cf-notepad/LLM_API_DOCS.md)、[README.md](file:///Users/david/git/tbdavid2019/cf-notepad/README.md) 與 [README.zh-TW.md](file:///Users/david/git/tbdavid2019/cf-notepad/README.zh-TW.md)，並重新產生 `agent-skill.generated.mjs` 與 `api-docs.generated.mjs`。
+
 ## [2026-12-14]
 
 - **📊 分析追蹤器由 Flow 改為 InsightFlare**：

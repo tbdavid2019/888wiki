@@ -312,3 +312,170 @@ test('autosave, image insert, tab-hide sync, and Cmd+S handle Turnstile and neve
     assert.match(toolbarSource, /window\.uploadImageToR2/)
     assert.match(toolbarSource, /window\.__triggerCloudAutosaveSoon\(150\)/)
 })
+
+test('open Wiki /share/:shareId exposes note_path in Accept: text/markdown, REST /api/shares/:shareId, and MCP, while protected/vault shares stay isolated', async () => {
+    const { env, ctx } = createHarness()
+    try {
+        // 1. Open Wiki note (created via REST API so D1 + share registry are authoritative)
+        const createOpenRes = await worker.fetch(new Request('https://wiki.david888.com/api/open-wiki-doc', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: '# Open Wiki\nInitial body', share: true }),
+        }), env, ctx)
+        assert.equal(createOpenRes.status, 200)
+        const openShareId = (await createOpenRes.json()).data.shareUrl.split('/share/')[1]
+
+        // 2. Expiring (vault-restricted) note
+        const createExpRes = await worker.fetch(new Request('https://wiki.david888.com/api/expiring-secret', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: '# Expiring Secret', share: true, shareExpiresIn: '1h' }),
+        }), env, ctx)
+        assert.equal(createExpRes.status, 200)
+        const expShareId = (await createExpRes.json()).data.shareUrl.split('/share/')[1]
+
+        // Accept: text/markdown exposes note_path & edit_url for open Wiki share
+        const openMdRes = await worker.fetch(new Request(`https://wiki.david888.com/share/${openShareId}`, {
+            headers: { Accept: 'text/markdown' },
+        }), env, ctx)
+        assert.equal(openMdRes.status, 200)
+        const openMd = await openMdRes.text()
+        assert.match(openMd, /note_path:\s*"?open-wiki-doc"?/)
+        assert.match(openMd, /edit_url:\s*"?https:\/\/wiki\.david888\.com\/open-wiki-doc"?/)
+
+        // Accept: text/markdown omits note_path & edit_url for expiring/vault share
+        const expMdRes = await worker.fetch(new Request(`https://wiki.david888.com/share/${expShareId}`, {
+            headers: { Accept: 'text/markdown' },
+        }), env, ctx)
+        assert.equal(expMdRes.status, 200)
+        const expMd = await expMdRes.text()
+        assert.doesNotMatch(expMd, /note_path:/)
+        assert.doesNotMatch(expMd, /expiring-secret/)
+
+        // GET /api/shares/:shareId resolves open Wiki share
+        const apiGetOpen = await worker.fetch(new Request(`https://wiki.david888.com/api/shares/${openShareId}`), env, ctx)
+        assert.equal(apiGetOpen.status, 200)
+        const apiGetOpenJson = await apiGetOpen.json()
+        assert.equal(apiGetOpenJson.err, 0)
+        assert.equal(apiGetOpenJson.data.editable, true)
+        assert.equal(apiGetOpenJson.data.path, 'open-wiki-doc')
+        assert.equal(apiGetOpenJson.data.editUrl, 'https://wiki.david888.com/open-wiki-doc')
+
+        // GET /api/shares/:shareId hides path for expiring/vault share
+        const apiGetExp = await worker.fetch(new Request(`https://wiki.david888.com/api/shares/${expShareId}`), env, ctx)
+        assert.equal(apiGetExp.status, 200)
+        const apiGetExpJson = await apiGetExp.json()
+        assert.equal(apiGetExpJson.data.editable, false)
+        assert.equal(apiGetExpJson.data.path, undefined)
+
+        // POST /api/shares/:shareId appends directly to open Wiki share
+        const apiPostOpen = await worker.fetch(new Request(`https://wiki.david888.com/api/shares/${openShareId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ append: true, text: 'Appended via REST shareId' }),
+        }), env, ctx)
+        assert.equal(apiPostOpen.status, 200)
+        const afterRest = await (await worker.fetch(new Request('https://wiki.david888.com/api/open-wiki-doc'), env, ctx)).text()
+        assert.match(afterRest, /Initial body/)
+        assert.match(afterRest, /Appended via REST shareId/)
+
+        // POST /api/shares/:shareId blocks non-author edits on expiring/vault share
+        const apiPostExp = await worker.fetch(new Request(`https://wiki.david888.com/api/shares/${expShareId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ append: true, text: 'Should be blocked' }),
+        }), env, ctx)
+        assert.equal(apiPostExp.status, 403)
+
+        // MCP read_note & append_note accept full /share/<shareId> URL
+        const mcpReadRes = await worker.fetch(new Request('https://wiki.david888.com/mcp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                jsonrpc: '2.0',
+                id: 1,
+                method: 'tools/call',
+                params: {
+                    name: 'read_note',
+                    arguments: { path: `https://wiki.david888.com/share/${openShareId}` },
+                },
+            }),
+        }), env, ctx)
+        assert.equal(mcpReadRes.status, 200)
+        const mcpReadJson = await mcpReadRes.json()
+        const mcpReadText = mcpReadJson.result?.content?.[0]?.text || ''
+        assert.match(mcpReadText, /\*Note Path:\* open-wiki-doc/)
+        assert.match(mcpReadText, /\*Edit URL:\* https:\/\/wiki\.david888\.com\/open-wiki-doc/)
+
+        const mcpAppendRes = await worker.fetch(new Request('https://wiki.david888.com/mcp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                jsonrpc: '2.0',
+                id: 2,
+                method: 'tools/call',
+                params: {
+                    name: 'append_note',
+                    arguments: {
+                        share_url: `https://wiki.david888.com/share/${openShareId}`,
+                        text: 'Appended via MCP share_url',
+                    },
+                },
+            }),
+        }), env, ctx)
+        assert.equal(mcpAppendRes.status, 200)
+        const mcpAppendJson = await mcpAppendRes.json()
+        assert.equal(mcpAppendJson.result?.isError, false)
+        const afterMcp = await (await worker.fetch(new Request('https://wiki.david888.com/api/open-wiki-doc'), env, ctx)).text()
+        assert.match(afterMcp, /Appended via MCP share_url/)
+
+        // MCP append_note blocks expiring/vault share
+        const mcpAppendExpRes = await worker.fetch(new Request('https://wiki.david888.com/mcp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                jsonrpc: '2.0',
+                id: 3,
+                method: 'tools/call',
+                params: {
+                    name: 'append_note',
+                    arguments: {
+                        share_id: expShareId,
+                        text: 'Blocked via MCP',
+                    },
+                },
+            }),
+        }), env, ctx)
+        const mcpAppendExpJson = await mcpAppendExpRes.json()
+        assert.equal(mcpAppendExpJson.result?.isError, true)
+    } finally {
+        cleanupGlobals()
+    }
+})
+
+test('share footer consolidates Recent Share Links and My Space into the rightmost Passkey dropdown without duplicate middle buttons', async () => {
+    const { env, ctx } = createHarness()
+    try {
+        const createRes = await worker.fetch(new Request('https://wiki.david888.com/api/footer-merge-note', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: '# Footer Merge Test', share: true }),
+        }), env, ctx)
+        assert.equal(createRes.status, 200)
+        const shareId = (await createRes.json()).data.shareUrl.split('/share/')[1]
+
+        const res = await worker.fetch(new Request(`https://wiki.david888.com/share/${shareId}`), env, ctx)
+        assert.equal(res.status, 200)
+        const html = await res.text()
+
+        // Consolidated dropdown exists on the far right with #footer-passkey-btn and #share-history-btn inside
+        assert.match(html, /id="footer-passkey-dropdown"/)
+        assert.match(html, /id="footer-passkey-btn"/)
+        assert.match(html, /id="share-history-btn"/)
+        // No duplicate standalone "紀錄" or "我的空間" toolbar button labels in the middle footer bar
+        assert.doesNotMatch(html, /<span class="toolbar-button-label">紀錄<\/span>/)
+        assert.doesNotMatch(html, /<span class="toolbar-button-label">我的空間<\/span>/)
+    } finally {
+        cleanupGlobals()
+    }
+})
