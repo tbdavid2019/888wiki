@@ -1070,9 +1070,10 @@ async function executeMcpTool(name, args = {}, requestUrl) {
                 const hasForbiddenSecurityArgs = (
                     args.password !== undefined
                     || args.view_password !== undefined
-                    || args.make_private === true
+                    || (args.make_private !== undefined && args.make_private !== false)
                     || args.mode !== undefined
                     || args.shareMode !== undefined
+                    || args.share_mode !== undefined
                     || args.burn_after_reading !== undefined
                     || args.expires_in !== undefined
                     || args.unlock_in !== undefined

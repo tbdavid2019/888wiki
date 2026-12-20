@@ -2670,23 +2670,19 @@ export async function pinSpaceItem({ env = globalThis, accountId, itemKey, pinne
         throw new AccountServiceError(404, 'SPACE_ITEM_NOT_FOUND', 'Space item not found')
     }
 
-    const existingPin = await accountDb.prepare(
-        'SELECT 1 FROM account_space_pins WHERE account_id = ? AND item_key = ? LIMIT 1'
-    ).bind(accountId, cleanKey).first()
-    if (!existingPin) {
-        const countRow = await accountDb.prepare(
-            'SELECT COUNT(*) AS cnt FROM account_space_pins WHERE account_id = ?'
-        ).bind(accountId).first()
-        if (Number(countRow?.cnt || 0) >= MAX_SPACE_PINS_PER_ACCOUNT) {
-            throw new AccountServiceError(400, 'PIN_LIMIT_REACHED', `Maximum of ${MAX_SPACE_PINS_PER_ACCOUNT} pinned items reached`)
-        }
-    }
-
-    await accountDb.prepare(`
+    const pinRes = await accountDb.prepare(`
         INSERT INTO account_space_pins (account_id, item_key, pinned_at)
-        VALUES (?, ?, ?)
+        SELECT ?, ?, ?
+        WHERE 1 = 1
+          AND (
+              EXISTS (SELECT 1 FROM account_space_pins WHERE account_id = ? AND item_key = ?)
+              OR (SELECT COUNT(*) FROM account_space_pins WHERE account_id = ?) < ?
+          )
         ON CONFLICT(account_id, item_key) DO UPDATE SET pinned_at = excluded.pinned_at
-    `).bind(accountId, cleanKey, now).run()
+    `).bind(accountId, cleanKey, now, accountId, cleanKey, accountId, MAX_SPACE_PINS_PER_ACCOUNT).run()
+    if (Number(pinRes?.meta?.changes ?? 0) === 0) {
+        throw new AccountServiceError(400, 'PIN_LIMIT_REACHED', `Maximum of ${MAX_SPACE_PINS_PER_ACCOUNT} pinned items reached`)
+    }
 
     return { itemKey: cleanKey, pinned: true, pinnedAt: now }
 }

@@ -4276,8 +4276,8 @@ async function handleApiNotePost(request, path, { resolvedFromShare = false, pre
         const hasForbiddenSecurityPatch = (
             reqBody.pw !== undefined
             || reqBody.vpw !== undefined
-            || reqBody.share === false
-            || reqBody.public === false
+            || (reqBody.share !== undefined && reqBody.share !== true)
+            || (reqBody.public !== undefined && reqBody.public !== true)
             || reqBody.publicIndex !== undefined
             || reqBody.shareMode !== undefined
             || reqBody.mode !== undefined

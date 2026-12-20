@@ -1553,27 +1553,29 @@ export function initShareAnnotations(options = {}) {
         askView.style.display = 'none'
         resultView.style.display = 'block'
 
+        const finalizeAiResult = () => {
+            if (typeof window.renderMathInElement === 'function') {
+                try {
+                    window.renderMathInElement(resultContent, {
+                        delimiters: [
+                            { left: '$$', right: '$$', display: true },
+                            { left: '$', right: '$', display: false },
+                        ],
+                        throwOnError: false,
+                    })
+                } catch {}
+            }
+            positionAiPopover()
+        }
+
         if (typeof window.renderMarkdown === 'function') {
             Promise.resolve(window.renderMarkdown(resultContent, text)).catch(() => {
                 resultContent.innerHTML = formatAiResult(text)
-            }).finally(() => positionAiPopover())
+            }).finally(finalizeAiResult)
         } else {
             resultContent.innerHTML = formatAiResult(text)
+            finalizeAiResult()
         }
-
-        if (typeof window.renderMathInElement === 'function') {
-            try {
-                window.renderMathInElement(resultContent, {
-                    delimiters: [
-                        { left: '$$', right: '$$', display: true },
-                        { left: '$', right: '$', display: false },
-                    ],
-                    throwOnError: false,
-                })
-            } catch {}
-        }
-
-        positionAiPopover()
 
         copyResultBtn.onclick = async () => {
             try {

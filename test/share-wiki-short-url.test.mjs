@@ -521,11 +521,14 @@ test('open-Wiki POST /api/shares/:shareId blocks lockout/unshare/vault and omits
         assert.equal(editRes.status, 200)
         assert.equal((editRes.headers.get('set-cookie') || '').includes('cn_author_'), false)
 
-        // Anonymous attempts to lock, unshare, or change vault mode are rejected with 403
+        // Anonymous attempts to lock, unshare (incl. non-boolean coercions), or change vault mode are rejected with 403
         for (const payload of [
             { text: '# Hacked', pw: 'evil' },
             { text: '# Hacked', vpw: 'evil' },
             { text: '# Hacked', share: false },
+            { text: '# Hacked', share: 'false' },
+            { text: '# Hacked', share: null },
+            { text: '# Hacked', public: 0 },
             { text: '# Hacked', shareMode: 'burn' },
         ]) {
             const badRes = await worker.fetch(new Request(`https://wiki.david888.com/api/shares/${shareId}`, {
@@ -535,6 +538,25 @@ test('open-Wiki POST /api/shares/:shareId blocks lockout/unshare/vault and omits
             }), env, ctx)
             assert.equal(badRes.status, 403, `Expected 403 for ${JSON.stringify(payload)}`)
         }
+
+        // MCP write_note via share_id also blocks share_mode and non-boolean make_private
+        const mcpBadRes = await worker.fetch(new Request('https://wiki.david888.com/mcp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                jsonrpc: '2.0',
+                id: 1,
+                method: 'tools/call',
+                params: {
+                    name: 'write_note',
+                    arguments: { share_id: shareId, text: '# Hacked MCP', share_mode: 'burn_after_reading' },
+                },
+            }),
+        }), env, ctx)
+        assert.equal(mcpBadRes.status, 200)
+        const mcpBadJson = await mcpBadRes.json()
+        assert.equal(mcpBadJson.result?.isError, true)
+        assert.match(mcpBadJson.result?.content?.[0]?.text || '', /403/)
 
         // Password-protected note allows POST /api/shares/:shareId when holding valid edit JWT cookie
         const lockedCreate = await worker.fetch(new Request('https://wiki.david888.com/api/pw-cookie-edit', {

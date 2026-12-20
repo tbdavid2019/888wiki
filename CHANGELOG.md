@@ -20,6 +20,10 @@
     - 補齊 `/_space` 的 `<h1>`、`:focus-visible`、`prefers-reduced-motion`、320px 響應式網格、分頁 `aria-controls`/`role="tabpanel"` 與鍵盤方向鍵、`#guest-import-modal` `Escape`/點背景關閉/焦點歸還、`#circle-picker-btn` 獨立書籤 SVG 與 `aria-label`，以及分享圈彈窗 `aria-labelledby`/監聽器清理。
     - 移除筆記、刪除具名批註、輪替分享圈連結與刪除分享圈均加上雙語確認對話框；修復樂觀置頂失敗回滾錯誤時間戳、分享圈抽屜刪除缺 `try/catch` 與登出未清篩選狀態等問題。
     - 修正 [static/js/note-taxonomy.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/static/js/note-taxonomy.mjs) `weeklu` 錯字、縮限過度寬鬆之 `Cloudflare` 規則並限制 JSON 預覽截斷長度；同步修正 [src/discovery.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/discovery.mjs) OpenAPI `/pulse` 錯誤碼為 `403`。
+  - **Code Review（`omp` + `codex`）複審修復**：
+    - 開放式 Wiki `POST /api/shares/:shareId` 改為拒絕任何非 `true` 的 `share`/`public` 值（阻擋 `"false"`、`null`、`0` 型別強制轉型繞過取消分享）；MCP `write_note` 補擋 `args.share_mode` 與非 `false` 之 `args.make_private`。
+    - `pinSpaceItem()` 將單帳號 `100` 筆置頂上限改為單條條件式 `INSERT ... SELECT ... WHERE` 原子寫入，消除併發超額競態。
+    - `share-annotations.mjs` `showAiResult()` 將 `renderMathInElement()` 移至 `window.renderMarkdown()` 完成後執行，確保非同步渲染後 KaTeX 公式正確排版。
 
 ## [2026-12-17]
 
