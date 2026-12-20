@@ -133,16 +133,20 @@ export function setupAnnotationRailDragging(rail, {
 
     rail.addEventListener('pointerdown', start)
     rail.addEventListener('click', blockDraggedClick, true)
+    rail.addEventListener('lostpointercapture', stop)
     windowRef.addEventListener('pointermove', move)
     windowRef.addEventListener('pointerup', stop)
     windowRef.addEventListener('pointercancel', stop)
+    windowRef.addEventListener('blur', stop)
 
     return () => {
         rail.removeEventListener('pointerdown', start)
         rail.removeEventListener('click', blockDraggedClick, true)
+        rail.removeEventListener('lostpointercapture', stop)
         windowRef.removeEventListener('pointermove', move)
         windowRef.removeEventListener('pointerup', stop)
         windowRef.removeEventListener('pointercancel', stop)
+        windowRef.removeEventListener('blur', stop)
     }
 }
 
@@ -850,6 +854,7 @@ export function initShareAnnotations(options = {}) {
     panel.id = 'annotation-sidebar'
     panel.setAttribute('aria-label', copy.title)
     panel.setAttribute('aria-hidden', 'true')
+    panel.inert = true
 
     const header = createElement(document, 'header', 'annotation-sidebar-header')
     const heading = createElement(document, 'h2', '', copy.title)
@@ -878,12 +883,14 @@ export function initShareAnnotations(options = {}) {
     authorInput.maxLength = 40
     authorInput.autocomplete = 'name'
     authorInput.placeholder = copy.name
+    authorInput.setAttribute('aria-label', copy.name)
     const bodyInput = createElement(document, 'textarea', 'annotation-textarea')
     bodyInput.name = 'body'
     bodyInput.required = true
     bodyInput.maxLength = 2000
     bodyInput.rows = 4
     bodyInput.placeholder = copy.comment
+    bodyInput.setAttribute('aria-label', copy.comment)
     const composerError = createElement(document, 'p', 'annotation-inline-error')
     composerError.setAttribute('aria-live', 'polite')
     const composerRecovery = createElement(document, 'div', 'annotation-session-expired-prompt')
@@ -956,7 +963,7 @@ export function initShareAnnotations(options = {}) {
         <div class="selection-ai-popover-header">
             <div class="selection-ai-popover-title">
                 <span class="selection-ai-title-icon" aria-hidden="true">✨</span>
-                <span class="selection-ai-title-text">AI 助手</span>
+                <span class="selection-ai-title-text">${copy.askAi}</span>
             </div>
             <button type="button" class="selection-ai-close-btn" aria-label="${copy.close}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
         </div>
@@ -983,7 +990,7 @@ export function initShareAnnotations(options = {}) {
                     <button type="button" class="selection-ai-chip" data-prompt="請詳細解釋這段程式碼的邏輯、運作機制與潛在邊界情況">${copy.chipCode}</button>
                 </div>
                 <form class="selection-ai-ask-form">
-                    <input type="text" class="selection-ai-ask-input" placeholder="${copy.askPlaceholder}" required />
+                    <input type="text" class="selection-ai-ask-input" placeholder="${copy.askPlaceholder}" aria-label="${copy.askPlaceholder}" required />
                     <button type="submit" class="selection-ai-ask-submit">${copy.sendAsk}</button>
                 </form>
             </div>
@@ -1018,6 +1025,7 @@ export function initShareAnnotations(options = {}) {
     const setPanelOpen = open => {
         document.body.classList.toggle('annotation-sidebar-open', open)
         panel.setAttribute('aria-hidden', open ? 'false' : 'true')
+        panel.inert = !open
         railButton.setAttribute('aria-expanded', open ? 'true' : 'false')
         if (open) heading.focus?.()
     }
@@ -1455,7 +1463,8 @@ export function initShareAnnotations(options = {}) {
     const focusThreadInSidebar = threadId => {
         setPanelOpen(true)
         window.setTimeout(() => {
-            const threadCard = threadList.querySelector(`[data-thread-id="${threadId}"]`)
+            const escapedId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(threadId) : String(threadId).replace(/"/g, '\\"')
+            const threadCard = threadList.querySelector(`[data-thread-id="${escapedId}"]`)
             if (threadCard) {
                 threadCard.scrollIntoView({ behavior: 'smooth', block: 'center' })
                 threadCard.classList.add('annotation-thread-flash')
@@ -1509,25 +1518,26 @@ export function initShareAnnotations(options = {}) {
         }
     }
 
+    const sanitizeHtml = html => {
+        if (typeof window.DOMPurify?.sanitize === 'function') {
+            return window.DOMPurify.sanitize(String(html || ''))
+        }
+        return ''
+    }
+
     const formatAiResult = text => {
         if (!text) return ''
-        if (typeof window.renderMarkdown === 'function') {
-            try {
-                const rendered = window.renderMarkdown(text)
-                if (typeof rendered === 'string') return rendered
-            } catch {}
-        }
-        if (typeof window.marked?.parse === 'function') {
+        if (typeof window.marked?.parse === 'function' && typeof window.DOMPurify?.sanitize === 'function') {
             try {
                 const rendered = window.marked.parse(text, { async: false })
-                if (typeof rendered === 'string') return rendered
+                if (typeof rendered === 'string') return sanitizeHtml(rendered)
             } catch {}
         }
         const div = document.createElement('div')
         div.textContent = text
         let html = div.innerHTML
         html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        html = html.replace(/`([^`]+)`/g, '<code style="background:rgba(0,0,0,0.06);padding:1px 4px;border-radius:3px;font-family:monospace;">$1</code>')
+        html = html.replace(/`([^`]+)`/g, '<code style="background:color-mix(in srgb, currentColor 10%, transparent);padding:1px 4px;border-radius:3px;font-family:monospace;">$1</code>')
         html = html.replace(/\n/g, '<br>')
         return html
     }
@@ -1542,7 +1552,14 @@ export function initShareAnnotations(options = {}) {
         loading.style.display = 'none'
         askView.style.display = 'none'
         resultView.style.display = 'block'
-        resultContent.innerHTML = formatAiResult(text)
+
+        if (typeof window.renderMarkdown === 'function') {
+            Promise.resolve(window.renderMarkdown(resultContent, text)).catch(() => {
+                resultContent.innerHTML = formatAiResult(text)
+            }).finally(() => positionAiPopover())
+        } else {
+            resultContent.innerHTML = formatAiResult(text)
+        }
 
         if (typeof window.renderMathInElement === 'function') {
             try {
@@ -1579,7 +1596,7 @@ export function initShareAnnotations(options = {}) {
         resultView.style.display = 'block'
         resultContent.textContent = ''
         const errorSpan = document.createElement('span')
-        errorSpan.style.color = '#d9534f'
+        errorSpan.style.color = 'var(--danger-color, #b91c1c)'
         errorSpan.style.fontWeight = '600'
         errorSpan.textContent = `⚠️ ${errorMessage}`
         resultContent.appendChild(errorSpan)
@@ -1872,12 +1889,19 @@ export function initShareAnnotations(options = {}) {
         if (event.key === 'Escape') {
             if (!miniPopover.hidden) {
                 hideMiniPopover()
+                return
             }
             if (!aiPopover.hidden) {
                 aiPopover.hidden = true
+                return
             }
             if (!selectionToolbar.hidden) {
                 selectionToolbar.hidden = true
+                return
+            }
+            if (panel.getAttribute('aria-hidden') === 'false') {
+                setPanelOpen(false)
+                railButton.focus?.()
             }
         }
     })

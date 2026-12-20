@@ -1210,7 +1210,7 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
                         ` : ''}
                     ` : '')}
                     ${!isEdit ? MORE_DROPDOWN_MENU(lang, { isEdit }) : ''}
-                    ${accountEnabled && !isBurnInterstitial && (isEdit || shareId) ? `<button type="button" id="circle-picker-btn" class="toolbar-icon-button" title="${lang === 'zh-TW' ? '收藏至我的空間' : 'Save to My Space'}">${SVG_ICONS.shareHistory}<span class="toolbar-button-label">${lang === 'zh-TW' ? '收藏' : 'Save'}</span></button>` : ''}
+                    ${accountEnabled && !isBurnInterstitial && (isEdit || shareId) ? `<button type="button" id="circle-picker-btn" class="toolbar-icon-button" title="${lang === 'zh-TW' ? '收藏至我的空間' : 'Save to My Space'}" aria-label="${lang === 'zh-TW' ? '收藏至我的空間' : 'Save to My Space'}"><svg class="svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg><span class="toolbar-button-label">${lang === 'zh-TW' ? '收藏' : 'Save'}</span></button>` : ''}
                 </div>
             </div>
 

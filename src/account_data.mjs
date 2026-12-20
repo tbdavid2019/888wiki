@@ -54,6 +54,7 @@ export const CHALLENGE_TTL_SECONDS = 300
 export const STEPUP_TTL_SECONDS = 300
 export const MAX_ACCOUNT_BODY_BYTES = 32768
 export const MAX_SPACE_ITEMS_PER_ACCOUNT = 2000
+export const MAX_SPACE_PINS_PER_ACCOUNT = 100
 export const MAX_CIRCLES_PER_ACCOUNT = 20
 export const MAX_ITEMS_PER_CIRCLE = 200
 export const MAX_IMPORT_CANDIDATES = 50
@@ -68,6 +69,7 @@ export const REQUIRED_ACCOUNT_TABLES = Object.freeze([
     'auth_rate_limits',
     'account_sessions',
     'account_space_items',
+    'account_space_pins',
     'pending_import_finalizations',
     'share_circles',
     'share_circle_items',
@@ -168,7 +170,7 @@ export function sanitizeCircleName(value) {
 }
 
 /**
- * Verify account feature readiness, maintenance lock, SCN_SECRET, and all 12 accounts.sql tables.
+ * Verify account feature readiness, maintenance lock, SCN_SECRET, and all 13 accounts.sql tables.
  */
 export async function assertAccountFeatureReady(env = globalThis, { write = false } = {}) {
     if (write && isMaintenanceMode(env)) {
@@ -2344,14 +2346,16 @@ function compareSpaceItems(a, b, sortMode = 'pinned_recent') {
             || (b.lastActivityAt - a.lastActivityAt)
     }
     if (sortMode === 'editable') {
-        const aScore = a.accessLevel === 'edit' ? 2 : 1
-        const bScore = b.accessLevel === 'edit' ? 2 : 1
+        const aScore = a.masked ? 0 : (a.accessLevel === 'edit' ? 3 : (a.openWikiEditable ? 2 : 1))
+        const bScore = b.masked ? 0 : (b.accessLevel === 'edit' ? 3 : (b.openWikiEditable ? 2 : 1))
         if (aScore !== bScore) return bScore - aScore
     }
     if (sortMode === 'format') {
+        if (Boolean(a.masked) !== Boolean(b.masked)) return a.masked ? 1 : -1
         const fmtCmp = String(a.editorFormat || 'markdown').localeCompare(String(b.editorFormat || 'markdown'))
         if (fmtCmp !== 0) return fmtCmp
     }
+    if (Boolean(a.masked) !== Boolean(b.masked)) return a.masked ? 1 : -1
     return (b.lastActivityAt - a.lastActivityAt) || String(b.itemKey).localeCompare(String(a.itemKey))
 }
 
@@ -2405,7 +2409,8 @@ export async function listSpaceItems({
             SELECT item_key, pinned_at
             FROM account_space_pins
             WHERE account_id = ?
-        `).bind(accountId).all().catch(() => ({ results: [] })),
+            LIMIT ?
+        `).bind(accountId, MAX_SPACE_PINS_PER_ACCOUNT).all(),
     ])
 
     const annRows = annRes?.results || []
@@ -2475,65 +2480,15 @@ export async function listSpaceItems({
         }
     }
 
-    // For synthetic annotation-only items when format filter is active, resolve their format via metadata-only lookup
-    let syntheticFormatMap = null
-    if (cleanFormat !== 'all' && merged.some(m => m.syntheticAnnotationOnly)) {
-        const synPaths = merged.filter(m => m.syntheticAnnotationOnly).map(m => m.notePath)
-        syntheticFormatMap = await batchLoadNotesMetadataMap(notesDb, synPaths, now)
-    }
+    // Filter by user-owned activity facet first, then resolve live visibility/masking
+    // BEFORE applying content-derived filters/sorts (prevents anti-oracle leaks).
+    const facetFiltered = cleanFacet === 'all'
+        ? merged
+        : merged.filter(item => item.facets.includes(cleanFacet))
 
-    // Preload notes metadata for tag filter when filtering server-side by tag
-    let preloadedMetaMap = null
-    if (cleanTag) {
-        preloadedMetaMap = await batchLoadNotesMetadataMap(notesDb, merged.map(r => r.notePath), now)
-    }
+    const liveMap = await batchLoadNotesMetadataMap(notesDb, facetFiltered.map(r => r.notePath), now)
 
-    const filtered = merged.filter(item => {
-        if (cleanFacet !== 'all' && !item.facets.includes(cleanFacet)) return false
-        if (cleanFormat !== 'all') {
-            let fmt = item.editorFormat
-            if (item.syntheticAnnotationOnly && syntheticFormatMap) {
-                const live = syntheticFormatMap.get(item.notePath)
-                fmt = live?.exists ? resolveEditorFormat(live.metadata) : 'markdown'
-            }
-            if (fmt !== cleanFormat) return false
-        }
-        if (cleanTag) {
-            const liveMeta = preloadedMetaMap?.get(item.notePath)?.metadata || {}
-            const resolvedTags = Array.isArray(liveMeta.autoTags) && liveMeta.autoTags.length > 0
-                ? liveMeta.autoTags
-                : extractAutoTags({ title: liveMeta.titleSummary || item.titleSummary, editorFormat: item.editorFormat })
-            if (!resolvedTags.some(t => String(t).toLowerCase() === cleanTag)) return false
-        }
-        if (cleanQuery) {
-            const titleMatch = String(item.titleSummary || '').toLowerCase().includes(cleanQuery)
-            const pathMatch = item.accessLevel === 'edit' && String(item.notePath || '').toLowerCase().includes(cleanQuery)
-            if (!titleMatch && !pathMatch) return false
-        }
-        return true
-    })
-
-    filtered.sort((a, b) => compareSpaceItems(a, b, cleanSort))
-
-    const total = filtered.length
-    const totalPages = Math.max(1, Math.ceil(total / effectiveLimit))
-    let startOffset = 0
-    let currentPage = Math.max(1, Number(page) || 1)
-    if (cursor && typeof cursor === 'string') {
-        const parsedOffset = Number(cursor)
-        if (Number.isInteger(parsedOffset) && parsedOffset >= 0) {
-            startOffset = parsedOffset
-            currentPage = Math.floor(startOffset / effectiveLimit) + 1
-        }
-    } else {
-        currentPage = Math.min(currentPage, totalPages)
-        startOffset = (currentPage - 1) * effectiveLimit
-    }
-
-    const pageRows = filtered.slice(startOffset, startOffset + effectiveLimit)
-    const liveMap = preloadedMetaMap || await batchLoadNotesMetadataMap(notesDb, pageRows.map(r => r.notePath), now)
-
-    const items = pageRows.map(item => {
+    const resolvedItems = facetFiltered.map(item => {
         const live = liveMap.get(item.notePath)
         if (item.accessLevel === 'edit') {
             const validGeneration = Boolean(
@@ -2554,6 +2509,7 @@ export async function listSpaceItems({
                     noteUid: item.noteUid,
                     editorFormat: item.editorFormat,
                     titleSummary: item.titleSummary || 'Unavailable or Deleted Note',
+                    autoTags: [],
                     facets: item.facets,
                     annotationCount: item.annotationCount,
                     lastActivityAt: item.lastActivityAt,
@@ -2623,7 +2579,48 @@ export async function listSpaceItems({
         }
     })
 
-    const nextOffset = startOffset + pageRows.length
+    const normalizedQuery = cleanQuery.replace(/^#+/, '').trim()
+    const filtered = resolvedItems.filter(item => {
+        if (cleanFormat !== 'all') {
+            if (item.masked || item.editorFormat !== cleanFormat) return false
+        }
+        if (cleanTag) {
+            if (item.masked) return false
+            const tags = Array.isArray(item.autoTags) ? item.autoTags : []
+            if (!tags.some(t => String(t).toLowerCase() === cleanTag)) return false
+        }
+        if (cleanQuery) {
+            if (item.masked) return false
+            const titleMatch = String(item.titleSummary || '').toLowerCase().includes(cleanQuery)
+            const pathMatch = item.accessLevel === 'edit' && String(item.notePath || '').toLowerCase().includes(cleanQuery)
+            const shareMatch = String(item.shareId || '').toLowerCase().includes(cleanQuery)
+            const tagMatch = normalizedQuery
+                ? (Array.isArray(item.autoTags) && item.autoTags.some(t => String(t).toLowerCase().includes(normalizedQuery)))
+                : false
+            if (!titleMatch && !pathMatch && !shareMatch && !tagMatch) return false
+        }
+        return true
+    })
+
+    filtered.sort((a, b) => compareSpaceItems(a, b, cleanSort))
+
+    const total = filtered.length
+    const totalPages = Math.max(1, Math.ceil(total / effectiveLimit))
+    let startOffset = 0
+    let currentPage = Math.max(1, Number(page) || 1)
+    if (cursor && typeof cursor === 'string') {
+        const parsedOffset = Number(cursor)
+        if (Number.isInteger(parsedOffset) && parsedOffset >= 0) {
+            startOffset = parsedOffset
+            currentPage = Math.floor(startOffset / effectiveLimit) + 1
+        }
+    } else {
+        currentPage = Math.min(currentPage, totalPages)
+        startOffset = (currentPage - 1) * effectiveLimit
+    }
+
+    const items = filtered.slice(startOffset, startOffset + effectiveLimit)
+    const nextOffset = startOffset + items.length
     return {
         items,
         pagination: {
@@ -2653,8 +2650,36 @@ export async function pinSpaceItem({ env = globalThis, accountId, itemKey, pinne
     const row = await accountDb.prepare(
         "SELECT 1 FROM account_space_items WHERE account_id = ? AND item_key = ? AND status = 'active' LIMIT 1"
     ).bind(accountId, cleanKey).first()
-    if (!row && !cleanKey.startsWith('ann_')) {
+
+    let exists = Boolean(row)
+    if (!exists && /^ann_[A-Za-z0-9_-]{8,64}$/.test(cleanKey)) {
+        const pairs = await accountDb.prepare(`
+            SELECT DISTINCT l.note_path, l.note_uid
+            FROM account_annotation_links l
+            JOIN annotation_messages m ON m.id = l.message_id
+            WHERE l.account_id = ? AND m.deleted_at IS NULL
+        `).bind(accountId).all().catch(() => ({ results: [] }))
+        for (const pair of (pairs?.results || [])) {
+            if (await computeSyntheticAnnKey(pair.note_path, pair.note_uid) === cleanKey) {
+                exists = true
+                break
+            }
+        }
+    }
+    if (!exists) {
         throw new AccountServiceError(404, 'SPACE_ITEM_NOT_FOUND', 'Space item not found')
+    }
+
+    const existingPin = await accountDb.prepare(
+        'SELECT 1 FROM account_space_pins WHERE account_id = ? AND item_key = ? LIMIT 1'
+    ).bind(accountId, cleanKey).first()
+    if (!existingPin) {
+        const countRow = await accountDb.prepare(
+            'SELECT COUNT(*) AS cnt FROM account_space_pins WHERE account_id = ?'
+        ).bind(accountId).first()
+        if (Number(countRow?.cnt || 0) >= MAX_SPACE_PINS_PER_ACCOUNT) {
+            throw new AccountServiceError(400, 'PIN_LIMIT_REACHED', `Maximum of ${MAX_SPACE_PINS_PER_ACCOUNT} pinned items reached`)
+        }
     }
 
     await accountDb.prepare(`
@@ -2713,7 +2738,11 @@ export async function deleteSpaceItem({ env = globalThis, accountId, itemKey } =
                             AND s.note_uid = ? AND s.status = 'active'
                       )
                 `).bind(accountId, pair.note_path, pair.note_uid, accountId, pair.note_path, pair.note_uid).run()
-                if (Number(deleted?.meta?.changes ?? 0) > 0) return { deleted: true, itemKey: cleanKey }
+                if (Number(deleted?.meta?.changes ?? 0) > 0) {
+                    await accountDb.prepare('DELETE FROM account_space_pins WHERE account_id = ? AND item_key = ?')
+                        .bind(accountId, cleanKey).run()
+                    return { deleted: true, itemKey: cleanKey }
+                }
                 break
             }
         }
@@ -2732,7 +2761,8 @@ async function resolveAuthoritativeTitleSummary(notesDb, notePath, meta = {}, fa
 }
 
 async function resolveAuthoritativeTitleAndTags(notesDb, notePath, meta = {}, fallbackTitle = '', editorFormat = 'markdown') {
-    const fromMetaTitle = String(meta?.titleSummary || computeTitleSummary('', meta) || '').slice(0, 70).trim()
+    const cleanText = val => String(val || '').replace(UNSAFE_TEXT_CHARS_RE, '').replace(/\s+/g, ' ').trim().slice(0, 70)
+    const fromMetaTitle = cleanText(meta?.titleSummary || computeTitleSummary('', meta) || '')
     const hasMetaTags = Array.isArray(meta?.autoTags) && meta.autoTags.length > 0
     if (fromMetaTitle && hasMetaTags) {
         return { titleSummary: fromMetaTitle, autoTags: meta.autoTags.slice(0, 5) }
@@ -2746,28 +2776,17 @@ async function resolveAuthoritativeTitleAndTags(notesDb, notePath, meta = {}, fa
         } catch {}
     }
 
-    const fromContentTitle = String(computeTitleSummary(content, meta) || '').slice(0, 70).trim()
+    const fromContentTitle = cleanText(computeTitleSummary(content, meta) || '')
     const resolvedTitle = fromMetaTitle
         || fromContentTitle
-        || String(fallbackTitle || '')
-            .replace(UNSAFE_TEXT_CHARS_RE, '')
-            .replace(/\s+/g, ' ')
-            .trim()
-            .slice(0, 70)
+        || cleanText(fallbackTitle)
 
     const autoTags = hasMetaTags
         ? meta.autoTags.slice(0, 5)
         : extractAutoTags({ content, title: resolvedTitle, editorFormat })
 
-    // Persist computed autoTags into notes.metadata so zero-content Space listings carry rich body tags
-    if (!hasMetaTags && notesDb && notePath && autoTags.length > 0 && typeof notesDb.prepare === 'function') {
-        try {
-            await notesDb.prepare(
-                "UPDATE notes SET metadata = json_set(COALESCE(metadata, '{}'), '$.autoTags', json(?)) WHERE path = ?"
-            ).bind(JSON.stringify(autoTags), notePath).run()
-        } catch {}
-    }
-
+    // Never mutate notes.metadata from read/preview helpers; deterministic autoTags
+    // are persisted strictly inside commitAuthoritativeNoteWrite.
     return { titleSummary: resolvedTitle, autoTags }
 }
 
@@ -2793,7 +2812,7 @@ async function findRelatedSpaceItemsForItem({ env = globalThis, accountId, targe
     }
 }
 
-export async function enrichSpaceItemsWithAi({ env = globalThis, accountId, limit = 25, useAi = true } = {}) {
+export async function enrichSpaceItemsWithAi({ env = globalThis, accountId, limit = 25 } = {}) {
     const { accountDb, notesDb } = await assertAccountFeatureReady(env, { write: true })
     if (!accountId) throw new AccountServiceError(401, 'UNAUTHORIZED', 'Authentication required')
     const now = nowSec()
@@ -2808,97 +2827,75 @@ export async function enrichSpaceItemsWithAi({ env = globalThis, accountId, limi
     `).bind(accountId, capped).all()
 
     const spaceRows = rowsRes?.results || []
-    if (!spaceRows.length) return { updatedCount: 0, usedAi: false }
+    if (!spaceRows.length) return { updatedCount: 0, writtenCount: 0, usedAi: false }
 
     const paths = Array.from(new Set(spaceRows.map(r => r.note_path).filter(Boolean)))
-    const noteDataMap = new Map()
-    if (notesDb && paths.length > 0) {
-        const placeholders = paths.map(() => '?').join(', ')
-        const noteRes = await notesDb.prepare(`SELECT path, content, metadata FROM notes WHERE path IN (${placeholders})`)
-            .bind(...paths).all()
-        for (const row of (noteRes?.results || [])) {
-            const meta = parseMetaSafe(row.metadata)
-            // Never inspect content of password/vault locked items unless accessible
-            const restricted = Boolean(meta.vpw || isBurnProtected(meta) || isShareTimeLocked(meta, now) || isShareDeadmanLocked(meta, now))
-            noteDataMap.set(row.path, {
-                meta,
-                content: restricted ? '' : String(row.content || '').slice(0, 1200),
-            })
+    const liveMap = await batchLoadNotesMetadataMap(notesDb, paths, now)
+
+    // Load content only for strictly authorized & readable items (never send private/unshared
+    // content to an external LLM and never overwrite metadata on share_only notes).
+    const editablePaths = []
+    for (const sr of spaceRows) {
+        const live = liveMap.get(sr.note_path)
+        if (!live?.exists || !live.metadata?.noteUid || live.metadata.noteUid !== sr.note_uid) continue
+        if (live.tombstones.has(sr.note_uid)) continue
+        if (sr.access_level === 'edit') {
+            editablePaths.push(sr.note_path)
         }
     }
 
-    const candidates = []
-    for (const sr of spaceRows) {
-        const nd = noteDataMap.get(sr.note_path)
-        if (!nd) continue
-        if (nd.meta?.noteUid && sr.note_uid && nd.meta.noteUid !== sr.note_uid) continue
-        const fmt = resolveEditorFormat(nd.meta) || sr.editor_format || 'markdown'
-        const title = nd.meta?.titleSummary || sr.title_summary || sr.note_path
-        const fallbackTags = extractAutoTags({ content: nd.content, title, editorFormat: fmt })
-        candidates.push({
-            path: sr.note_path,
-            title,
-            preview: nd.content.replace(/\s+/g, ' ').slice(0, 260),
-            fallbackTags,
-            meta: nd.meta,
-        })
-    }
-
-    let aiTagMap = new Map()
-    let aiSucceeded = false
-    const hasLlmEnv = Boolean(env?.SCN_AIURL_LLM_API_KEY || env?.AIURL_LLM_API_KEY || env?.GROQ_API_KEY || env?.AI)
-    if (useAi && hasLlmEnv && candidates.length > 0) {
-        try {
-            const payloadList = candidates.map((c, idx) => ({
-                id: idx + 1,
-                title: c.title,
-                snippet: c.preview,
-            }))
-            const llmRes = await executeLlmWithFallback({
-                env,
-                mode: 'ask',
-                messages: [
-                    {
-                        role: 'system',
-                        content: 'You organize a user\'s personal knowledge base in Traditional Chinese (and English tech terms). Return ONLY strict JSON: {"notes":[{"id":1,"tags":["系統架構","AWS","評估報告"]}]}. Assign 2 to 4 concise, reusable topic tags per note, reusing consistent tag names across related notes so they cluster naturally.',
-                    },
-                    {
-                        role: 'user',
-                        content: JSON.stringify(payloadList),
-                    },
-                ],
-                temperature: 0.2,
-                maxTokens: 900,
-            })
-            const parsed = JSON.parse(String(llmRes?.text || '{}').replace(/^```json\s*|\s*```$/g, '').trim())
-            if (Array.isArray(parsed?.notes)) {
-                aiSucceeded = true
-                for (const n of parsed.notes) {
-                    const idx = Number(n?.id) - 1
-                    if (idx >= 0 && idx < candidates.length && Array.isArray(n.tags)) {
-                        const cleanTags = n.tags.map(t => String(t || '').trim().slice(0, 24)).filter(Boolean).slice(0, 5)
-                        if (cleanTags.length > 0) aiTagMap.set(candidates[idx].path, cleanTags)
-                    }
-                }
-            }
-        } catch (err) {
-            console.warn('Space AI organize fallback:', err?.message || err)
+    const contentMap = new Map()
+    if (notesDb && editablePaths.length > 0) {
+        const placeholders = editablePaths.map(() => '?').join(', ')
+        const noteRes = await notesDb.prepare(`SELECT path, content FROM notes WHERE path IN (${placeholders})`)
+            .bind(...editablePaths).all()
+        for (const row of (noteRes?.results || [])) {
+            contentMap.set(row.path, String(row.content || ''))
         }
     }
 
     let updatedCount = 0
-    for (const c of candidates) {
-        const nextTags = aiTagMap.get(c.path) || c.fallbackTags
-        if (!nextTags || nextTags.length === 0) continue
-        try {
-            await notesDb.prepare(
-                "UPDATE notes SET metadata = json_set(COALESCE(metadata, '{}'), '$.autoTags', json(?)) WHERE path = ?"
-            ).bind(JSON.stringify(nextTags), c.path).run()
+    let writtenCount = 0
+    for (const sr of spaceRows) {
+        const live = liveMap.get(sr.note_path)
+        if (!live?.exists || !live.metadata?.noteUid || live.metadata.noteUid !== sr.note_uid) continue
+        if (live.tombstones.has(sr.note_uid)) continue
+
+        if (sr.access_level === 'share_only') {
+            const vis = isLiveSharePubliclyReadable(live, sr.note_uid, now)
+            if (!vis.ok) continue
+            // Read-only verification only; never overwrite the owner's note metadata.
             updatedCount += 1
+            continue
+        }
+
+        const meta = live.metadata || {}
+        const fmt = resolveEditorFormat(meta) || sr.editor_format || 'markdown'
+        const title = meta.titleSummary || sr.title_summary || sr.note_path
+        const content = contentMap.get(sr.note_path) || ''
+        const nextTags = extractAutoTags({ content, title, editorFormat: fmt })
+        if (!nextTags || nextTags.length === 0) continue
+
+        updatedCount += 1
+        const prevTags = Array.isArray(meta.autoTags) ? meta.autoTags : []
+        const tagsChanged = JSON.stringify(prevTags) !== JSON.stringify(nextTags)
+        if (!tagsChanged) continue
+
+        const expectedMetaVersion = Number(meta.metaVersion || 0)
+        const nextMetaVersion = expectedMetaVersion + 1
+        try {
+            const res = await notesDb.prepare(`
+                UPDATE notes
+                SET metadata = json_set(COALESCE(metadata, '{}'), '$.autoTags', json(?), '$.metaVersion', ?)
+                WHERE path = ?
+                  AND json_extract(metadata, '$.noteUid') = ?
+                  AND COALESCE(json_extract(metadata, '$.metaVersion'), 0) = ?
+            `).bind(JSON.stringify(nextTags), nextMetaVersion, sr.note_path, sr.note_uid, expectedMetaVersion).run()
+            if (Number(res?.meta?.changes ?? 0) > 0) writtenCount += 1
         } catch {}
     }
 
-    return { updatedCount, usedAi: aiSucceeded }
+    return { updatedCount, writtenCount, usedAi: false }
 }
 
 function normalizeSingleSegmentNotePath(rawPath, env = globalThis) {

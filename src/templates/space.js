@@ -49,25 +49,25 @@ export const SPACE_TURNSTILE_CSP = buildSpacesCirclesCsp({ allowTurnstile: true 
 export const SPACES_CIRCLES_CSP = SPACE_CSP
 
 export const THEME_COLOR_TOKENS = Object.freeze({
-    'ayu-light': { bg: '#fcfcfc', surface: '#ffffff', mutedBg: '#f4f6f8', border: '#e5e7eb', text: '#5c6166', muted: '#787b80', accent: '#a05600', accentText: '#ffffff', dark: false },
-    'claude-canvas': { bg: '#faf8f5', surface: '#ffffff', mutedBg: '#f3efe8', border: '#e2dacd', text: '#2c2a29', muted: '#6b6965', accent: '#c8654b', accentText: '#ffffff', dark: false },
-    'catppuccin-latte': { bg: '#eff1f5', surface: '#ffffff', mutedBg: '#e6e9ef', border: '#ccd0da', text: '#4c4f69', muted: '#6c6f85', accent: '#1e66f5', accentText: '#ffffff', dark: false },
-    'botanical': { bg: '#f4f6f0', surface: '#fcfdf9', mutedBg: '#eaece4', border: '#d4d9cb', text: '#2d382c', muted: '#5a6658', accent: '#4c7246', accentText: '#ffffff', dark: false },
-    'shopify-mint': { bg: '#f3faf6', surface: '#ffffff', mutedBg: '#e6f4ec', border: '#cce5d8', text: '#1c352d', muted: '#4b665d', accent: '#008060', accentText: '#ffffff', dark: false },
-    'newsprint': { bg: '#f7f4eb', surface: '#fdfcf8', mutedBg: '#eee9dc', border: '#d8d0bf', text: '#1e1e1e', muted: '#5c5850', accent: '#8b2635', accentText: '#ffffff', dark: false },
-    'notion-clean': { bg: '#ffffff', surface: '#ffffff', mutedBg: '#f7f6f3', border: '#e5e4e0', text: '#37352f', muted: '#787774', accent: '#2383e2', accentText: '#ffffff', dark: false },
-    'retro': { bg: '#f4efe0', surface: '#fbf8ef', mutedBg: '#eae3ce', border: '#c7bea2', text: '#1f2430', muted: '#5a5f6b', accent: '#000080', accentText: '#ffffff', dark: false },
-    'organic': { bg: '#faf5ef', surface: '#fffcf8', mutedBg: '#f1e9df', border: '#dfd2c3', text: '#3d312a', muted: '#75655b', accent: '#b85d3b', accentText: '#ffffff', dark: false },
-    'green-simple': { bg: '#f6faf7', surface: '#ffffff', mutedBg: '#ebf4ee', border: '#cfe3d6', text: '#243629', muted: '#55695b', accent: '#236b3e', accentText: '#ffffff', dark: false },
-    'professional': { bg: '#f8fafc', surface: '#ffffff', mutedBg: '#f1f5f9', border: '#cbd5e1', text: '#1e293b', muted: '#64748b', accent: '#1d4ed8', accentText: '#ffffff', dark: false },
-    'bauhaus': { bg: '#fbf8f1', surface: '#ffffff', mutedBg: '#f2ece0', border: '#121212', text: '#1b1b18', muted: '#52524c', accent: '#c93b2b', accentText: '#ffffff', dark: false },
-    'neo-brutalism': { bg: '#fffdf5', surface: '#ffffff', mutedBg: '#f9f3dc', border: '#111111', text: '#111111', muted: '#4b4b4b', accent: '#d9480f', accentText: '#ffffff', dark: false },
-    'playful-geometric': { bg: '#fdf8fc', surface: '#ffffff', mutedBg: '#f7ebf4', border: '#e5cde0', text: '#2f243a', muted: '#6e5e7c', accent: '#9d174d', accentText: '#ffffff', dark: false },
-    'sketch': { bg: '#fdfcf7', surface: '#ffffff', mutedBg: '#f4f1e6', border: '#cfc8b4', text: '#2b2b2b', muted: '#616161', accent: '#495057', accentText: '#ffffff', dark: false },
-    'tokyo-night': { bg: '#1a1b26', surface: '#24283b', mutedBg: '#1f2335', border: '#3b4261', text: '#c0caf5', muted: '#7aa2f7', accent: '#7aa2f7', accentText: '#1a1b26', dark: true },
+    'ayu-light': { bg: '#fcfcfc', surface: '#ffffff', mutedBg: '#f4f6f8', border: '#e5e7eb', text: '#4a4f54', muted: '#616469', accent: '#965000', accentText: '#ffffff', dark: false },
+    'claude-canvas': { bg: '#faf8f5', surface: '#ffffff', mutedBg: '#f3efe8', border: '#e2dacd', text: '#2c2a29', muted: '#5c5a56', accent: '#a84b34', accentText: '#ffffff', dark: false },
+    'catppuccin-latte': { bg: '#eff1f5', surface: '#ffffff', mutedBg: '#e6e9ef', border: '#ccd0da', text: '#4c4f69', muted: '#595c70', accent: '#1a5cd8', accentText: '#ffffff', dark: false },
+    'botanical': { bg: '#f4f6f0', surface: '#fcfdf9', mutedBg: '#eaece4', border: '#d4d9cb', text: '#2d382c', muted: '#525e50', accent: '#42643d', accentText: '#ffffff', dark: false },
+    'shopify-mint': { bg: '#f3faf6', surface: '#ffffff', mutedBg: '#e6f4ec', border: '#cce5d8', text: '#1c352d', muted: '#466057', accent: '#007053', accentText: '#ffffff', dark: false },
+    'newsprint': { bg: '#f7f4eb', surface: '#fdfcf8', mutedBg: '#eee9dc', border: '#d8d0bf', text: '#1e1e1e', muted: '#545049', accent: '#8b2635', accentText: '#ffffff', dark: false },
+    'notion-clean': { bg: '#ffffff', surface: '#ffffff', mutedBg: '#f7f6f3', border: '#e5e4e0', text: '#37352f', muted: '#666562', accent: '#1b68b8', accentText: '#ffffff', dark: false },
+    'retro': { bg: '#f4efe0', surface: '#fbf8ef', mutedBg: '#eae3ce', border: '#c7bea2', text: '#1f2430', muted: '#525763', accent: '#000080', accentText: '#ffffff', dark: false },
+    'organic': { bg: '#faf5ef', surface: '#fffcf8', mutedBg: '#f1e9df', border: '#dfd2c3', text: '#3d312a', muted: '#65564d', accent: '#a14e2f', accentText: '#ffffff', dark: false },
+    'green-simple': { bg: '#f6faf7', surface: '#ffffff', mutedBg: '#ebf4ee', border: '#cfe3d6', text: '#243629', muted: '#4d6053', accent: '#236b3e', accentText: '#ffffff', dark: false },
+    'professional': { bg: '#f8fafc', surface: '#ffffff', mutedBg: '#f1f5f9', border: '#cbd5e1', text: '#1e293b', muted: '#526073', accent: '#1d4ed8', accentText: '#ffffff', dark: false },
+    'bauhaus': { bg: '#fbf8f1', surface: '#ffffff', mutedBg: '#f2ece0', border: '#121212', text: '#1b1b18', muted: '#4c4c46', accent: '#b83223', accentText: '#ffffff', dark: false },
+    'neo-brutalism': { bg: '#fffdf5', surface: '#ffffff', mutedBg: '#f9f3dc', border: '#111111', text: '#111111', muted: '#4b4b4b', accent: '#b83c0c', accentText: '#ffffff', dark: false },
+    'playful-geometric': { bg: '#fdf8fc', surface: '#ffffff', mutedBg: '#f7ebf4', border: '#e5cde0', text: '#2f243a', muted: '#635370', accent: '#9d174d', accentText: '#ffffff', dark: false },
+    'sketch': { bg: '#fdfcf7', surface: '#ffffff', mutedBg: '#f4f1e6', border: '#cfc8b4', text: '#2b2b2b', muted: '#595959', accent: '#495057', accentText: '#ffffff', dark: false },
+    'tokyo-night': { bg: '#1a1b26', surface: '#24283b', mutedBg: '#1f2335', border: '#3b4261', text: '#c0caf5', muted: '#8aa9f9', accent: '#7aa2f7', accentText: '#1a1b26', dark: true },
     'catppuccin-macchiato': { bg: '#24273a', surface: '#1e2030', mutedBg: '#363a4f', border: '#494d64', text: '#cad3f5', muted: '#a5adcb', accent: '#8aadf4', accentText: '#1e2030', dark: true },
     'terminal': { bg: '#0d1117', surface: '#161b22', mutedBg: '#21262d', border: '#30363d', text: '#c9d1d9', muted: '#8b949e', accent: '#58a6ff', accentText: '#0d1117', dark: true },
-    'kanagawa': { bg: '#1f1f28', surface: '#2a2a37', mutedBg: '#16161d', border: '#54546d', text: '#dcd7ba', muted: '#a6a69c', accent: '#7e9cd8', accentText: '#1f1f28', dark: true },
+    'kanagawa': { bg: '#1f1f28', surface: '#2a2a37', mutedBg: '#16161d', border: '#54546d', text: '#dcd7ba', muted: '#b0b0a4', accent: '#7e9cd8', accentText: '#1f1f28', dark: true },
     'x-ai': { bg: '#0a0b0e', surface: '#12151c', mutedBg: '#1a1e28', border: '#2a303f', text: '#e6e8ec', muted: '#9aa3b2', accent: '#a0c3ec', accentText: '#0a0b0e', dark: true },
 })
 
@@ -79,6 +79,23 @@ export function resolveAccountPageTheme(rawTheme) {
 export function getAccountSpaceThemeCss() {
     const themeRules = ALL_PREVIEW_THEMES.map(name => {
         const t = THEME_COLOR_TOKENS[name] || THEME_COLOR_TOKENS['claude-canvas']
+        const semanticTokens = t.dark
+            ? `
+    --sp-danger: #ff7b72;
+    --sp-danger-bg: rgba(248, 81, 73, 0.18);
+    --sp-success: #4ade80;
+    --sp-success-bg: rgba(74, 222, 128, 0.16);
+    --sp-warning: #fbbf24;
+    --sp-warning-bg: rgba(251, 191, 36, 0.16);
+    --sp-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);`
+            : `
+    --sp-danger: #b83232;
+    --sp-danger-bg: rgba(184, 50, 50, 0.1);
+    --sp-success: #1b5e12;
+    --sp-success-bg: rgba(43, 122, 30, 0.12);
+    --sp-warning: #7c4400;
+    --sp-warning-bg: rgba(217, 119, 6, 0.14);
+    --sp-shadow: 0 10px 30px rgba(20, 20, 20, 0.06);`
         return `html[data-preview-theme="${name}"] {
     --sp-bg: ${t.bg};
     --sp-surface: ${t.surface};
@@ -87,7 +104,7 @@ export function getAccountSpaceThemeCss() {
     --sp-text: ${t.text};
     --sp-muted: ${t.muted};
     --sp-accent: ${t.accent};
-    --sp-accent-text: ${t.accentText};
+    --sp-accent-text: ${t.accentText};${semanticTokens}
     color-scheme: ${t.dark ? 'dark' : 'light'};
 }`
     }).join('\n')
@@ -99,22 +116,22 @@ export function getAccountSpaceThemeCss() {
     --sp-surface-muted: #f3efe8;
     --sp-border: #e2dacd;
     --sp-text: #2c2a29;
-    --sp-muted: #6b6965;
-    --sp-accent: #c8654b;
+    --sp-muted: #5c5a56;
+    --sp-accent: #a84b34;
     --sp-accent-text: #ffffff;
     --sp-danger: #b83232;
     --sp-danger-bg: rgba(184, 50, 50, 0.1);
-    --sp-success: #226617;
+    --sp-success: #1b5e12;
     --sp-success-bg: rgba(43, 122, 30, 0.12);
-    --sp-warning: #8f4f00;
+    --sp-warning: #7c4400;
     --sp-warning-bg: rgba(217, 119, 6, 0.14);
     --sp-radius: 12px;
     --sp-shadow: 0 10px 30px rgba(20, 20, 20, 0.06);
-    --sp-font: "GenJyuu Gothic CJK", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Noto Sans TC", sans-serif;
+    --sp-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Noto Sans TC", sans-serif;
     --sp-mono: "JetBrains Mono", "SF Mono", Consolas, Menlo, monospace;
 }
 ${themeRules}
-html[data-ui-theme="dark"] {
+html[data-ui-theme="dark"]:not([data-preview-theme]) {
     --sp-bg: #131b24;
     --sp-surface: #1a2430;
     --sp-surface-muted: #222f3e;
@@ -133,8 +150,8 @@ html[data-ui-theme="dark"] {
     color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
-    html[data-ui-theme="auto"],
-    html:not([data-ui-theme]) {
+    html[data-ui-theme="auto"]:not([data-preview-theme]),
+    html:not([data-ui-theme]):not([data-preview-theme]) {
         --sp-bg: #131b24;
         --sp-surface: #1a2430;
         --sp-surface-muted: #222f3e;
@@ -248,7 +265,17 @@ a:hover { text-decoration: underline; }
 .sp-alert-warn { background: var(--sp-warning-bg); border-color: color-mix(in srgb, var(--sp-warning) 35%, var(--sp-border)); color: var(--sp-warning); }
 .sp-alert-danger { background: var(--sp-danger-bg); border-color: color-mix(in srgb, var(--sp-danger) 35%, var(--sp-border)); color: var(--sp-danger); }
 .sp-alert-success { background: var(--sp-success-bg); border-color: color-mix(in srgb, var(--sp-success) 35%, var(--sp-border)); color: var(--sp-success); }
-.sp-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.sp-btn:focus-visible,
+.sp-chip:focus-visible,
+.sp-tag-pill:focus-visible,
+.sp-note-tag:focus-visible,
+.sp-view-btn:focus-visible,
+.sp-search-clear:focus-visible,
+a:focus-visible {
+    outline: 2px solid var(--sp-accent);
+    outline-offset: 2px;
+}
+.sp-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; }
 .sp-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
 .sp-field label { font-size: 13px; font-weight: 600; }
 .sp-input, .sp-select {
@@ -387,7 +414,8 @@ a:hover { text-decoration: underline; }
 .sp-note-tag {
     display: inline-flex;
     align-items: center;
-    padding: 2px 8px;
+    min-height: 24px;
+    padding: 2px 9px;
     border-radius: 999px;
     font: inherit;
     font-size: 11.5px;
@@ -420,7 +448,7 @@ a:hover { text-decoration: underline; }
 }
 .sp-cluster-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
     gap: 14px;
 }
 .sp-cluster-card {
@@ -501,9 +529,15 @@ a:hover { text-decoration: underline; }
 .sp-modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 .sp-switch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .sp-circle-items-drawer { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--sp-border); width: 100%; }
+@media (prefers-reduced-motion: reduce) {
+    .sp-btn, .sp-item-list { transition: none !important; }
+}
 @media (max-width: 640px) {
     .sp-shell { padding: 12px 12px 44px; }
     .sp-card { padding: 15px; }
+    .sp-btn-sm { min-height: 36px; padding: 0 12px; }
+    .sp-chip { min-height: 36px; }
+    .sp-search-clear { width: 32px; height: 32px; }
 }
 `
 }
@@ -699,18 +733,18 @@ export const Space = (data = {}) => {
         <div id="space-auth-status" class="sp-alert" role="status" aria-live="polite" hidden></div>
 
         <section id="space-workspace" ${authenticated ? '' : 'hidden'}>
-            <div class="sp-tabs" role="tablist">
-                <button type="button" class="sp-chip is-active" data-space-tab="notes" role="tab" aria-selected="true">${isZh ? '我的筆記索引' : 'Indexed Notes'}</button>
-                <button type="button" class="sp-chip" data-space-tab="circles" role="tab" aria-selected="false">${isZh ? '公開分享圈' : 'Share Circles'}</button>
-                <button type="button" class="sp-chip" data-space-tab="annotations" role="tab" aria-selected="false">${isZh ? '我的批註' : 'My Annotations'}</button>
-                <button type="button" class="sp-chip" data-space-tab="drafts" role="tab" aria-selected="false">${isZh ? '本機草稿 (未同步)' : 'Local Drafts'}</button>
-                <button type="button" class="sp-chip" data-space-tab="security" role="tab" aria-selected="false">${isZh ? '暱稱與多裝置 Passkey' : 'Profile & Passkeys'}</button>
+            <div class="sp-tabs" role="tablist" aria-label="${isZh ? '私人空間分頁' : 'My Space sections'}">
+                <button type="button" id="space-tab-notes" class="sp-chip is-active" data-space-tab="notes" role="tab" aria-selected="true" aria-controls="space-panel-notes">${isZh ? '我的筆記索引' : 'Indexed Notes'}</button>
+                <button type="button" id="space-tab-circles" class="sp-chip" data-space-tab="circles" role="tab" aria-selected="false" aria-controls="space-panel-circles">${isZh ? '公開分享圈' : 'Share Circles'}</button>
+                <button type="button" id="space-tab-annotations" class="sp-chip" data-space-tab="annotations" role="tab" aria-selected="false" aria-controls="space-panel-annotations">${isZh ? '我的批註' : 'My Annotations'}</button>
+                <button type="button" id="space-tab-drafts" class="sp-chip" data-space-tab="drafts" role="tab" aria-selected="false" aria-controls="space-panel-drafts">${isZh ? '本機草稿 (未同步)' : 'Local Drafts'}</button>
+                <button type="button" id="space-tab-security" class="sp-chip" data-space-tab="security" role="tab" aria-selected="false" aria-controls="space-panel-security">${isZh ? '暱稱與多裝置 Passkey' : 'Profile & Passkeys'}</button>
             </div>
 
-            <div id="space-panel-notes" data-space-panel="notes" class="sp-card">
+            <div id="space-panel-notes" data-space-panel="notes" role="tabpanel" aria-labelledby="space-tab-notes" class="sp-card">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
                     <div>
-                        <h2 style="margin-bottom:2px;">${isZh ? '私人知識與關聯索引' : 'Personal Knowledge & Association Index'}</h2>
+                        <h1 style="margin:0 0 2px;font-size:1.35rem;">${isZh ? '私人知識與關聯索引' : 'Personal Knowledge & Association Index'}</h1>
                         <p class="sp-muted" style="margin:0;">${isZh ? '登入時建立、編輯或瀏覽的筆記會自動歸檔並產生主題 Tag 與跨筆記關聯推薦，無需手動輸入分類。' : 'Notes created, edited, bookmarked, or viewed while signed in are auto-tagged and connected with related notes automatically.'}</p>
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -733,7 +767,7 @@ export const Space = (data = {}) => {
                     </div>
                     <div class="sp-sort-wrap">
                         <label for="space-sort-select" class="sp-sort-label">${isZh ? '排序：' : 'Sort:'}</label>
-                        <select id="space-sort-select" class="sp-select" style="width:auto;min-height:38px;font-size:13px;" aria-label="${isZh ? '筆記排序方式' : 'Sort notes by'}">
+                        <select id="space-sort-select" class="sp-select" style="width:auto;min-height:38px;font-size:13px;">
                             <option value="pinned_recent">${isZh ? '置頂優先 · 最近更新' : 'Pinned · Recent Activity'}</option>
                             <option value="recent">${isZh ? '最近更新（新 → 舊）' : 'Newest First'}</option>
                             <option value="oldest">${isZh ? '最早更新（舊 → 新）' : 'Oldest First'}</option>
@@ -745,7 +779,7 @@ export const Space = (data = {}) => {
                     </div>
                 </div>
 
-                <div class="sp-chip-row" id="space-facet-filters" aria-label="${isZh ? '活動分類篩選' : 'Activity facet filter'}">
+                <div class="sp-chip-row" id="space-facet-filters" role="group" aria-label="${isZh ? '活動分類篩選' : 'Activity facet filter'}">
                     <button type="button" class="sp-chip is-active" data-facet="all">${isZh ? '全部' : 'All'}<span class="sp-chip-count" data-facet-count="all"></span></button>
                     <button type="button" class="sp-chip" data-facet="created">${isZh ? '我建立的' : 'Created'}<span class="sp-chip-count" data-facet-count="created"></span></button>
                     <button type="button" class="sp-chip" data-facet="edited">${isZh ? '參與編輯' : 'Edited'}<span class="sp-chip-count" data-facet-count="edited"></span></button>
@@ -754,7 +788,7 @@ export const Space = (data = {}) => {
                     <button type="button" class="sp-chip" data-facet="annotated">${isZh ? '參與批註' : 'Annotated'}<span class="sp-chip-count" data-facet-count="annotated"></span></button>
                 </div>
 
-                <div class="sp-chip-row" id="space-format-filters" aria-label="${isZh ? '格式篩選' : 'Format filter'}">
+                <div class="sp-chip-row" id="space-format-filters" role="group" aria-label="${isZh ? '格式篩選' : 'Format filter'}">
                     <button type="button" class="sp-chip is-active" data-format="all">${isZh ? '全部格式' : 'All Formats'}</button>
                     <button type="button" class="sp-chip" data-format="markdown">Markdown</button>
                     <button type="button" class="sp-chip" data-format="block">Block</button>
@@ -772,7 +806,7 @@ export const Space = (data = {}) => {
                 </div>
             </div>
 
-            <div id="space-panel-circles" data-space-panel="circles" class="sp-card" hidden>
+            <div id="space-panel-circles" data-space-panel="circles" role="tabpanel" aria-labelledby="space-tab-circles" class="sp-card" hidden>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
                     <div>
                         <h2 style="margin-bottom:2px;">${isZh ? '公開分享圈 (Share Circles)' : 'Public Share Circles'}</h2>
@@ -796,13 +830,13 @@ export const Space = (data = {}) => {
                 <div id="space-circles-list" class="sp-item-list"></div>
             </div>
 
-            <div id="space-panel-annotations" data-space-panel="annotations" class="sp-card" hidden>
+            <div id="space-panel-annotations" data-space-panel="annotations" role="tabpanel" aria-labelledby="space-tab-annotations" class="sp-card" hidden>
                 <h2>${isZh ? '我發表的具名批註' : 'My Signed Annotations'}</h2>
                 <p class="sp-muted">${isZh ? '列出您以帳號身分發表的批註，支援跨裝置刪除自己發表的單則留言。' : 'Signed annotations posted with your account. You can delete your own individual messages across devices.'}</p>
                 <div id="space-annotations-list" class="sp-item-list"></div>
             </div>
 
-            <div id="space-panel-drafts" data-space-panel="drafts" class="sp-card" hidden>
+            <div id="space-panel-drafts" data-space-panel="drafts" role="tabpanel" aria-labelledby="space-tab-drafts" class="sp-card" hidden>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                         <h2 style="margin:0;">${isZh ? '本機筆記快取與未發布草稿' : 'Local Browser Cache & Drafts'}</h2>
@@ -817,7 +851,7 @@ export const Space = (data = {}) => {
                 <div id="space-local-drafts-list" class="sp-item-list"></div>
             </div>
 
-            <div id="space-panel-security" data-space-panel="security" class="sp-grid-2" hidden>
+            <div id="space-panel-security" data-space-panel="security" role="tabpanel" aria-labelledby="space-tab-security" class="sp-grid-2" hidden>
                 <article class="sp-card">
                     <h3>${isZh ? '帳號顯示暱稱' : 'Display Nickname'}</h3>
                     <p class="sp-muted">${isZh ? '變更暱稱僅套用於未來新張貼的批註，既有歷史批註將保留發布當時的暱稱快照。' : 'Nickname updates apply only to future signed annotations; historical annotations retain the snapshot recorded when posted.'}</p>
@@ -863,7 +897,7 @@ export const Space = (data = {}) => {
                     <button type="button" id="manual-import-add-btn" class="sp-btn">${isZh ? '檢查並加入預覽' : 'Check & Add'}</button>
                 </div>
             </div>
-            <div id="guest-import-status" class="sp-alert" hidden></div>
+            <div id="guest-import-status" class="sp-alert" role="status" aria-live="polite" hidden></div>
             <div id="guest-import-preview-list" class="sp-item-list"></div>
             <div class="sp-modal-footer">
                 <button type="button" id="guest-import-select-all" class="sp-btn sp-btn-sm">${isZh ? '全選可匯入項目' : 'Select Eligible'}</button>

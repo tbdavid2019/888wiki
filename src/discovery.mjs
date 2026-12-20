@@ -792,7 +792,7 @@ export function buildOpenApiDocument(origin) {
                     ],
                     responses: {
                         '200': { description: 'Pulse received and timer reset.' },
-                        '401': { description: 'Invalid pulse token.' },
+                        '403': { description: 'Invalid pulse token.' },
                     },
                 },
                 get: {
@@ -803,7 +803,7 @@ export function buildOpenApiDocument(origin) {
                     ],
                     responses: {
                         '200': { description: 'Pulse received and timer reset.' },
-                        '401': { description: 'Invalid pulse token.' },
+                        '403': { description: 'Invalid pulse token.' },
                     },
                 },
             },

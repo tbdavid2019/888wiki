@@ -1,5 +1,26 @@
 # Changelog
 
+## [2026-12-20]
+
+- **安全性、資料一致性、主題與無障礙全面加固（Impeccable + EGM 審查收斂）**：
+  - **修復 `enrichSpaceItemsWithAi()` 跨用戶資料外洩與繞過 CAS 問題（[src/account_data.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/account_data.mjs)）**：移除外部 LLM 呼叫與未授權覆寫 `notes.metadata` 行為，改為嚴格確定性 `extractAutoTags()`；對 `share_only` 項目僅執行 `isLiveSharePubliclyReadable` 唯讀驗證，絕不改寫原作者 metadata；對 `edit` 項目更新 `autoTags` 改採 `(noteUid, metaVersion)` CAS 條件並同步遞增 `metaVersion`。同時移除 `resolveAuthoritativeTitleAndTags()` 唯讀預覽階段的 DB 寫入副作用，並將 `titleSummary` 統一經 `UNSAFE_TEXT_CHARS_RE` 清洗。
+  - **修復 Open-Wiki `/api/shares/:shareId` 與 MCP 權限邊界（[src/index.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/index.js)、[src/mcp_server.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/mcp_server.mjs)）**：
+    - `POST /api/shares/:shareId` 顯式傳遞 `resolved.path` 給 `requireApiEditAccess`（修復帶有效 edit JWT Cookie 編輯密碼筆記時誤回 `401`），並復用已載入之 `preloadedNote`。
+    - 匿名／非作者透過開放式 Wiki 分享網址（`POST /api/shares/:shareId` 或 MCP `write_note` 帶 `share_id`/`share_url`）僅可修改內文與安全顯示設定，禁止設定 `pw`/`vpw`、取消分享、修改 Vault 模式，且不再核發 30 天 `cn_author_*` 作者 Cookie。
+    - `GET /api/:path?format=json` 與 `GET /api/shares/:shareId` 統一移除 `claimNonce`、`shareOpNonce` 等內部欄位（非作者亦移除 `sharePulseToken`），且 `shareMode` 切回 `standard` 時一併清除舊 `sharePulseToken`。
+    - MCP `extractShareIdFromTarget()` 驗證同源並支援 `/share/:shareId/edit`；`write_note` 與 `append_note` 阻擋誤改非 Markdown（`block`/`canvas`/`whiteboard`）文件。
+  - **修復 `account_space_pins` Schema 驗證、Anti-Oracle 與跨站自動索引防護**：
+    - 將 `account_space_pins` 加入 `REQUIRED_ACCOUNT_TABLES`（[src/account_data.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/account_data.mjs)）、`buildHealthReport()` 與 `runScheduledCleanup()`（[src/index.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/index.js)），並移除 `listSpaceItems()` 對 pin 查詢的靜默吞錯。
+    - `pinSpaceItem()` 強制驗證 `ann_*` 鍵歸屬並限制單帳號上限 `100` 筆；`deleteSpaceItem()` 刪除合成 `ann_*` 項目時同步清理 pin；`POST /api/space/items/:itemKey/pin` 嚴格驗證 `pinned` 為布林值。
+    - `listSpaceItems()` 改為先完成 `isLiveSharePubliclyReadable` 遮蔽解析再執行 `format`/`tag`/`q`/`sort` 篩選排序（修復標籤／標題探測 Oracle），並支援查詢字串 `#` 前綴剝除與 `shareId`／`autoTags` 搜尋。
+    - `renderSharePage()` 背景自動收錄增加 `Sec-Fetch-Site !== 'cross-site'` 防護並顯式傳入 `env`。
+  - **修復 `share-annotations.mjs` AI 結果 XSS 與無障礙缺陷**：改用 `window.renderMarkdown(resultContent, text)` 正確雙參數非同步簽名並強制經過 `window.DOMPurify.sanitize()`（杜絕 `marked.parse()` 裸塞 `innerHTML`）；補齊側欄 `inert` 與 `Escape` 關閉、表單 `aria-label`、語意化錯誤字色、`CSS.escape(threadId)`，以及軌道拖曳 `lostpointercapture`/`blur` 清理。
+  - **修復 `/_space` 20 套主題 CSS 特異性、WCAG AA 對比度、無障礙與破壞性確認框（[src/templates/space.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/templates/space.js)、[static/js/account-space.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/static/js/account-space.mjs)、[static/js/account-circle-picker.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/static/js/account-circle-picker.mjs)、[src/templates/common.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/templates/common.js)）**：
+    - 修復深色 CSS 覆蓋全部 20 套預覽主題的特異性問題，補齊深色預覽主題的警告／成功／危險語意 Token；調整 `claude-canvas`、`notion-clean`、`ayu-light`、`catppuccin-latte`、`neo-brutalism`、`organic`、`professional` 對比度至符合 WCAG AA（≥4.5:1），並修正 `.cp-saved-icon` 深色模式選擇器。
+    - 補齊 `/_space` 的 `<h1>`、`:focus-visible`、`prefers-reduced-motion`、320px 響應式網格、分頁 `aria-controls`/`role="tabpanel"` 與鍵盤方向鍵、`#guest-import-modal` `Escape`/點背景關閉/焦點歸還、`#circle-picker-btn` 獨立書籤 SVG 與 `aria-label`，以及分享圈彈窗 `aria-labelledby`/監聽器清理。
+    - 移除筆記、刪除具名批註、輪替分享圈連結與刪除分享圈均加上雙語確認對話框；修復樂觀置頂失敗回滾錯誤時間戳、分享圈抽屜刪除缺 `try/catch` 與登出未清篩選狀態等問題。
+    - 修正 [static/js/note-taxonomy.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/static/js/note-taxonomy.mjs) `weeklu` 錯字、縮限過度寬鬆之 `Cloudflare` 規則並限制 JSON 預覽截斷長度；同步修正 [src/discovery.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/discovery.mjs) OpenAPI `/pulse` 錯誤碼為 `403`。
+
 ## [2026-12-17]
 
 - **「我的空間 (`/_space`)」效能與實用性全面重構（免打字自動收錄、自動主題 Tag、跨筆記知識聯想、AI 整理、搜尋、排序與置頂）**：

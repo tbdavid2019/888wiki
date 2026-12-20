@@ -31,7 +31,7 @@ const TAXONOMY_RULES = [
         tag: 'Cloudflare',
         patterns: [
             /\b(cloudflare|wrangler|workers|durable\s*objects|turnstile|r2|d1)\b/i,
-            /(邊緣計算|防護|waf)/i,
+            /(邊緣計算|waf)/i,
         ],
     },
     {
@@ -79,7 +79,7 @@ const TAXONOMY_RULES = [
     {
         tag: '工作紀錄',
         patterns: [
-            /\b(daily|weekly|weeklu|meeting|handover|notes|todo|changelog)\b/i,
+            /\b(daily|weekly|meeting|handover|notes|todo|changelog)\b/i,
             /(交接|日報|週報|會議|紀錄|待辦|清單|備忘)/,
         ],
     },
@@ -138,13 +138,13 @@ function extractBodyTextPreview(rawContent = '') {
         try {
             const parsed = JSON.parse(text)
             if (Array.isArray(parsed?.nodes)) {
-                return parsed.nodes.map(n => n?.text || n?.label || '').join(' ')
+                return parsed.nodes.map(n => n?.text || n?.label || '').join(' ').slice(0, 6000)
             }
             if (Array.isArray(parsed?.elements)) {
-                return parsed.elements.map(e => e?.text || '').join(' ')
+                return parsed.elements.map(e => e?.text || '').join(' ').slice(0, 6000)
             }
             if (Array.isArray(parsed?.content)) {
-                return JSON.stringify(parsed.content).replace(/[{}"[\]:,]/g, ' ')
+                return JSON.stringify(parsed.content).slice(0, 6000).replace(/[{}"[\]:,]/g, ' ')
             }
         } catch {}
     }
@@ -176,7 +176,7 @@ export function extractAutoTags({
     const combined = `${title || ''}\n${preview}`
 
     // 1. Explicit YAML frontmatter tags: [a, b]
-    const fmMatch = String(content || '').match(/^---\s*\n([\s\S]*?)\n---/)
+    const fmMatch = preview.match(/^---\s*\n([\s\S]*?)\n---/)
     if (fmMatch) {
         const inlineMatch = fmMatch[1].match(/^tags\s*:\s*\[([^\]]+)\]/im)
         if (inlineMatch) {

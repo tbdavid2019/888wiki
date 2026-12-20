@@ -534,18 +534,28 @@ async function persistMcpNote({
     return commitResult
 }
 
-function extractShareIdFromTarget(raw = '') {
+function extractShareIdFromTarget(raw = '', expectedOrigin = '') {
     const trimmed = String(raw || '').trim()
     if (!trimmed) return ''
-    const urlMatch = trimmed.match(/^(?:https?:\/\/[^/]+)?\/?share\/([A-Za-z0-9_-]+)(?:\/(?:present|book))?(?:[?#].*)?$/i)
+    if (/^https?:\/\//i.test(trimmed) && expectedOrigin) {
+        try {
+            const parsed = new URL(trimmed)
+            if (parsed.origin !== expectedOrigin) return ''
+            const m = parsed.pathname.match(/^\/share\/([A-Za-z0-9_-]+)(?:\/(?:present|book|edit))?\/?$/i)
+            return m ? m[1] : ''
+        } catch {
+            return ''
+        }
+    }
+    const urlMatch = trimmed.match(/^\/?share\/([A-Za-z0-9_-]+)(?:\/(?:present|book|edit))?(?:[?#].*)?$/i)
     return urlMatch ? urlMatch[1] : ''
 }
 
-async function resolveMcpNoteTarget(args = {}, { requireEdit = false } = {}) {
+async function resolveMcpNoteTarget(args = {}, { requireEdit = false, origin = '' } = {}) {
     const explicitShareId = String(args.share_id || '').trim()
-    const shareUrlId = extractShareIdFromTarget(args.share_url || '')
+    const shareUrlId = extractShareIdFromTarget(args.share_url || '', origin)
     const rawPath = String(args.path || '').trim()
-    const pathShareId = extractShareIdFromTarget(rawPath)
+    const pathShareId = extractShareIdFromTarget(rawPath, origin)
     const shareId = explicitShareId || shareUrlId || pathShareId
 
     if (shareId) {
@@ -662,7 +672,7 @@ async function executeMcpTool(name, args = {}, requestUrl) {
         }
 
         case 'read_note': {
-            const target = await resolveMcpNoteTarget(args, { requireEdit: false })
+            const target = await resolveMcpNoteTarget(args, { requireEdit: false, origin })
             if (target.error) return target.error
             const path = target.path
             const noteResult = target.noteResult || await driverQueryNote(path)
@@ -1017,7 +1027,7 @@ async function executeMcpTool(name, args = {}, requestUrl) {
         }
 
         case 'write_note': {
-            const target = await resolveMcpNoteTarget(args, { requireEdit: true })
+            const target = await resolveMcpNoteTarget(args, { requireEdit: true, origin })
             if (target.error) return target.error
             const path = target.path
             const text = typeof args.text === 'string' ? args.text : ''
@@ -1032,7 +1042,17 @@ async function executeMcpTool(name, args = {}, requestUrl) {
             const { value: prevValue, metadata: prevMeta } = prevNoteResult
             const metadata = prevMeta || {}
 
+            // Prevent overwriting structured block/canvas/whiteboard docs with raw markdown via write_note
+            const existingFmt = metadata.editorFormat || 'markdown'
+            if (existingFmt !== 'markdown') {
+                return {
+                    isError: true,
+                    text: `Error (409): Note "${path}" uses format "${existingFmt}". Use the dedicated ${existingFmt} tool instead of write_note.`,
+                }
+            }
+
             // Check edit permission if note has an existing lock
+            let hasEditAuth = false
             if (metadata.pw || metadata.vpw) {
                 const password = args.password || ''
                 const role = await checkPasswordRole(password, metadata)
@@ -1040,6 +1060,28 @@ async function executeMcpTool(name, args = {}, requestUrl) {
                     return {
                         isError: true,
                         text: `Error: Edit password required to modify note "${target.resolvedFromShare ? target.shareId : path}". Please provide a valid "password" argument.`,
+                    }
+                }
+                hasEditAuth = true
+            }
+
+            // Open-Wiki share edits cannot set passwords, make private, or modify Vault settings
+            if (target.resolvedFromShare && !hasEditAuth) {
+                const hasForbiddenSecurityArgs = (
+                    args.password !== undefined
+                    || args.view_password !== undefined
+                    || args.make_private === true
+                    || args.mode !== undefined
+                    || args.shareMode !== undefined
+                    || args.burn_after_reading !== undefined
+                    || args.expires_in !== undefined
+                    || args.unlock_in !== undefined
+                    || args.pulse_interval !== undefined
+                )
+                if (hasForbiddenSecurityArgs) {
+                    return {
+                        isError: true,
+                        text: `Error (403): Open-Wiki share edits via "${target.shareId}" cannot set passwords, make the note private, or modify Vault settings.`,
                     }
                 }
             }
@@ -1129,7 +1171,7 @@ async function executeMcpTool(name, args = {}, requestUrl) {
         }
 
         case 'append_note': {
-            const target = await resolveMcpNoteTarget(args, { requireEdit: true })
+            const target = await resolveMcpNoteTarget(args, { requireEdit: true, origin })
             if (target.error) return target.error
             const path = target.path
             const text = typeof args.text === 'string' ? args.text : ''
@@ -1143,6 +1185,14 @@ async function executeMcpTool(name, args = {}, requestUrl) {
             const prevNoteResult = target.noteResult || await driverQueryNote(path)
             const { value: prevValue, metadata: prevMeta } = prevNoteResult
             const metadata = prevMeta || {}
+
+            const existingFmt = metadata.editorFormat || 'markdown'
+            if (existingFmt !== 'markdown') {
+                return {
+                    isError: true,
+                    text: `Error (400): ${existingFmt} documents do not support append_note.`,
+                }
+            }
 
             if (metadata.pw || metadata.vpw) {
                 const password = args.password || ''

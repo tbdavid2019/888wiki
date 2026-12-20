@@ -463,18 +463,18 @@ function sanitizePublicNoteMetadata(metadata = {}) {
 }
 
 async function requireApiEditAccess(request, metadata, bodyPassword, options = {}) {
-    const { requireEditProofForBurn = false, isUnbackfilled = false } = options || {}
-    const path = request.params?.path
+    const { requireEditProofForBurn = false, isUnbackfilled = false, path: explicitPath = null } = options || {}
+    const path = explicitPath || request.params?.path
     const expectedNoteUid = metadata?.noteUid || ''
 
     if (requireEditProofForBurn && isBurnProtected(metadata)) {
         const cookie = Cookies.parse(request.headers.get('Cookie') || '')
         if (await isNoteAuthor(request, path, cookie, { noteUid: expectedNoteUid })) {
-            return { ok: true }
+            return { ok: true, hasEditCredential: true }
         }
         const providedPw = readApiPassword(request, bodyPassword)
         if (metadata?.pw && providedPw && (await getPasswordRole(providedPw, metadata)) === 'edit') {
-            return { ok: true }
+            return { ok: true, hasEditCredential: true }
         }
         if (isUnbackfilled) {
             return { ok: false, response: returnJSON(409, 'Burn-protected note requires D1 backfill before history access', { status: 409 }) }
@@ -489,13 +489,13 @@ async function requireApiEditAccess(request, metadata, bodyPassword, options = {
     }
 
     if (!metadata?.pw && !metadata?.vpw) {
-        return { ok: true }
+        return { ok: true, hasEditCredential: false }
     }
 
     const cookie = Cookies.parse(request.headers.get('Cookie') || '')
     const { valid, role } = await checkAuth(cookie, path, { noteUid: expectedNoteUid })
     if (valid && role === 'edit') {
-        return { ok: true }
+        return { ok: true, hasEditCredential: true }
     }
 
     const providedPw = readApiPassword(request, bodyPassword)
@@ -507,7 +507,7 @@ async function requireApiEditAccess(request, metadata, bodyPassword, options = {
         return { ok: false, response: returnJSON(403, 'Forbidden: Incorrect edit password', { status: 403 }) }
     }
 
-    return { ok: true }
+    return { ok: true, hasEditCredential: true }
 }
 
 async function persistNoteContent({
@@ -2411,10 +2411,11 @@ async function renderSharePage(request, presentationMode = false, execution = {}
         && metadata.share === true
         && metadata.noteUid
         && cookie?.cn_account_session
+        && request.headers.get('Sec-Fetch-Site') !== 'cross-site'
         && typeof execution?.waitUntil === 'function'
     ) {
         execution.waitUntil(
-            resolveAccountSession(request).then(async session => {
+            resolveAccountSession(request, env).then(async session => {
                 if (!session?.account_id) return
                 const effectiveTitle = metadata.titleSummary || extractNoteTitle(value, metadata?.title, '')
                 const effectiveFormat = resolveEditorFormat(metadata, value) || 'markdown'
@@ -2779,6 +2780,8 @@ router.get('/api/shares/:shareId', async (request) => {
     const displayMetadata = isAuthor ? { ...metadata } : sanitizePublicNoteMetadata(metadata)
     delete displayMetadata.pw
     delete displayMetadata.vpw
+    delete displayMetadata.claimNonce
+    delete displayMetadata.shareOpNonce
 
     return returnJSON(0, {
         shareId,
@@ -2820,7 +2823,11 @@ router.post('/api/shares/:shareId', async (request) => {
         return returnJSON(403, 'Forbidden: Vault or expiring shares cannot be edited via share link', { status: 403 })
     }
 
-    return handleApiNotePost(request, resolved.path)
+    return handleApiNotePost(request, resolved.path, {
+        resolvedFromShare: true,
+        isAuthor,
+        preloadedNote: { value: resolved.value || '', metadata, _source: resolved.source || 'd1' },
+    })
 })
 
 router.get('/api/shares/:shareId/pulse', async request => handlePulseRequest(request))
@@ -3722,6 +3729,7 @@ async function buildHealthReport(contextEnv = undefined) {
                 'auth_rate_limits',
                 'account_sessions',
                 'account_space_items',
+                'account_space_pins',
                 'pending_import_finalizations',
                 'share_circles',
                 'share_circle_items',
@@ -4068,9 +4076,7 @@ router.get('/api/:path', async (request) => {
     }
 
     if (url.searchParams.get('format') === 'json') {
-        const displayMetadata = { ...metadata }
-        delete displayMetadata.pw
-        delete displayMetadata.vpw
+        const displayMetadata = sanitizePublicNoteMetadata(metadata)
         return returnJSON(0, { content: value, metadata: displayMetadata })
     }
 
@@ -4175,12 +4181,12 @@ router.get('/api/:path/pdf', async (request) => handleNotePdfExport(request))
 
 router.post('/api/upload', async (request) => handleR2ImageUpload(request, { requireTurnstile: false }))
 
-async function handleApiNotePost(request, path) {
+async function handleApiNotePost(request, path, { resolvedFromShare = false, preloadedNote = null, isAuthor = false } = {}) {
     if (isMaintenanceMode()) return maintenanceModeResponse()
     if (isReservedSlug(path)) {
         return returnJSON(400, 'Reserved path cannot be used for notes', { status: 400 })
     }
-    const noteResult = await queryNote(path)
+    const noteResult = preloadedNote || await queryNote(path)
     const { value, metadata } = noteResult
     const url = new URL(request.url)
 
@@ -4261,8 +4267,31 @@ async function handleApiNotePost(request, path) {
         return returnJSON(400, 'Content-Type must be application/json, text/markdown, text/plain, or multipart/form-data')
     }
 
-    const auth = await requireApiEditAccess(request, metadata, reqBody.pw || null)
+    const auth = await requireApiEditAccess(request, metadata, reqBody.pw || null, { path })
     if (!auth.ok) return auth.response
+
+    // Open-Wiki share edits (non-author, non-edit-credential) may update note content
+    // and safe presentation settings, but cannot lock, unshare, or change Vault modes.
+    if (resolvedFromShare && !isAuthor && !auth.hasEditCredential) {
+        const hasForbiddenSecurityPatch = (
+            reqBody.pw !== undefined
+            || reqBody.vpw !== undefined
+            || reqBody.share === false
+            || reqBody.public === false
+            || reqBody.publicIndex !== undefined
+            || reqBody.shareMode !== undefined
+            || reqBody.mode !== undefined
+            || reqBody.burn_after_reading !== undefined
+            || reqBody.shareBurnAfterReading !== undefined
+            || reqBody.expires_in !== undefined
+            || reqBody.shareExpiresIn !== undefined
+            || reqBody.shareUnlockIn !== undefined
+            || reqBody.sharePulseInterval !== undefined
+        )
+        if (hasForbiddenSecurityPatch) {
+            return returnJSON(403, 'Forbidden: Open-Wiki share edits cannot set passwords, unshare, or modify Vault settings', { status: 403 })
+        }
+    }
 
     // Support "content" as a fallback in case LLM sends the wrong json key.
     const text = typeof reqBody.text === 'string'
@@ -4372,6 +4401,8 @@ async function handleApiNotePost(request, path) {
                 delete updateMetadata.shareUnlockIn
                 delete updateMetadata.sharePulseDueAt
                 delete updateMetadata.sharePulseInterval
+                delete updateMetadata.sharePulseToken
+                delete updateMetadata.shareLastPulseAt
             }
         }
     }
@@ -4437,13 +4468,13 @@ async function handleApiNotePost(request, path) {
                 expectedMetaVersion,
                 shareAction,
             })
-            const authorCookie = await createAuthorCookie(path, commitRes.noteUid || '')
             const fullUrl = new URL(request.url)
+            const headers = resolvedFromShare ? {} : { 'Set-Cookie': await createAuthorCookie(path, commitRes.noteUid || '') }
             return returnJSON(0, {
                 msg: 'Unpublished successfully',
                 url: `${fullUrl.protocol}//${fullUrl.host}/${path}`,
                 shareUrl: null,
-            }, { 'Set-Cookie': authorCookie })
+            }, headers)
         }
         return returnJSON(10005, getSaveBlockedMessage(getI18n(request)))
     }
@@ -4482,8 +4513,8 @@ async function handleApiNotePost(request, path) {
             }
         }
 
-        const authorCookie = await createAuthorCookie(path, commitRes.noteUid || '')
-        return returnJSON(0, responseData, { 'Set-Cookie': authorCookie })
+        const headers = resolvedFromShare ? {} : { 'Set-Cookie': await createAuthorCookie(path, commitRes.noteUid || '') }
+        return returnJSON(0, responseData, headers)
     } catch (error) {
         if (error instanceof StorageConflictError) {
             return returnJSON(409, error.message, { status: 409 }, { code: error.code })
@@ -5416,6 +5447,7 @@ export async function runScheduledCleanup(env = globalThis, { nowSeconds } = {})
                 'auth_rate_limits',
                 'account_sessions',
                 'account_space_items',
+                'account_space_pins',
                 'pending_import_finalizations',
             ])
             const present = new Set(tableRes.presentTables || [])

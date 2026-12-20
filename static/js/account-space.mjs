@@ -32,6 +32,7 @@ const SPACE_DIRTY_STORAGE_KEY = 'cf-notepad:space-dirty-at'
 const VALID_FACETS = new Set(['all', 'created', 'edited', 'bookmarked', 'viewed', 'annotated'])
 const VALID_FORMATS = new Set(['all', 'markdown', 'block', 'canvas', 'whiteboard'])
 const VALID_SORTS = new Set(['pinned_recent', 'recent', 'oldest', 'title_asc', 'title_desc', 'editable', 'format'])
+const DARK_SPACE_THEMES = new Set(['tokyo-night', 'catppuccin-macchiato', 'terminal', 'kanagawa', 'x-ai'])
 const VALID_PUBLISH_THEMES = new Set([
     'ayu-light', 'claude-canvas', 'catppuccin-latte', 'botanical', 'shopify-mint',
     'newsprint', 'notion-clean', 'retro', 'organic', 'green-simple', 'professional',
@@ -53,7 +54,7 @@ export function normalizeGuestShareUrl(rawUrl, currentOrigin) {
     if (parsed.search && /[?&](pw|vpw|token|auth|password|secret)=/i.test(parsed.search)) {
         return null
     }
-    const match = parsed.pathname.match(/^\/share\/([^/]+?)(?:\/(present|book))?\/?$/i)
+    const match = parsed.pathname.match(/^\/share\/([^/]+?)(?:\/(present|book|edit))?\/?$/i)
     if (!match) return null
     let shareId = match[1]
     try {
@@ -415,23 +416,37 @@ export function initSpaceApp() {
             document.documentElement.setAttribute('data-ui-theme', savedUi)
         }
         const savedSpaceTheme = localStorage.getItem('cf-notepad-space-theme')
-        if (savedSpaceTheme && previewSelect) {
+        if (savedSpaceTheme && VALID_PUBLISH_THEMES.has(savedSpaceTheme) && previewSelect) {
             previewSelect.value = savedSpaceTheme
             document.documentElement.setAttribute('data-preview-theme', savedSpaceTheme)
+            document.documentElement.setAttribute('data-ui-theme', DARK_SPACE_THEMES.has(savedSpaceTheme) ? 'dark' : 'light')
         }
     } catch {}
 
     previewSelect?.addEventListener('change', () => {
         const nextTheme = previewSelect.value
+        if (!VALID_PUBLISH_THEMES.has(nextTheme)) return
+        const nextUi = DARK_SPACE_THEMES.has(nextTheme) ? 'dark' : 'light'
         document.documentElement.setAttribute('data-preview-theme', nextTheme)
-        try { localStorage.setItem('cf-notepad-space-theme', nextTheme) } catch {}
+        document.documentElement.setAttribute('data-ui-theme', nextUi)
+        try {
+            localStorage.setItem('cf-notepad-space-theme', nextTheme)
+            localStorage.setItem('cf-notepad-ui-theme', nextUi)
+        } catch {}
     })
 
     $('space-ui-theme-btn')?.addEventListener('click', () => {
-        const cur = document.documentElement.getAttribute('data-ui-theme') || 'auto'
-        const next = cur === 'dark' ? 'light' : 'dark'
-        document.documentElement.setAttribute('data-ui-theme', next)
-        try { localStorage.setItem('cf-notepad-ui-theme', next) } catch {}
+        const curTheme = document.documentElement.getAttribute('data-preview-theme') || 'claude-canvas'
+        const isDark = DARK_SPACE_THEMES.has(curTheme)
+        const nextTheme = isDark ? 'claude-canvas' : 'tokyo-night'
+        const nextUi = isDark ? 'light' : 'dark'
+        document.documentElement.setAttribute('data-preview-theme', nextTheme)
+        document.documentElement.setAttribute('data-ui-theme', nextUi)
+        if (previewSelect) previewSelect.value = nextTheme
+        try {
+            localStorage.setItem('cf-notepad-space-theme', nextTheme)
+            localStorage.setItem('cf-notepad-ui-theme', nextUi)
+        } catch {}
     })
 
     $('space-lang-btn')?.addEventListener('click', () => {
@@ -623,8 +638,9 @@ export function initSpaceApp() {
                 return false
             }
             if (cleanQuery) {
+                const normQuery = cleanQuery.replace(/^#+/, '').trim()
                 const haystack = `${item.titleSummary || ''} ${item.title || ''} ${item.notePath || ''} ${item.shareId || ''} ${itemTags.join(' ')}`.toLowerCase()
-                if (!haystack.includes(cleanQuery)) return false
+                if (!haystack.includes(cleanQuery) && !(normQuery && haystack.includes(normQuery))) return false
             }
             return true
         })
@@ -915,9 +931,11 @@ export function initSpaceApp() {
                     const pinBtn = document.createElement('button')
                     pinBtn.type = 'button'
                     pinBtn.className = `sp-btn sp-btn-sm sp-pin-btn${isPinned ? ' is-pinned' : ''}`
+                    pinBtn.setAttribute('aria-pressed', isPinned ? 'true' : 'false')
                     pinBtn.textContent = isPinned ? `★ ${t.pinned}` : `☆ ${t.pin}`
                     pinBtn.addEventListener('click', async () => {
-                        const nextPinned = !(Number(item.pinnedAt || 0) > 0)
+                        const prevPinnedAt = Number(item.pinnedAt || 0)
+                        const nextPinned = !(prevPinnedAt > 0)
                         const optimisticPinAt = nextPinned ? Math.floor(Date.now() / 1000) : 0
                         item.pinnedAt = optimisticPinAt
                         if (Array.isArray(state.allItemsCache)) {
@@ -928,14 +946,26 @@ export function initSpaceApp() {
                             renderSpaceItems()
                         }
                         try {
-                            await accountFetch(`/api/space/items/${encodeURIComponent(item.itemKey)}/pin`, {
+                            const res = await accountFetch(`/api/space/items/${encodeURIComponent(item.itemKey)}/pin`, {
                                 method: 'POST',
                                 body: { pinned: nextPinned },
                             })
+                            const authoritativePinAt = Number(res?.pinnedAt ?? (nextPinned ? optimisticPinAt : 0))
+                            item.pinnedAt = authoritativePinAt
+                            if (Array.isArray(state.allItemsCache)) {
+                                const cached = state.allItemsCache.find(c => c.itemKey === item.itemKey)
+                                if (cached) cached.pinnedAt = authoritativePinAt
+                            }
                         } catch (err) {
-                            item.pinnedAt = nextPinned ? 0 : Math.floor(Date.now() / 1000)
-                            setStatus(err?.message || 'Failed to update pin.', 'error')
-                            renderSpaceItems()
+                            item.pinnedAt = prevPinnedAt
+                            if (Array.isArray(state.allItemsCache)) {
+                                const cached = state.allItemsCache.find(c => c.itemKey === item.itemKey)
+                                if (cached) cached.pinnedAt = prevPinnedAt
+                                applyClientFilterAndRender()
+                            } else {
+                                renderSpaceItems()
+                            }
+                            setStatus(err?.message || (state.lang === 'zh-TW' ? '置頂更新失敗。' : 'Failed to update pin.'), 'error')
                         }
                     })
                     actions.appendChild(pinBtn)
@@ -1003,6 +1033,12 @@ export function initSpaceApp() {
                 removeBtn.className = 'sp-btn sp-btn-sm sp-btn-danger'
                 removeBtn.textContent = t.remove
                 removeBtn.addEventListener('click', async () => {
+                    const confirmMsg = state.lang === 'zh-TW'
+                        ? '確定要從私人空間移除此索引項目嗎？（不會刪除原始筆記內容）'
+                        : 'Remove this indexed item from My Space? (The underlying note will not be deleted.)'
+                    if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(confirmMsg)) {
+                        return
+                    }
                     removeBtn.disabled = true
                     try {
                         await accountFetch(`/api/space/items/${encodeURIComponent(item.itemKey)}`, { method: 'DELETE' })
@@ -1013,7 +1049,7 @@ export function initSpaceApp() {
                             await loadSpaceItems({ forceNetwork: true })
                         }
                     } catch (err) {
-                        setStatus(err?.message || 'Failed to remove item.', 'error')
+                        setStatus(err?.message || (state.lang === 'zh-TW' ? '移除項目失敗。' : 'Failed to remove item.'), 'error')
                         removeBtn.disabled = false
                     }
                 })
@@ -1149,12 +1185,18 @@ export function initSpaceApp() {
             delBtn.className = 'sp-btn sp-btn-sm sp-btn-danger'
             delBtn.textContent = t.remove
             delBtn.addEventListener('click', async () => {
+                const confirmMsg = state.lang === 'zh-TW'
+                    ? '確定要永久刪除此則具名批註嗎？此操作無法復原。'
+                    : 'Permanently delete this signed annotation? This cannot be undone.'
+                if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(confirmMsg)) {
+                    return
+                }
                 delBtn.disabled = true
                 try {
                     await accountFetch(`/api/account/annotations/${encodeURIComponent(ann.messageId)}`, { method: 'DELETE' })
                     await loadAnnotations()
                 } catch (err) {
-                    setStatus(err?.message || 'Failed to delete annotation.', 'error')
+                    setStatus(err?.message || (state.lang === 'zh-TW' ? '刪除批註失敗。' : 'Failed to delete annotation.'), 'error')
                     delBtn.disabled = false
                 }
             })
@@ -1443,12 +1485,18 @@ export function initSpaceApp() {
             rotateBtn.className = 'sp-btn sp-btn-sm'
             rotateBtn.textContent = t.rotateLink
             rotateBtn.addEventListener('click', async () => {
+                const confirmMsg = state.lang === 'zh-TW'
+                    ? '確定要輪替此分享圈的公開連結嗎？原本發出的 /c/ 網址將立即失效。'
+                    : 'Rotate this circle\'s public link? The previously shared /c/ URL will stop working immediately.'
+                if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(confirmMsg)) {
+                    return
+                }
                 rotateBtn.disabled = true
                 try {
                     await accountFetch(`/api/circles/${encodeURIComponent(circle.id)}/rotate`, { method: 'POST', body: {} })
                     await loadCircles()
                 } catch (err) {
-                    setStatus(err?.message || 'Failed to rotate circle link.', 'error')
+                    setStatus(err?.message || (state.lang === 'zh-TW' ? '輪替連結失敗。' : 'Failed to rotate circle link.'), 'error')
                     rotateBtn.disabled = false
                 }
             })
@@ -1501,9 +1549,15 @@ export function initSpaceApp() {
                         rmBtn.textContent = t.remove
                         rmBtn.addEventListener('click', async () => {
                             rmBtn.disabled = true
-                            const targetKey = ci.itemKey || ci.spaceItemId || ci.id
-                            await accountFetch(`/api/circles/${encodeURIComponent(circle.id)}/items/${encodeURIComponent(targetKey)}`, { method: 'DELETE' })
-                            await loadCircles()
+                            try {
+                                const targetKey = ci.itemKey || ci.spaceItemId || ci.id
+                                await accountFetch(`/api/circles/${encodeURIComponent(circle.id)}/items/${encodeURIComponent(targetKey)}`, { method: 'DELETE' })
+                                row.remove()
+                                await loadCircles()
+                            } catch (err) {
+                                setStatus(err?.message || (state.lang === 'zh-TW' ? '移除項目失敗。' : 'Failed to remove circle item.'), 'error')
+                                rmBtn.disabled = false
+                            }
                         })
                         row.append(label, rmBtn)
                         drawer.appendChild(row)
@@ -1518,12 +1572,18 @@ export function initSpaceApp() {
             delBtn.className = 'sp-btn sp-btn-sm sp-btn-danger'
             delBtn.textContent = t.deleteCircle
             delBtn.addEventListener('click', async () => {
+                const confirmMsg = state.lang === 'zh-TW'
+                    ? `確定要刪除分享圈「${circle.name || ''}」嗎？此操作無法復原。`
+                    : `Delete Share Circle "${circle.name || ''}"? This cannot be undone.`
+                if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(confirmMsg)) {
+                    return
+                }
                 delBtn.disabled = true
                 try {
                     await accountFetch(`/api/circles/${encodeURIComponent(circle.id)}`, { method: 'DELETE' })
                     await loadCircles()
                 } catch (err) {
-                    setStatus(err?.message || 'Failed to delete circle.', 'error')
+                    setStatus(err?.message || (state.lang === 'zh-TW' ? '刪除分享圈失敗。' : 'Failed to delete circle.'), 'error')
                     delBtn.disabled = false
                 }
             })
@@ -1626,10 +1686,24 @@ export function initSpaceApp() {
         maybeAutoPromptLocalImport({ forceCheck: fromAuthAction }).catch(() => {})
     }
 
-    // Tabs
-    document.querySelectorAll('[data-space-tab]').forEach(btn => {
+    // Tabs (click + keyboard roving focus)
+    const spaceTabs = Array.from(document.querySelectorAll('[data-space-tab]'))
+    spaceTabs.forEach((btn, idx) => {
         btn.addEventListener('click', () => {
             switchSpaceTab(btn.getAttribute('data-space-tab'))
+        })
+        btn.addEventListener('keydown', event => {
+            let nextIdx = -1
+            if (event.key === 'ArrowRight') nextIdx = (idx + 1) % spaceTabs.length
+            else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + spaceTabs.length) % spaceTabs.length
+            else if (event.key === 'Home') nextIdx = 0
+            else if (event.key === 'End') nextIdx = spaceTabs.length - 1
+            if (nextIdx >= 0) {
+                event.preventDefault()
+                const targetTab = spaceTabs[nextIdx]
+                targetTab.focus()
+                switchSpaceTab(targetTab.getAttribute('data-space-tab'))
+            }
         })
     })
 
@@ -1653,7 +1727,7 @@ export function initSpaceApp() {
         try {
             const res = await accountFetch('/api/space/ai-organize', {
                 method: 'POST',
-                body: { limit: 30, useAi: true },
+                body: { limit: 30, useAi: false },
             })
             state.allItemsCache = null
             await loadSpaceItems({ forceNetwork: true })
@@ -1812,6 +1886,13 @@ export function initSpaceApp() {
         state.passkeys = []
         state.circles = []
         state.annotations = []
+        state.tag = ''
+        state.query = ''
+        state.facet = 'all'
+        state.format = 'all'
+        state.importCandidates = []
+        if ($('space-search-input')) $('space-search-input').value = ''
+        if ($('space-local-drafts-list')) $('space-local-drafts-list').innerHTML = ''
         renderAuthVisibility()
     })
 
@@ -1862,11 +1943,24 @@ export function initSpaceApp() {
 
     // Guest History & Local Notes Confirmation Import Modal
     const importModal = $('guest-import-modal')
+    let lastImportTriggerEl = null
     const closeImportModal = () => {
-        if (!importModal) return
+        if (!importModal || importModal.hidden) return
         importModal.hidden = true
         importModal.setAttribute('aria-hidden', 'true')
+        if (lastImportTriggerEl && typeof lastImportTriggerEl.focus === 'function') {
+            lastImportTriggerEl.focus()
+            lastImportTriggerEl = null
+        }
     }
+    importModal?.addEventListener('click', event => {
+        if (event.target === importModal) closeImportModal()
+    })
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && importModal && !importModal.hidden) {
+            closeImportModal()
+        }
+    })
 
     const getImportCandidateKey = entry => {
         if (entry?.path) return `path:${entry.path}`
@@ -1965,10 +2059,13 @@ export function initSpaceApp() {
         const manualInput = $('manual-import-input')
         importModal.hidden = false
         importModal.setAttribute('aria-hidden', 'false')
+        lastImportTriggerEl = document.activeElement
         if (listEl) listEl.innerHTML = ''
         if (confirmBtn) confirmBtn.disabled = true
         if (focusManual && manualInput) {
             setTimeout(() => manualInput.focus(), 20)
+        } else {
+            setTimeout(() => $('guest-import-close')?.focus(), 20)
         }
 
         if (Array.isArray(preloadedPreview)) {

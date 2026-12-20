@@ -103,8 +103,14 @@ function ensurePickerStyles() {
     margin-top: 1px;
 }
 body.dark-mode #${MODAL_ID} .cp-saved-icon,
-[data-theme="dark"] #${MODAL_ID} .cp-saved-icon {
+[data-theme="dark"] #${MODAL_ID} .cp-saved-icon,
+html[data-ui-theme="dark"] #${MODAL_ID} .cp-saved-icon {
     color: #4ade80;
+}
+@media (prefers-color-scheme: dark) {
+    html[data-ui-theme="auto"]:not([data-preview-theme]) #${MODAL_ID} .cp-saved-icon {
+        color: #4ade80;
+    }
 }
 #${MODAL_ID} .cp-saved-copy {
     display: flex;
@@ -444,6 +450,9 @@ export async function openCirclePicker(options = {}) {
     const t = getTexts(lang)
 
     let modal = document.getElementById(MODAL_ID)
+    if (modal && typeof modal._cpCleanup === 'function') {
+        modal._cpCleanup({ restoreFocus: false })
+    }
     if (!modal) {
         modal = document.createElement('div')
         modal.id = MODAL_ID
@@ -458,8 +467,10 @@ export async function openCirclePicker(options = {}) {
     const header = document.createElement('div')
     header.className = 'cp-header'
     const h2 = document.createElement('h2')
+    h2.id = `${MODAL_ID}-title`
     h2.className = 'cp-title'
     h2.textContent = t.title
+    modal.setAttribute('aria-labelledby', h2.id)
     const closeBtn = document.createElement('button')
     closeBtn.type = 'button'
     closeBtn.className = 'cp-close'
@@ -470,6 +481,8 @@ export async function openCirclePicker(options = {}) {
     const body = document.createElement('div')
     const statusBox = document.createElement('div')
     statusBox.className = 'cp-banner'
+    statusBox.setAttribute('role', 'status')
+    statusBox.setAttribute('aria-live', 'polite')
     statusBox.textContent = t.loading
     body.appendChild(statusBox)
 
@@ -478,6 +491,7 @@ export async function openCirclePicker(options = {}) {
     modal.appendChild(dialog)
     modal.hidden = false
     modal.setAttribute('aria-hidden', 'false')
+    closeBtn.focus?.()
 
     const onKeyDown = event => {
         if (event.key === 'Escape') cleanup()
@@ -485,15 +499,17 @@ export async function openCirclePicker(options = {}) {
     const onBackdropClick = event => {
         if (event.target === modal) cleanup()
     }
-    const cleanup = () => {
+    const cleanup = ({ restoreFocus = true } = {}) => {
         document.removeEventListener('keydown', onKeyDown)
         modal.removeEventListener('click', onBackdropClick)
+        delete modal._cpCleanup
         closeCirclePicker()
-        if (options.triggerEl && typeof options.triggerEl.focus === 'function') {
+        if (restoreFocus && options.triggerEl && typeof options.triggerEl.focus === 'function') {
             options.triggerEl.focus()
         }
     }
-    closeBtn.addEventListener('click', cleanup)
+    modal._cpCleanup = cleanup
+    closeBtn.addEventListener('click', () => cleanup())
     document.addEventListener('keydown', onKeyDown)
     modal.addEventListener('click', onBackdropClick)
 

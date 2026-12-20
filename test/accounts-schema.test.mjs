@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
+import { REQUIRED_ACCOUNT_TABLES } from '../src/account_data.mjs'
 
 function loadSchema(filename) {
     return readFileSync(new URL(`../schema/${filename}`, import.meta.url), 'utf8')
@@ -180,6 +181,7 @@ test('accounts.sql defines all 13 tables with exact columns and indexes', () => 
 
     assert.equal(Object.keys(expectedColumns).length, 13)
     assert.deepEqual(getTables(db).sort(), Object.keys(expectedColumns).sort())
+    assert.deepEqual([...REQUIRED_ACCOUNT_TABLES].sort(), Object.keys(expectedColumns).sort())
 
     for (const [table, cols] of Object.entries(expectedColumns)) {
         const actual = getColumns(db, table).map((c) => c.name)

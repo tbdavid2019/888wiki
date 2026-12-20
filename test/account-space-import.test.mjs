@@ -992,13 +992,55 @@ test('auto-tagging, knowledge associations, and AI organize work without breakin
     const archFiltered = await listSpaceItems({ env, accountId, tag: '系統架構' })
     assert.equal(archFiltered.items.length, 2)
 
-    // AI organize endpoint runs cleanly (with deterministic fallback in test env)
+    // AI organize endpoint runs cleanly (strictly deterministic, read-only for share_only)
     const aiOrgRes = await handleAccountRoutes(req('/api/space/ai-organize', {
         method: 'POST',
         cookie,
-        body: { limit: 10, useAi: false },
+        body: { limit: 10, useAi: true },
     }), env)
     assert.equal(aiOrgRes.status, 200)
     const aiOrgJson = await aiOrgRes.json()
     assert.equal(aiOrgJson.updatedCount, 3)
+    assert.equal(aiOrgJson.writtenCount, 0)
+    assert.equal(aiOrgJson.usedAi, false)
+
+    // Anti-oracle: unsharing arch1 prevents tag/query probes from revealing it
+    await commitAuthoritativeNoteWrite({
+        path: 'ten-streaming-arch',
+        content: '# Ten-Streaming 五項架構改造：人力組態與人天評估\n\nSecret private content.',
+        nextMetadata: { share: false, editorFormat: 'markdown' },
+        previousMetadata: arch1.metadata,
+        expectedNoteUid: arch1.metadata.noteUid,
+        expectedMetaVersion: arch1.metadata.metaVersion,
+        env,
+    })
+    const probeByTag = await listSpaceItems({ env, accountId, tag: '評估報告' })
+    assert.equal(probeByTag.items.length, 0)
+    const probeByQuery = await listSpaceItems({ env, accountId, q: '架構改造' })
+    assert.equal(probeByQuery.items.length, 0)
+    const maskedAll = await listSpaceItems({ env, accountId })
+    assert.ok(maskedAll.items.some(i => i.masked === true))
+
+    // Unshared share_only note is excluded from organize verification count
+    const aiOrgAfterUnshare = await handleAccountRoutes(req('/api/space/ai-organize', {
+        method: 'POST',
+        cookie,
+        body: { limit: 10, useAi: false },
+    }), env)
+    assert.equal(aiOrgAfterUnshare.status, 200)
+    assert.equal((await aiOrgAfterUnshare.json()).updatedCount, 2)
+
+    // pinSpaceItem rejects arbitrary non-existent ann_* keys and string "false"
+    const fakePinRes = await handleAccountRoutes(req('/api/space/items/ann_nonexistent123456/pin', {
+        method: 'POST',
+        cookie,
+        body: { pinned: true },
+    }), env)
+    assert.equal(fakePinRes.status, 404)
+    const badBoolPinRes = await handleAccountRoutes(req('/api/space/items/ann_nonexistent123456/pin', {
+        method: 'POST',
+        cookie,
+        body: { pinned: 'false' },
+    }), env)
+    assert.equal(badBoolPinRes.status, 400)
 })

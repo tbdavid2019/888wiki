@@ -472,11 +472,14 @@ export async function handleAccountRoutes(request, env = globalThis) {
             } catch {
                 throw new AccountServiceError(400, 'INVALID_ITEM_KEY', 'Invalid itemKey encoding')
             }
+            if (body?.pinned !== undefined && typeof body.pinned !== 'boolean') {
+                throw new AccountServiceError(400, 'INVALID_PINNED', 'pinned must be a boolean')
+            }
             const data = await pinSpaceItem({
                 env,
                 accountId: session.account_id,
                 itemKey,
-                pinned: body?.pinned !== false,
+                pinned: body?.pinned ?? true,
             })
             return jsonSuccess(data)
         }

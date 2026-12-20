@@ -499,3 +499,79 @@ test('share footer consolidates Recent Share Links and My Space into the rightmo
         cleanupGlobals()
     }
 })
+
+test('open-Wiki POST /api/shares/:shareId blocks lockout/unshare/vault and omits author cookie; edit cookie still works on pw notes', async () => {
+    const { env, ctx, db } = createHarness()
+    globalThis.SCN_SALT = env.SCN_SALT
+    try {
+        const pubRes = await worker.fetch(new Request('https://wiki.david888.com/api/open-guard-note', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: '# Open Guard', share: true }),
+        }), env, ctx)
+        assert.equal(pubRes.status, 200)
+        const shareId = (await pubRes.json()).data.shareUrl.split('/share/')[1]
+
+        // Anonymous content edit succeeds and does NOT mint cn_author_*
+        const editRes = await worker.fetch(new Request(`https://wiki.david888.com/api/shares/${shareId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: '# Open Guard Updated' }),
+        }), env, ctx)
+        assert.equal(editRes.status, 200)
+        assert.equal((editRes.headers.get('set-cookie') || '').includes('cn_author_'), false)
+
+        // Anonymous attempts to lock, unshare, or change vault mode are rejected with 403
+        for (const payload of [
+            { text: '# Hacked', pw: 'evil' },
+            { text: '# Hacked', vpw: 'evil' },
+            { text: '# Hacked', share: false },
+            { text: '# Hacked', shareMode: 'burn' },
+        ]) {
+            const badRes = await worker.fetch(new Request(`https://wiki.david888.com/api/shares/${shareId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            }), env, ctx)
+            assert.equal(badRes.status, 403, `Expected 403 for ${JSON.stringify(payload)}`)
+        }
+
+        // Password-protected note allows POST /api/shares/:shareId when holding valid edit JWT cookie
+        const lockedCreate = await worker.fetch(new Request('https://wiki.david888.com/api/pw-cookie-edit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: '# Secret', share: true, pw: 'edit-secret' }),
+        }), env, ctx)
+        assert.equal(lockedCreate.status, 200)
+        const lockedShareId = (await lockedCreate.json()).data.shareUrl.split('/share/')[1]
+
+        const authRes = await worker.fetch(new Request(`https://wiki.david888.com/share/${lockedShareId}/auth`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ passwd: 'edit-secret' }),
+        }), env, ctx)
+        assert.equal(authRes.status, 200)
+        const editCookie = (authRes.headers.get('set-cookie') || '').split(';')[0]
+        assert.ok(editCookie.startsWith('auth='))
+
+        const cookieEditRes = await worker.fetch(new Request(`https://wiki.david888.com/api/shares/${lockedShareId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Cookie: editCookie },
+            body: JSON.stringify({ text: '# Secret Updated Via Share Cookie' }),
+        }), env, ctx)
+        assert.equal(cookieEditRes.status, 200)
+
+        // GET /api/:path?format=json strips internal tokens/nonces
+        const row = db.sqlite.prepare('SELECT metadata FROM notes WHERE path = ?').get('open-guard-note')
+        const patchedMeta = { ...JSON.parse(row.metadata), sharePulseToken: 'secret-pulse', claimNonce: 'cn-1', shareOpNonce: 'op-1' }
+        db.sqlite.prepare('UPDATE notes SET metadata = ? WHERE path = ?').run(JSON.stringify(patchedMeta), 'open-guard-note')
+        const apiJsonRes = await worker.fetch(new Request('https://wiki.david888.com/api/open-guard-note?format=json'), env, ctx)
+        assert.equal(apiJsonRes.status, 200)
+        const apiJson = await apiJsonRes.json()
+        assert.equal(apiJson.data.metadata.sharePulseToken, undefined)
+        assert.equal(apiJson.data.metadata.claimNonce, undefined)
+        assert.equal(apiJson.data.metadata.shareOpNonce, undefined)
+    } finally {
+        cleanupGlobals()
+    }
+})
