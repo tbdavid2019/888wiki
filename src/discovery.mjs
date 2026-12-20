@@ -65,6 +65,7 @@ export function buildLlmsTxt(origin = 'https://wiki.david888.com') {
 - [Whiteboard](${siteOrigin}/new/whiteboard): Instantiate an Excalidraw freeform whiteboard workspace for hand-drawn sketches, flowcharts, UI wireframes, sticky notes, and floating AI sketch collaborator. 100% compatible with Obsidian Excalidraw and exportable to PNG/SVG.
 - [Share Vault & Temporal Secrets](${siteOrigin}/): Cryptographic and temporal lifecycle protection featuring 4 vault modes: Standard Expiring, Burn-After-Reading (single-view self-destructing secret), Time-Locked Capsule (sealed until future timestamp with IANA timezone selector), and Dead Man's Switch (heartbeat check-in webhook with author pulse tokens). Includes 10 one-click scenario presets (OTP, Crypto Inheritance, Whistleblower, Product Launch, Birthday Gift, Legal Hold, Scavenger Hunt, Course Content, Emergency Backup, Shared Secret).
 - [Image OCR & Table Reconstruction](${siteOrigin}/new/markdown): Paste or drop an image to choose R2 upload, local PP-OCRv6 text recognition, or server table reconstruction via \`/api/ocr?mode=table\`, with persistent \`localStorage\` action preference (\`upload\` / \`ocr\` / \`table\`) and \`Cmd/Ctrl + Shift + P\` quick toggle; local OCR keeps the image on the device and table mode returns clean GFM through \`data.tableMarkdown\`.
+- [My Space & Share Circles](${siteOrigin}/_space): Passkey-protected personal knowledge workspace with deterministic auto-tagging (\`metadata.autoTags\`), Related Notes associations, Topic Clusters view, cross-device pins, and private-by-default public Share Circles (\`/c/{token}\`). \`POST /api/space/ai-organize\` runs deterministic rule refreshes only (read-only verification for \`share_only\` items, CAS-guarded updates for \`edit\` items, no external LLM calls).
 
 ## AI Agent & API Discovery
 
@@ -198,7 +199,9 @@ export function buildLlmsFullTxt(origin = 'https://wiki.david888.com') {
 - **Read or Resolve Share**: \`GET ${siteOrigin}/api/shares/{shareId}\`
   Reads a shared note by \`shareId\`. For unprotected, non-vault Wiki shares (no \`pw\`/\`vpw\`, no Seal/expiration), returns \`editable: true\`, \`path\`, \`editUrl\`, \`apiUrl\`, \`content\`, and \`metadata\`. Protected or vault shares omit \`path\` unless edit credentials are supplied.
 - **Write / Append via Share**: \`POST ${siteOrigin}/api/shares/{shareId}\`
-  Resolves an active non-vault share and writes or appends to the underlying note using the same payload contract as \`POST /api/{path}\` (enforcing \`pw\` when edit-locked).
+  Resolves an active non-vault share and updates or appends content (enforcing \`pw\` when edit-locked). Anonymous open-Wiki edits cannot set \`pw\`/\`vpw\`, unshare (\`share\`/\`public\` other than \`true\`), change Vault modes, or mint \`cn_author_*\` cookies (\`403\`). Direct browser edit redirects are served at \`GET ${siteOrigin}/share/{shareId}/edit\`.
+- **My Space Deterministic Organize**: \`POST ${siteOrigin}/api/space/ai-organize\`
+  Recomputes deterministic \`metadata.autoTags\` for owned \`edit\` notes using \`(noteUid, metaVersion)\` CAS, and performs read-only visibility verification for \`share_only\` bookmarks (no external LLM calls or cross-user metadata writes).
 - **Share Vault & Temporal Lifecycle Endpoints**:
   - Pulse Heartbeat: \`GET\` / \`POST ${siteOrigin}/api/shares/{shareId}/pulse?token={pulseToken}\` (resets Dead Man's Switch timer)
   - Reveal Burn Secret: \`POST ${siteOrigin}/api/shares/{shareId}/reveal\` (atomically claims and destroys single-use secrets)

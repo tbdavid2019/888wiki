@@ -87,8 +87,9 @@ Reading & editing from a public `/share/<share-id>` link:
 - **Open Wiki shares** (no `pw`/`vpw`, no Seal/expiration) are collaborative by default — they are **NOT** read-only!
 - `GET /share/<share-id>` with `Accept: text/markdown` includes `note_path` and `edit_url` in the YAML frontmatter for open Wiki shares.
 - `GET /api/shares/<share-id>` returns JSON with `editable`, `path`, `editUrl`, `apiUrl`, `content`, and `metadata` (password-protected or Seal/expiring shares omit `path` unless edit credentials are supplied).
-- `POST /api/shares/<share-id>` accepts the exact same write/append payload as `POST /api/<path>` (e.g., `{"text": "...", "append": true}`).
-- Native MCP `read_note`, `write_note`, and `append_note` also accept `share_id`, `share_url`, or a `/share/<share-id>` URL directly in `path`.
+- `POST /api/shares/<share-id>` accepts content/append updates and safe display options (e.g., `{"text": "...", "append": true}`). For anonymous open-Wiki share edits (no author or edit credential), setting `pw`/`vpw`, unsharing (`share`/`public` other than `true`), changing Vault modes (`shareMode`/`mode`/`burn_after_reading`/`expires_in`/`shareUnlockIn`/`sharePulseInterval`), and minting 30-day `cn_author_*` cookies are forbidden (`403`).
+- `GET /share/<share-id>/edit` redirects directly to `/<path>` for open-Wiki shares, or back to `/share/<share-id>` for protected/vault shares.
+- Native MCP `read_note`, `write_note`, and `append_note` also accept `share_id`, `share_url`, or a `/share/<share-id>` (including `/edit`) same-origin URL directly in `path`. Anonymous `write_note` via share link enforces the same security boundary (blocks `password`, `view_password`, `make_private`, `share_mode`, and other Vault parameters with `403`).
 
 Reading priority for agents:
 1. Prefer `GET /api/<path>` when you know the note path.
@@ -124,7 +125,7 @@ curl -X POST "https://wiki.david888.com/api/<path>" \
   -F "theme=retro"
 ```
 
-Use form fields `append`, `public`, `share`, `publicIndex`, `theme`, `width`, `pw`, and `vpw` when needed. Supported widths are `100%`, `960px`, `1200px`, and `1440px`; if omitted, a note without a stored width defaults to `1200px`.
+Use form fields `append`, `public`, `share`, `publicIndex`, `theme`, `width`, `pw`, and `vpw` when needed. Supported widths are `100%`, `960px`, `1200px`, and `1440px`; if omitted, a note without a stored width defaults to `1200px` on the server (pass `width: "100%"` when full-width layout is preferred).
 
 ### 2.3 Canvas Documents (`editorFormat: "canvas"`)
 Canvas is a separate JSON Canvas 1.0 document format, not Markdown. A Canvas write must send the complete JSON document, set `editorFormat` to `"canvas"`, and must never use `append`.
@@ -508,7 +509,7 @@ When an agent needs to preserve the reader/editor presentation, use these persis
 - `publicIndex`: `true` or `false`
 
 Practical guidance:
-- Use `width: "100%"` when the user does not specify a reading width.
+- Pass `width: "100%"` explicitly when the user wants full-width reading layout (server default when omitted is `1200px`).
 - Use `shareFont: "jetbrains"` as the default shared-reader font.
 - Use `previewDevice: "mobile"` only when the human explicitly wants a phone-oriented preview state saved with the note.
 - If you are only publishing content and do not need to control note appearance, you can omit all of these fields.
@@ -734,7 +735,7 @@ When generating formal documents (One-Pagers, Whitepapers, Resumes/CVs, Meeting 
 1. **Explicit Page Breaks (`<div class="page-break"></div>`)**:
    - Insert `<div class="page-break"></div>` between major sections when the user requests clean PDF/print pagination. Both Takumi vector PDF export (`/api/pdf/export`) and `@media print` enforce `break-before: page` alongside running headers (`David888 Wiki`), page counters (`Page X of Y` / `counter(page) / counter(pages)`), `break-after: avoid` on headings, `break-inside: avoid` on callouts, tables, diagrams, and column blocks, and `orphans: 3; widows: 3` paragraph hygiene.
 2. **Built-in Paper & Slide Templates (`Cmd/Ctrl + Shift + P`)**:
-   - Four bilingual templates are available in the editor's Tools Palette: **One-Pager**, **Whitepaper**, **Resume / CV**, **Meeting Minutes**, and **2D Slides Deck**.
+   - Five bilingual templates are available in the editor's Tools Palette: **One-Pager**, **Whitepaper**, **Resume / CV**, **Meeting Minutes**, and **2D Slides Deck**.
 3. **Motion Loops & Editable `.pptx` Slides**:
    - Presentation YAML frontmatter supports `transition: fade | slide | convex | zoom | none` and `motionLoop: off | aurora | mesh | orbits` (12-second seamless procedural Canvas backdrops respecting `prefers-reduced-motion`).
    - Use standard `---` (horizontal) and `--` (vertical) separators plus `<!-- layout: cover -->` so presentations can both play live at `/share/<id>/present` and export directly to editable 16:9 PowerPoint (`.pptx`) files.

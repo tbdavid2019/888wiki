@@ -24,6 +24,7 @@
     - 開放式 Wiki `POST /api/shares/:shareId` 改為拒絕任何非 `true` 的 `share`/`public` 值（阻擋 `"false"`、`null`、`0` 型別強制轉型繞過取消分享）；MCP `write_note` 補擋 `args.share_mode` 與非 `false` 之 `args.make_private`。
     - `pinSpaceItem()` 將單帳號 `100` 筆置頂上限改為單條條件式 `INSERT ... SELECT ... WHERE` 原子寫入，消除併發超額競態。
     - `share-annotations.mjs` `showAiResult()` 將 `renderMathInElement()` 移至 `window.renderMarkdown()` 完成後執行，確保非同步渲染後 KaTeX 公式正確排版。
+  - **同步 `SKILL.md`、`llms.txt`、`llms-full.txt`**：修正預設寬度矛盾說明與 `Five bilingual templates` 數量，補齊開放式 Wiki 分享編輯安全邊界（禁用 `share_mode`/設密碼/取消分享）、`/share/{shareId}/edit`、`My Space (/_space)` 與確定性 `POST /api/space/ai-organize` 說明，並重新生成 `agent-skill.generated.mjs`。
 
 ## [2026-12-17]
 
