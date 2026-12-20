@@ -223,6 +223,12 @@ If your content mainly exists to preserve a source artifact such as `SKILL.md`, 
 
 Avoid pasting the entire long source document into the wiki unless the human explicitly asks for the full text to be mirrored there.
 
+#### Resolving & Editing via Share ID (`GET` / `POST /api/shares/:shareId`)
+Resolve, read, update, or append directly from a `/share/<shareId>` link without knowing the underlying note slug:
+- **`GET /api/shares/<shareId>`**: Returns `{ shareId, shareUrl, editable, path?, editUrl?, apiUrl?, content, metadata }` (supports `?format=raw` and `?pw=` / `Authorization: Bearer <pw>`). For unprotected non-vault Wiki shares (no `pw`/`vpw`, no Seal/expiration), `editable: true` and `path`/`editUrl`/`apiUrl` are included; protected or Vault shares omit `path` unless edit credentials are supplied. Errors: `400` (burn-protected), `401`/`403` (`vpw` required/invalid), `404` (not found), `409` (unbackfilled burn), `410` (expired/burned), `423` (timelock/deadman sealed).
+- **`POST /api/shares/<shareId>`**: Updates or appends note content (same body contract as `POST /api/<path>`). Anonymous open-Wiki edits (no author or edit credential) may update content and safe display settings only — setting `pw`/`vpw`, passing `share`/`public` other than `true`, changing `publicIndex` or Vault modes (`shareMode`, `mode`, `burn_after_reading`, `expires_in`, `shareUnlockIn`, `sharePulseInterval`), and minting 30-day `cn_author_*` cookies are rejected (`403`). Edit-password-protected notes accept a valid `auth` edit-JWT cookie, `Bearer` token, or `pw` field.
+- **`GET /share/<shareId>/edit`**: Browser redirect to `/<path>` for open-Wiki shares, or back to `/share/<shareId>` for protected/vault shares.
+
 ### 2.1 Locks: `pw` vs `vpw`
 These two fields do different things.
 
@@ -679,7 +685,9 @@ Supported JSON fields:
 - `theme`: Custom preview theme name
 - `title`: Document title override
 - `width`: Preview max-width (`100%`, `960px`, `1200px`, `1440px`)
-- `shareFont`: Shared typography font (`jetbrains`, `maple`, `fira-code`, `google-sans-code`, `geist-mono`, `source-code-pro`, `intel-one-mono`, `lilex`, `atkinson-hyperlegible-mono`, `atkinson-hyperlegible`, or `anonymous-pro`)
+- `shareFont`: Shared typography font (`jetbrains`, `maple`, `luciole-mono`, `fira-code`, `google-sans-code`, `geist-mono`, `source-code-pro`, `intel-one-mono`, `lilex`, `atkinson-hyperlegible-mono`, `atkinson-hyperlegible`, or `anonymous-pro`)
+- `shareUnlockTimezone`: IANA timezone used when computing/displaying time-lock unlock timestamps
+- `sealMode` / `sealUnlockAt` / `sealMaxViews` / `sealPulseMinutes` / `removeSeal`: Seal lifecycle controls for the editor settings dialog
 - `publicIndex`: Inclusion in sitemap.xml
 - `autosave`: Real-time cloud sync toggle
 

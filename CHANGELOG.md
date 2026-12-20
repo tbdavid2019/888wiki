@@ -25,6 +25,7 @@
     - `pinSpaceItem()` 將單帳號 `100` 筆置頂上限改為單條條件式 `INSERT ... SELECT ... WHERE` 原子寫入，消除併發超額競態。
     - `share-annotations.mjs` `showAiResult()` 將 `renderMathInElement()` 移至 `window.renderMarkdown()` 完成後執行，確保非同步渲染後 KaTeX 公式正確排版。
   - **同步 `SKILL.md`、`llms.txt`、`llms-full.txt`**：修正預設寬度矛盾說明與 `Five bilingual templates` 數量，補齊開放式 Wiki 分享編輯安全邊界（禁用 `share_mode`/設密碼/取消分享）、`/share/{shareId}/edit`、`My Space (/_space)` 與確定性 `POST /api/space/ai-organize` 說明，並重新生成 `agent-skill.generated.mjs`。
+  - **收斂剩餘文件與 UI 數字落差**：於 [LLM_API_DOCS.md](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/LLM_API_DOCS.md) 補齊 `GET`/`POST /api/shares/:shareId` 專章、`luciole-mono`（12 款字體）與 Seal 設定欄位並重新生成 `api-docs.generated.mjs`；[src/discovery.mjs](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/discovery.mjs) `buildApiCatalog()` 補齊 `/api/shares/{shareId}`、`/pulse`、`/reveal`、`/api/pdf/export`；[src/templates/common.js](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/src/templates/common.js) 字體數量改動態讀取 `SHARE_FONTS.length`；[static/data/editor-tips.json](file:///Users/david/Documents/git/tbdavid2019/cf-notepad/static/data/editor-tips.json) 修正 12 款字體並新增我的空間自動分類提示。
 
 ## [2026-12-17]
 

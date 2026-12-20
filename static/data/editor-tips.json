@@ -228,8 +228,8 @@
     },
     {
       "id": "theme-personalization",
-      "zh-TW": "小訣竅：點擊底欄「主題」按鈕，即可在同一面板切換淺色／深色／自動外觀、11 款精選程式與閱讀字體（內建 JetBrains / Maple 與按需載入的 Google Fonts）、預覽寬度與 20 款排版主題。",
-      "en-US": "Tip: Click 'Theme' on the bottom bar to switch Light/Dark/Auto appearance, 11 curated coding & reading fonts (built-in JetBrains / Maple plus on-demand Google Fonts), preview width, and 20 typography themes."
+      "zh-TW": "小訣竅：點擊底欄「主題」按鈕，即可在同一面板切換淺色／深色／自動外觀、12 款精選程式與閱讀字體（內建 JetBrains / Maple / Luciole Mono 與按需載入的 Google Fonts）、預覽寬度與 20 款排版主題。",
+      "en-US": "Tip: Click 'Theme' on the bottom bar to switch Light/Dark/Auto appearance, 12 curated coding & reading fonts (built-in JetBrains / Maple / Luciole Mono plus on-demand Google Fonts), preview width, and 20 typography themes."
     },
     {
       "id": "essential-shortcuts",
@@ -265,6 +265,11 @@
       "id": "block-ai-collaborator",
       "zh-TW": "小訣竅：在 Markdown、Block、Canvas 畫布與 Excalidraw 白板中按下「Cmd/Ctrl + J」（或點擊右下角「✦ AI 協作」），即可開啟懸浮 AI 協作列與快速指令晶片，一鍵生成大綱、會議記錄、待辦清單、心智圖與手繪架構圖！",
       "en-US": "Tip: Press 'Cmd/Ctrl + J' (or click '✦ AI Assist') in Markdown, Block, Canvas, or Whiteboard editors to open the floating AI collaborator with quick chips for outlines, meeting notes, action checklists, mind maps, and hand-drawn diagrams!"
+    },
+    {
+      "id": "my-space-auto-taxonomy",
+      "zh-TW": "小訣竅：登入 Passkey 後前往「我的空間 (/_space)」（已整合於分享頁與編輯頁最右側 Passkey 下拉選單），筆記會自動產生主題標籤與跨筆記聯想，支援主題關聯圖譜、置頂、#Tag 搜尋與一鍵建立分享圈。",
+      "en-US": "Tip: Sign in with a Passkey and open My Space (/_space) from the rightmost Passkey dropdown. Notes are automatically tagged and linked with related notes, featuring Topic Clusters, cross-device pins, #tag search, and 1-click Share Circles."
     }
   ]
 }

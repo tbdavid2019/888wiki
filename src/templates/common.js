@@ -607,7 +607,7 @@ export const MORE_DROPDOWN_MENU = (lang, { isEdit = false } = {}) => {
                     ${SVG_ICONS.type}
                     <span class="dropdown-item-copy">
                         <strong>${isZh ? '切換預覽字型' : 'Switch Preview Font'}</strong>
-                        <small>${isZh ? '輪流切換 11 款等寬與高易讀字體' : 'Cycle through 11 coding & reading fonts'}</small>
+                        <small>${isZh ? `輪流切換 ${SHARE_FONTS.length} 款等寬與高易讀字體` : `Cycle through ${SHARE_FONTS.length} coding & reading fonts`}</small>
                     </span>
                 </button>
                 <button type="button" class="dropdown-item dropdown-item-rich" id="more-menu-ui-theme-btn" role="menuitem">

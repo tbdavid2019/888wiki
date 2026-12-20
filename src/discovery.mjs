@@ -900,7 +900,19 @@ export function buildApiCatalog(origin) {
                         href: `${origin}/api/markdown/lint`,
                     },
                     {
+                        href: `${origin}/api/shares/{shareId}`,
+                    },
+                    {
+                        href: `${origin}/api/shares/{shareId}/pulse`,
+                    },
+                    {
+                        href: `${origin}/api/shares/{shareId}/reveal`,
+                    },
+                    {
                         href: `${origin}/api/shares/{shareId}/annotations`,
+                    },
+                    {
+                        href: `${origin}/api/pdf/export`,
                     },
                 ],
                 'service-desc': [
