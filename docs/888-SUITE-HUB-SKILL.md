@@ -17,7 +17,7 @@ Use this skill when coordinating tasks across multiple `david888.com` tools.
 | **888tools** | `https://tool.david888.com` | 100% Client-Side, WebMCP, `llms.txt`, `?embed=1&origin=wiki` postMessage bridge | Stateless transformations |
 | **888box** | `https://box.david888.com` | Attachment upload endpoint (`api.php?action=upload`), UI App Switcher | Shared attachment & file drop |
 | **8882fa** | `https://2fa.david888.com` | UI App Switcher only | **Strict isolation — never expose TOTP seeds to LLMs** |
-| **888PassWD** | `https://pass.david888.com` | UI App Switcher only | **Strict isolation — zero-knowledge vault** |
+| **888PassWD** | `https://passwd.david888.com` | UI App Switcher only | **Strict isolation — zero-knowledge vault** |
 
 ## Standard Cross-Suite Workflows
 

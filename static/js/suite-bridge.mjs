@@ -51,7 +51,7 @@ export const SUITE_APPS = Object.freeze([
     {
         id: 'passwd',
         name: '888PassWD',
-        url: 'https://pass.david888.com',
+        url: 'https://passwd.david888.com',
         descZh: 'Bitwarden 相容密碼庫',
         descEn: 'Bitwarden-Compatible Vault',
         badge: 'P',
