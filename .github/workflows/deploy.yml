@@ -33,6 +33,8 @@ jobs:
         run: npm test
 
       - name: Create ephemeral production Wrangler config
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         shell: bash
         run: |
           set -euo pipefail
