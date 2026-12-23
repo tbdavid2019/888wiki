@@ -56,6 +56,14 @@ export const SUITE_APPS = Object.freeze([
         descEn: 'Bitwarden-Compatible Vault',
         badge: 'P',
     },
+    {
+        id: 'box',
+        name: '888box',
+        url: 'https://box.david888.com',
+        descZh: '雲端附件與檔案快傳',
+        descEn: 'Cloud File & Attachment Box',
+        badge: 'B',
+    },
 ])
 
 export const TOOLS_QUICK_LIST = Object.freeze([

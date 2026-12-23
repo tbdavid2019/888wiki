@@ -56,6 +56,6 @@ test('buildCloudSshSnippetUrl produces valid 888CloudSSH snippet handoff URL', (
 test('isAllowedToolsOrigin enforces strict origin allowlist', () => {
     assert.equal(isAllowedToolsOrigin('https://tool.david888.com'), true)
     assert.equal(isAllowedToolsOrigin('https://evil.example.com'), false)
-    assert.equal(SUITE_APPS.length, 6)
+    assert.equal(SUITE_APPS.length, 7)
     assert.ok(TOOLS_QUICK_LIST.length >= 6)
 })
