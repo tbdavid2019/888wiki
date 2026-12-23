@@ -3,6 +3,7 @@
 ## [2026-12-23]
 
 - **GitHub Actions CI/CD 自動化部署**：新增 `.github/workflows/deploy.yml`，每次推送 `main` 或手動觸發都會執行依賴安裝、bundle 編譯與完整測試，初始化正式 D1 Schema 後使用 GitHub Actions 的 `CLOUDFLARE_API_TOKEN`／`CLOUDFLARE_ACCOUNT_ID` 部署 `cloud-notepad`，並以 `/api/health` 與 `/js/suite-bridge.mjs` smoke check 驗證線上服務。Workflow 只在 runner 產生含正式資源綁定的暫時 Wrangler 設定，透過 `keep_vars` 保留 Cloudflare 現有執行期變數，絕不提交被 `.gitignore` 排除且含明文憑證的 `wrangler.owner.toml`。
+- **CI 憑證作用域修正**：Cloudflare Secrets 僅注入 D1 初始化與 Wrangler 部署步驟，測試階段不載入 API 憑證，避免測試誤連線至不存在的示範 KV namespace。
 - **上游元件全面升級（含 Major 大版本）**：
   - **核心編輯器與視覺畫布**：升級 `@blocknote/core` / `@blocknote/react` / `@blocknote/mantine` (`0.57.0` → `0.59.0`)、`@mantine/core` / `@mantine/hooks` (`9.8.1` → `9.9.1`)、`@tiptap/*` overrides (`3.34.0` → `3.35.3`)、`@xyflow/react` (`13.0.1` → `13.1.0`)，並以 `--legacy-peer-deps` 重新編譯所有 React 島嶼 bundle 與同步版本防護測試。
   - **Major 大版本升級**：升級 `@tsndr/cloudflare-worker-jwt` (`3.2.3` → `4.0.0`)、`html-to-image` (`1.11.13` → `2.3.2`)、`cross-spawn` (`7.1.2` → `8.0.0`)，以及 CDN `mermaid` (`v12` → `v13`)。
