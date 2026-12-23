@@ -112,6 +112,7 @@
     "itty-router": "^5.0.24",
     "jsdom": "^31.3.0",
     "lucide-react": "^1.95.0",
+    "number-flow": "^0.6.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "takumi-pdf": "^0.22.2",

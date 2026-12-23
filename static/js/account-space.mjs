@@ -541,8 +541,13 @@ export function initSpaceApp() {
         return Number(b.lastActivityAt || 0) - Number(a.lastActivityAt || 0)
     }
 
+    if (typeof window !== 'undefined' && typeof customElements !== 'undefined' && !customElements.get('number-flow')) {
+        import('/js/number-flow.bundle.mjs').catch(() => {})
+    }
+
     const updateFacetCounts = () => {
         const source = Array.isArray(state.allItemsCache) ? state.allItemsCache : null
+        const hasNumberFlow = typeof customElements !== 'undefined' && Boolean(customElements.get('number-flow'))
         document.querySelectorAll('[data-facet-count]').forEach(el => {
             const facetKey = el.getAttribute('data-facet-count')
             if (!source) {
@@ -552,7 +557,24 @@ export function initSpaceApp() {
             const count = facetKey === 'all'
                 ? source.length
                 : source.filter(it => Array.isArray(it.facets) && it.facets.includes(facetKey)).length
-            el.textContent = count > 0 ? ` (${count})` : ''
+            if (count <= 0) {
+                el.textContent = ''
+                return
+            }
+            if (hasNumberFlow) {
+                let flowEl = el.querySelector('number-flow')
+                if (!flowEl) {
+                    flowEl = document.createElement('number-flow')
+                    flowEl.numberPrefix = ' ('
+                    flowEl.numberSuffix = ')'
+                    el.replaceChildren(flowEl)
+                }
+                if (typeof flowEl.update === 'function') {
+                    flowEl.update(count)
+                    return
+                }
+            }
+            el.textContent = ` (${count})`
         })
     }
 
