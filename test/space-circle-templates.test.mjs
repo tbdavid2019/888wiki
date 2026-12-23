@@ -204,7 +204,7 @@ test('Circle template renders public canonical share links with zero account_id/
 
 test('static/sw.js bumps CACHE_NAME to v9 and bypasses Cache Storage before image/navigate/static branches', async () => {
     const swSource = readFileSync(new URL('../static/sw.js', import.meta.url), 'utf8')
-    assert.match(swSource, /const CACHE_NAME = 'david888-wiki-shell-v9'/)
+    assert.match(swSource, /const CACHE_NAME = 'david888-wiki-shell-v10'/)
 
     const listeners = {}
     const cacheCalls = []

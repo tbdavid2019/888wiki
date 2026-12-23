@@ -520,16 +520,29 @@ function enhanceShellCodeBlocks() {
 function mountSuiteSwitcher() {
     if (document.getElementById('suite-switcher-root')) return
     const zh = isZhLocale()
+    const toolbar = document.querySelector('[data-markdown-toolbar]')
 
     const root = document.createElement('div')
     root.id = 'suite-switcher-root'
-    Object.assign(root.style, {
-        position: 'fixed',
-        bottom: '18px',
-        left: '18px',
-        zIndex: '9999',
-        fontFamily: 'inherit',
-    })
+    if (toolbar) {
+        Object.assign(root.style, {
+            position: 'relative',
+            marginLeft: 'auto',
+            display: 'inline-flex',
+            alignItems: 'center',
+            flexShrink: '0',
+            zIndex: '9999',
+            fontFamily: 'inherit',
+        })
+    } else {
+        Object.assign(root.style, {
+            position: 'fixed',
+            top: '10px',
+            right: '14px',
+            zIndex: '9999',
+            fontFamily: 'inherit',
+        })
+    }
 
     const trigger = document.createElement('button')
     trigger.type = 'button'
@@ -540,16 +553,17 @@ function mountSuiteSwitcher() {
     trigger.textContent = '⊞ 888'
     Object.assign(trigger.style, {
         cursor: 'pointer',
-        padding: '6px 11px',
+        padding: toolbar ? '4px 10px' : '6px 11px',
         borderRadius: '999px',
         fontSize: '12px',
         fontWeight: '600',
         letterSpacing: '0.02em',
+        lineHeight: '1.2',
         border: '1px solid var(--border-color, rgba(148,163,184,0.35))',
         background: 'var(--bg-elevated, rgba(24,24,27,0.86))',
         color: 'var(--text-primary, #f4f4f5)',
         backdropFilter: 'blur(10px)',
-        boxShadow: '0 4px 14px rgba(0,0,0,0.16)',
+        boxShadow: toolbar ? 'none' : '0 4px 14px rgba(0,0,0,0.16)',
     })
 
     const menu = document.createElement('div')
@@ -558,8 +572,8 @@ function mountSuiteSwitcher() {
     Object.assign(menu.style, {
         display: 'none',
         position: 'absolute',
-        bottom: '42px',
-        left: '0',
+        top: 'calc(100% + 8px)',
+        right: '0',
         width: '256px',
         padding: '8px',
         borderRadius: '14px',
@@ -643,22 +657,33 @@ function mountSuiteSwitcher() {
         menu.appendChild(link)
     })
 
+    menu.style.position = 'fixed'
+    menu.style.zIndex = '10000'
+    menu.style.top = '48px'
+    menu.style.right = '14px'
+
     trigger.addEventListener('click', event => {
         event.stopPropagation()
         const isOpen = menu.style.display === 'block'
+        if (!isOpen) {
+            const rect = trigger.getBoundingClientRect()
+            menu.style.top = `${Math.round(rect.bottom + 8)}px`
+            menu.style.right = `${Math.max(10, Math.round(window.innerWidth - rect.right))}px`
+        }
         menu.style.display = isOpen ? 'none' : 'block'
         trigger.setAttribute('aria-expanded', String(!isOpen))
     })
 
     document.addEventListener('click', event => {
-        if (!root.contains(event.target)) {
+        if (!root.contains(event.target) && !menu.contains(event.target)) {
             menu.style.display = 'none'
             trigger.setAttribute('aria-expanded', 'false')
         }
     })
 
-    root.append(menu, trigger)
-    document.body.appendChild(root)
+    root.append(trigger)
+    ;(toolbar || document.body).appendChild(root)
+    document.body.appendChild(menu)
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {

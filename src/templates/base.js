@@ -625,8 +625,8 @@ ${getShareFontBodyCss()}
         });
     </script>` : ''}
     ${((ext.mode || 'md') === 'md' || ext.share || !isEdit) ? `
-    <script src="${CDN_PREFIX}/dompurify@3.5.2/dist/purify.min.js"></script>
-    <script src="/js/marked.min.js"></script>
+    <script src="/js/purify.min.js?v=3.5.2"></script>
+    <script src="/js/marked.min.js?v=18.4.4"></script>
     ` : ''}
     
     <!-- KaTeX CSS -->
@@ -2333,7 +2333,29 @@ ${getShareFontBodyCss()}
             .catch(err => errHandle(err))
     }
 
-    const renderPlain = (node, text) => { if (node) { node.innerHTML = DOMPurify.sanitize(text) } }
+    const renderPlain = (node, text) => {
+        if (!node) return;
+        if (typeof DOMPurify !== 'undefined' && typeof DOMPurify.sanitize === 'function') {
+            node.innerHTML = DOMPurify.sanitize(text);
+        } else {
+            node.textContent = text || '';
+        }
+    }
+
+    const renderLocalFallback = (node, text) => {
+        if (!node || !window.marked || typeof window.marked.parse !== 'function') return false;
+        try {
+            const rawHtml = window.marked.parse(String(text || ''));
+            if (typeof DOMPurify !== 'undefined' && typeof DOMPurify.sanitize === 'function') {
+                node.innerHTML = DOMPurify.sanitize(rawHtml, { WHOLE_DOCUMENT: false, FORCE_BODY: true });
+            } else {
+                node.textContent = String(text || '');
+            }
+            return true;
+        } catch {
+            return false;
+        }
+    }
 
     const triggerRender = (node, text) => {
         if (!node) return;
@@ -2346,14 +2368,21 @@ ${getShareFontBodyCss()}
             if (window.renderMarkdown) window.renderMarkdown(node, text);
         };
         window.addEventListener('markdown-ready', done, { once: true });
+        let elapsed = 0;
+        let fallbackRendered = false;
         const interval = setInterval(() => {
+            elapsed += 50;
             if (window.renderMarkdown) {
                 clearInterval(interval);
                 window.removeEventListener('markdown-ready', done);
                 window.renderMarkdown(node, text);
+                return;
+            }
+            if (!fallbackRendered && elapsed >= 1500) {
+                fallbackRendered = renderLocalFallback(node, text);
             }
         }, 50);
-        setTimeout(() => clearInterval(interval), 5000);
+        setTimeout(() => clearInterval(interval), 10000);
     }
 
     const SHARE_HISTORY_LIMIT = 20
@@ -7941,7 +7970,7 @@ ${getShareFontBodyCss()}
     <script type="module" src="/js/reading-progress.mjs?v=2.6"></script>
     <script type="module" src="/js/floating-controls.mjs"></script>
     ${isEmbed ? '' : '<script type="module" src="/js/editor-preference.mjs"></script>'}
-    ${isEmbed ? '' : '<script type="module" src="/js/suite-bridge.mjs?v=20261223"></script>'}
+    ${isEmbed ? '' : '<script type="module" src="/js/suite-bridge.mjs?v=20261223b"></script>'}
     ${annotationsUiEnabled ? '<script type="module" src="/js/share-annotations.mjs"></script>' : ''}
     <script>
         if ('serviceWorker' in navigator) {

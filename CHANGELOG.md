@@ -12,7 +12,8 @@
   - 新增 `#888handoff=<base64url>` 跨站草稿接收器（即時清除 URL fragment 避免殘留），支援從 `888keep` 晉升筆記與從 `888CloudSSH` 發布維運紀錄至 `888wiki`。
   - 新增 **888tools 側邊工具抽屜**（透過嚴格同源驗證之 `postMessage` 雙向傳遞編輯器選取文字並一鍵回填結果）。
   - 預覽區 Shell 程式碼區塊自動附加「**SSH 片段**」按鈕，一鍵傳送 `#888snippet=` 至 `888CloudSSH` 命令片段庫。
-  - 新增跨站一致的 **⊞ 888 套件九宮格切換器（App Switcher）** 與跨套件 AI 協作指引 `docs/888-SUITE-HUB-SKILL.md`。
+  - 新增跨站一致的 **⊞ 888 套件九宮格切換器（App Switcher）**（內嵌於 Markdown 頂部工具列最右側、非編輯頁則固定於右上角，不遮擋左下角「+ 新增」工具列，下拉選單採 `fixed` 定位避免溢位裁切）與跨套件 AI 協作指引 `docs/888-SUITE-HUB-SKILL.md`，並收錄 `888box`。
+  - **修復右側預覽偶發空白與快取同步**：將 `DOMPurify` 改由本地 `/js/purify.min.js?v=3.5.2` 與 `/js/marked.min.js?v=18.4.4` 載入並升級 Service Worker 快取至 `david888-wiki-shell-v10`；於 `renderPlain` 補齊 `DOMPurify` 存在性保護、於 `triggerRender` 加入本地 `marked + DOMPurify` 降階渲染，防止 CDN 延遲或中斷導致預覽空白或 `DOMContentLoaded` 中止。
 
 ## [2026-12-20]
 
