@@ -537,8 +537,8 @@ function mountSuiteSwitcher() {
     } else {
         Object.assign(root.style, {
             position: 'fixed',
-            top: '10px',
-            right: '14px',
+            top: '44px',
+            right: '12px',
             zIndex: '9999',
             fontFamily: 'inherit',
         })

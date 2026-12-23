@@ -7970,7 +7970,7 @@ ${getShareFontBodyCss()}
     <script type="module" src="/js/reading-progress.mjs?v=2.6"></script>
     <script type="module" src="/js/floating-controls.mjs"></script>
     ${isEmbed ? '' : '<script type="module" src="/js/editor-preference.mjs"></script>'}
-    ${isEmbed ? '' : '<script type="module" src="/js/suite-bridge.mjs?v=20261223b"></script>'}
+    ${isEmbed ? '' : '<script type="module" src="/js/suite-bridge.mjs?v=20261223c"></script>'}
     ${annotationsUiEnabled ? '<script type="module" src="/js/share-annotations.mjs"></script>' : ''}
     <script>
         if ('serviceWorker' in navigator) {
