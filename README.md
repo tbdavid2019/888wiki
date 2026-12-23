@@ -8,7 +8,7 @@
 
 ## Automated deployment
 
-Every push to `main` and every manual `workflow_dispatch` runs [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). The workflow installs dependencies, runs `npm test` (including the production editor bundle builds), initializes the production D1 schema, deploys the `cloud-notepad` Worker, and checks `/api/health` plus `/js/suite-bridge.mjs` over HTTPS. It reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from GitHub Actions secrets, creates the production Wrangler config only on the runner, and preserves existing Cloudflare runtime variables with `keep_vars`; the local `wrangler.owner.toml` remains ignored and must never be committed.
+Every push to `main` and every manual `workflow_dispatch` runs [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). The workflow installs dependencies, runs `npm test` (including the production editor bundle builds), deploys the `cloud-notepad` Worker, and checks `/api/health` plus `/js/suite-bridge.mjs` over HTTPS. It reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from GitHub Actions secrets, creates the production Wrangler config only on the runner, and preserves existing Cloudflare runtime variables with `keep_vars`; the local `wrangler.owner.toml` remains ignored and must never be committed.
 
 ## Passkeys, My Space, and Share Circles
 

@@ -71,12 +71,6 @@ jobs:
           crons = ["0 1 * * *"]
           EOF
 
-      - name: Initialize production D1 schema
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npm run db:init:owner
-
       - name: Deploy cloud-notepad
         id: deploy
         env:

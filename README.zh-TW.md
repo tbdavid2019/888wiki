@@ -8,7 +8,7 @@
 
 ## 自動化部署
 
-每次推送至 `main` 或手動執行 `workflow_dispatch` 都會啟動 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)。工作流程會安裝依賴、執行 `npm test`（包含正式編輯器 bundle 編譯）、初始化正式環境 D1 Schema、部署 `cloud-notepad` Worker，並透過 HTTPS 檢查 `/api/health` 與 `/js/suite-bridge.mjs`。部署使用 GitHub Actions Secrets 中的 `CLOUDFLARE_API_TOKEN` 與 `CLOUDFLARE_ACCOUNT_ID`，只在 runner 暫存產生正式 Wrangler 設定，並以 `keep_vars` 保留 Cloudflare 現有執行期變數；本機 `wrangler.owner.toml` 維持忽略，嚴禁提交至 Git。
+每次推送至 `main` 或手動執行 `workflow_dispatch` 都會啟動 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)。工作流程會安裝依賴、執行 `npm test`（包含正式編輯器 bundle 編譯）、部署 `cloud-notepad` Worker，並透過 HTTPS 檢查 `/api/health` 與 `/js/suite-bridge.mjs`。部署使用 GitHub Actions Secrets 中的 `CLOUDFLARE_API_TOKEN` 與 `CLOUDFLARE_ACCOUNT_ID`，只在 runner 暫存產生正式 Wrangler 設定，並以 `keep_vars` 保留 Cloudflare 現有執行期變數；本機 `wrangler.owner.toml` 維持忽略，嚴禁提交至 Git。
 
 ## Passkey、個人空間與分享圈
 
