@@ -1,0 +1,111 @@
+name: CI/CD deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build and test
+        run: npm test
+
+      - name: Create ephemeral production Wrangler config
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          cat > wrangler.owner.toml <<EOF
+          name = "cloud-notepad"
+          main = "src/index.js"
+          compatibility_date = "2024-12-01"
+          compatibility_flags = ["nodejs_compat"]
+          account_id = "$CLOUDFLARE_ACCOUNT_ID"
+          keep_vars = true
+
+          kv_namespaces = [
+            { binding = "NOTES", id = "3901f41143cc4eeeb4665b516aa141bf" },
+            { binding = "SHARE", id = "55126eb8b2a14699b33cd4c74d52a04b" }
+          ]
+
+          [assets]
+          directory = "./static"
+
+          [secrets]
+          required = ["SCN_SALT", "SCN_SECRET", "SCN_ADMIN_PW"]
+
+          [[r2_buckets]]
+          binding = "IMAGES"
+          bucket_name = "wikidavid888"
+
+          [[d1_databases]]
+          binding = "NOTE_HISTORY_DB"
+          database_name = "cloud-notepad-history"
+          database_id = "3e22de0a-88e2-4b44-8597-e8a63428143f"
+
+          [triggers]
+          crons = ["0 1 * * *"]
+          EOF
+
+      - name: Initialize production D1 schema
+        run: npm run db:init:owner
+
+      - name: Deploy cloud-notepad
+        id: deploy
+        shell: bash
+        run: |
+          set -o pipefail
+          npx wrangler deploy --config wrangler.owner.toml 2>&1 | tee deploy.log
+          version_id="$(sed -n 's/^Current Version ID:[[:space:]]*//p' deploy.log | tail -n 1)"
+          test -n "$version_id"
+          echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
+
+      - name: Verify production endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          for url in \
+            https://wiki.david888.com/api/health \
+            https://wiki.david888.com/js/suite-bridge.mjs; do
+            status="$(curl --fail --retry 10 --retry-delay 5 --retry-all-errors --silent --show-error \
+              --output /dev/null --write-out '%{http_code}' "$url")"
+            test "$status" = 200
+            echo "$url -> $status"
+          done
+
+      - name: Publish deployment summary
+        if: always()
+        run: |
+          {
+            echo '## Production deployment'
+            echo
+            echo "- Worker: \`cloud-notepad\`"
+            echo "- Version ID: \`${{ steps.deploy.outputs.version_id || 'not available' }}\`"
+            echo '- Smoke checks: `/api/health` and `/js/suite-bridge.mjs`'
+          } >> "$GITHUB_STEP_SUMMARY"

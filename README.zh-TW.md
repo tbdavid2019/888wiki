@@ -6,6 +6,10 @@
 
 [線上網站](https://wiki.david888.com) · [API](https://wiki.david888.com/api) · [Agent Skill](https://wiki.david888.com/.well-known/agent-skills/david888-wiki-publisher/SKILL.md)
 
+## 自動化部署
+
+每次推送至 `main` 或手動執行 `workflow_dispatch` 都會啟動 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)。工作流程會安裝依賴、執行 `npm test`（包含正式編輯器 bundle 編譯）、初始化正式環境 D1 Schema、部署 `cloud-notepad` Worker，並透過 HTTPS 檢查 `/api/health` 與 `/js/suite-bridge.mjs`。部署使用 GitHub Actions Secrets 中的 `CLOUDFLARE_API_TOKEN` 與 `CLOUDFLARE_ACCOUNT_ID`，只在 runner 暫存產生正式 Wrangler 設定，並以 `keep_vars` 保留 Cloudflare 現有執行期變數；本機 `wrangler.owner.toml` 維持忽略，嚴禁提交至 Git。
+
 ## Passkey、個人空間與分享圈
 
 設定 D1 後，可建立 Passkey 帳號，將個人空間（`/_space`）打造成跨 Markdown、Block、Canvas 與 Whiteboard 的**免打字知識工作台**。登入時建立、編輯、收藏或瀏覽的公開筆記都會自動歸檔並**自動產生主題標籤（Auto-Tags）**，於「收藏」彈窗與空間卡片中即時推薦**跨筆記知識聯想（相關筆記）**、提供一鍵依自動主題建立分享圈（完全無需手動打字），並可點擊「**✨ 智慧整理標籤與關聯**」（`POST /api/space/ai-organize`，採嚴格確定性規則重整：`share_only` 僅做唯讀驗證絕不覆寫原作者 metadata、`edit` 採 CAS 安全更新，且不將筆記內容送往外部 LLM）一次補齊主題標籤與聚類。空間介面支援「清單／主題關聯圖譜」雙視圖切換、自動主題標籤雲、跨裝置**置頂 ★**、關鍵字即時搜尋、7 種排序模式、0ms 本地即時篩選（搭配 `modulepreload` 預載與分類計數）、一鍵複製連結、跨分頁即時同步，以及開放式 Wiki 分享項目直接透過 `/share/:shareId/edit` 點擊「編輯」。註冊或登入 `/_space` 時可預覽匯入此瀏覽器曾編輯的已發布筆記與訪客紀錄；未發布草稿只保留在原裝置，並可於「本機草稿」一鍵發布同步。帳號登入不會繞過筆記密碼或 Seal。批註可選擇署名或匿名。
