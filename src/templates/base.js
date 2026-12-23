@@ -625,7 +625,7 @@ ${getShareFontBodyCss()}
         });
     </script>` : ''}
     ${((ext.mode || 'md') === 'md' || ext.share || !isEdit) ? `
-    <script src="${CDN_PREFIX}/dompurify@3.4.18/dist/purify.min.js"></script>
+    <script src="${CDN_PREFIX}/dompurify@3.5.2/dist/purify.min.js"></script>
     <script src="/js/marked.min.js"></script>
     ` : ''}
     
@@ -1268,7 +1268,7 @@ ${getShareFontBodyCss()}
                  let mermaidInstance = null;
                  const getMermaid = async () => {
                      if (!mermaidInstance) {
-                         const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@12/dist/mermaid.esm.min.mjs');
+                         const { default: mermaid } = await import('https://cdn.jsdelivr.net/npm/mermaid@13/dist/mermaid.esm.min.mjs');
                          mermaidInstance = mermaid;
                          const currentTheme = (typeof APP_STATE !== 'undefined' && APP_STATE?.theme) || window.APP_STATE?.theme || ${safeJsonForInlineScript(pageTheme)};
                          const isDark = isDarkContext(currentTheme);
@@ -1365,7 +1365,7 @@ ${getShareFontBodyCss()}
            if (document.querySelectorAll('.diagram-sequence-render').length > 0) {
                  try {
                      await loadScript('https://cdnjs.cloudflare.com/ajax/libs/raphael/2.3.0/raphael.min.js');
-                     await loadScript('https://cdnjs.cloudflare.com/ajax/libs/underscore.js/1.13.8/underscore-min.js');
+                     await loadScript('https://cdnjs.cloudflare.com/ajax/libs/underscore.js/1.13.9/underscore-min.js');
                      await loadScript('https://cdnjs.cloudflare.com/ajax/libs/js-sequence-diagrams/1.0.6/sequence-diagram-min.js');
                      document.querySelectorAll('.diagram-sequence-render').forEach(el => {
                          if (el.hasAttribute('data-processed')) return;
@@ -1381,7 +1381,7 @@ ${getShareFontBodyCss()}
             
             if (document.querySelectorAll('.diagram-graphviz-render').length > 0) {
                  try {
-                     const { Graphviz } = await import('https://cdn.jsdelivr.net/npm/@hpcc-js/wasm/dist/index.js');
+                     const { Graphviz } = await import('https://cdn.jsdelivr.net/npm/@hpcc-js/wasm@2.38.2/dist/index.js');
                      const graphviz = await Graphviz.load();
                      document.querySelectorAll('.diagram-graphviz-render').forEach(el => {
                          if (el.hasAttribute('data-processed')) return;
@@ -1404,7 +1404,7 @@ ${getShareFontBodyCss()}
              
              if (document.querySelectorAll('.diagram-abc-render').length > 0) {
                  try {
-                     await loadScript('https://cdn.jsdelivr.net/npm/abcjs@6.7.2/dist/abcjs-basic-min.js');
+                     await loadScript('https://cdn.jsdelivr.net/npm/abcjs@6.7.3/dist/abcjs-basic-min.js');
                      document.querySelectorAll('.diagram-abc-render').forEach(el => {
                          if (el.hasAttribute('data-processed')) return;
                          const code = el.previousElementSibling.textContent.replace(/&lt;/g, '<').replace(/&gt;/g, '>');
@@ -4348,7 +4348,7 @@ ${getShareFontBodyCss()}
                             anydocModule = await import('/wasm/anydoc_wasm.js')
                         } catch (localErr) {
                             console.warn('Local WASM load failed, falling back to CDN:', localErr)
-                            anydocModule = await import('https://esm.sh/@firecrawl/anydoc-wasm@0.2.4')
+                            anydocModule = await import('https://esm.sh/@firecrawl/anydoc-wasm@0.2.5')
                         }
 
                         const initWasm = anydocModule.default || anydocModule.init
@@ -5748,7 +5748,7 @@ ${getShareFontBodyCss()}
                     try {
                         anydocModule = await import('/wasm/anydoc_wasm.js');
                     } catch (localErr) {
-                        anydocModule = await import('https://esm.sh/@firecrawl/anydoc-wasm@0.2.4');
+                        anydocModule = await import('https://esm.sh/@firecrawl/anydoc-wasm@0.2.5');
                     }
                     const initWasm = anydocModule.default || anydocModule.init;
                     const { toMarkdownBytes, formatFromExtension } = anydocModule;
@@ -5826,7 +5826,7 @@ ${getShareFontBodyCss()}
                     try {
                         anydocModule = await import('/wasm/anydoc_wasm.js');
                     } catch (localErr) {
-                        anydocModule = await import('https://esm.sh/@firecrawl/anydoc-wasm@0.2.4');
+                        anydocModule = await import('https://esm.sh/@firecrawl/anydoc-wasm@0.2.5');
                     }
                     const initWasm = anydocModule.default || anydocModule.init;
                     const { toMarkdownBytes, formatFromExtension } = anydocModule;
@@ -7941,6 +7941,7 @@ ${getShareFontBodyCss()}
     <script type="module" src="/js/reading-progress.mjs?v=2.6"></script>
     <script type="module" src="/js/floating-controls.mjs"></script>
     ${isEmbed ? '' : '<script type="module" src="/js/editor-preference.mjs"></script>'}
+    ${isEmbed ? '' : '<script type="module" src="/js/suite-bridge.mjs?v=20261223"></script>'}
     ${annotationsUiEnabled ? '<script type="module" src="/js/share-annotations.mjs"></script>' : ''}
     <script>
         if ('serviceWorker' in navigator) {
@@ -9402,7 +9403,7 @@ themeCss + '\\n' +
                 var mermaidInstance = null;
                 var getPresentationMermaid = async function() {
                     if (mermaidInstance) return mermaidInstance;
-                    var mermaidModule = await import('https://cdn.jsdelivr.net/npm/mermaid@12/dist/mermaid.esm.min.mjs');
+                    var mermaidModule = await import('https://cdn.jsdelivr.net/npm/mermaid@13/dist/mermaid.esm.min.mjs');
                     mermaidInstance = mermaidModule.default || mermaidModule;
                     var isDarkTheme = typeof isDarkContext === 'function' ? isDarkContext(APP_STATE.theme) : (APP_STATE.uiTheme === 'dark' || ['tokyo-night', 'x-ai', 'terminal', 'kanagawa', 'catppuccin-macchiato'].includes(APP_STATE.theme));
                     mermaidInstance.initialize({

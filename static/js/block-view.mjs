@@ -54,7 +54,7 @@ async function renderMermaid() {
                 })
                 return
             }
-            const mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@12/dist/mermaid.esm.min.mjs')).default
+            const mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@13/dist/mermaid.esm.min.mjs')).default
             mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' })
             for (let i = 0; i < unrendered.length; i++) {
                 const node = unrendered[i]

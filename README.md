@@ -34,6 +34,14 @@ The same import choices can create Markdown notes or convert content into editab
 
 Install or update the official **David888 Wiki** agent skill (covering Markdown, Block, JSON Canvas 1.0, Excalidraw whiteboards, Share Vault modes, and `/mcp`) across Claude Code, Codex, Antigravity, Gemini, Cursor, and OpenCode.
 
+## 888 Productivity Suite Integration (888 套件跨站聯動)
+
+`888wiki` ships with `static/js/suite-bridge.mjs` and [`docs/888-SUITE-HUB-SKILL.md`](docs/888-SUITE-HUB-SKILL.md) to connect your `david888.com` tools with zero credential exposure:
+
+- **Knowledge Funnel (`888keep` → `888wiki`)**: Promote quick notes or checklists from `888keep` into `888wiki` drafts via client-side `#888handoff=` URL fragments (immediately scrubbed via `history.replaceState`).
+- **Ops Runbooks (`888CloudSSH` ↔ `888wiki`)**: Send shell code blocks from `888wiki` previews directly to `888CloudSSH` command snippets (`#888snippet=`), or publish terminal selections/ops reports back to `888wiki`.
+- **Inline Utilities (`888tools` ↔ `888wiki`)**: Launch the built-in **888tools Side Drawer** from the `⊞ 888` App Switcher to transform selected text and insert results back into the editor over strict-origin `postMessage`.
+
 > **Tip:** Since wiki syntax and MCP tools evolve frequently, run the `update` command before starting an AI workflow so your agent always holds the newest capabilities:
 
 ```bash

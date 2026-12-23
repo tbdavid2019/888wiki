@@ -1,5 +1,17 @@
 # Changelog
 
+## [2026-12-23]
+
+- **上游元件全面升級（含 Major 大版本）**：
+  - **核心編輯器與視覺畫布**：升級 `@blocknote/core` / `@blocknote/react` / `@blocknote/mantine` (`0.57.0` → `0.59.0`)、`@mantine/core` / `@mantine/hooks` (`9.8.1` → `9.9.1`)、`@tiptap/*` overrides (`3.34.0` → `3.35.3`)、`@xyflow/react` (`13.0.1` → `13.1.0`)，並以 `--legacy-peer-deps` 重新編譯所有 React 島嶼 bundle 與同步版本防護測試。
+  - **Major 大版本升級**：升級 `@tsndr/cloudflare-worker-jwt` (`3.2.3` → `4.0.0`)、`html-to-image` (`1.11.13` → `2.3.2`)、`cross-spawn` (`7.1.2` → `8.0.0`)，以及 CDN `mermaid` (`v12` → `v13`)。
+  - **安全與文件/工具元件**：升級本地 vendored `static/js/purify.min.js` (`3.4.18` → `3.5.2`) 與 `static/js/marked.min.js` (`18.2.1` → `18.4.4`)；升級 `takumi-pdf` (`0.22.2`)、`@takumi-rs/helpers` (`2.23.2`)、`@firecrawl/anydoc-wasm` (`0.2.5`)、`lucide-react` (`1.95.0`)、`zustand` (`5.1.1`)、`wrangler` (`4.177.0`)、`jsdom` (`31.3.0`)、`undici` (`8.14.1`)、`sharp` (`0.35.6`)、`source-map-js` (`1.3.0`)；CDN 同步更新 `dompurify@3.5.2`、`abcjs@6.7.3`、`underscore.js@1.13.9` 並鎖定 `@hpcc-js/wasm@2.38.2`。
+- **888 個人生產力套件跨站聯動（`static/js/suite-bridge.mjs`、`docs/888-SUITE-HUB-SKILL.md`）**：
+  - 新增 `#888handoff=<base64url>` 跨站草稿接收器（即時清除 URL fragment 避免殘留），支援從 `888keep` 晉升筆記與從 `888CloudSSH` 發布維運紀錄至 `888wiki`。
+  - 新增 **888tools 側邊工具抽屜**（透過嚴格同源驗證之 `postMessage` 雙向傳遞編輯器選取文字並一鍵回填結果）。
+  - 預覽區 Shell 程式碼區塊自動附加「**SSH 片段**」按鈕，一鍵傳送 `#888snippet=` 至 `888CloudSSH` 命令片段庫。
+  - 新增跨站一致的 **⊞ 888 套件九宮格切換器（App Switcher）** 與跨套件 AI 協作指引 `docs/888-SUITE-HUB-SKILL.md`。
+
 ## [2026-12-20]
 
 - **安全性、資料一致性、主題與無障礙全面加固（Impeccable + EGM 審查收斂）**：
