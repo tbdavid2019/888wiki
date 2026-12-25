@@ -66,6 +66,97 @@ export const SUITE_APPS = Object.freeze([
     },
 ])
 
+export const SUITE_SERVICES = Object.freeze([
+    {
+        id: '2md',
+        name: '2MD',
+        url: 'https://2md.david888.com',
+        descZh: '網頁 / OCR 轉 Markdown',
+        descEn: 'Web & OCR to Markdown',
+        badge: '2M',
+    },
+    {
+        id: 'news',
+        name: '888news',
+        url: 'https://news2.david888.com',
+        descZh: '全球 AI 情報雷達',
+        descEn: 'Global AI News Radar',
+        badge: 'AI',
+    },
+    {
+        id: 'stockbot',
+        name: 'StockBot',
+        url: 'https://bot.david888.com',
+        descZh: '台美股對話分析系統',
+        descEn: 'Equity Valuation Chat',
+        badge: 'ST',
+    },
+    {
+        id: 'stockquant',
+        name: 'StockQuant',
+        url: 'https://stockdata.david888.com',
+        descZh: '時間序列與籌碼量化',
+        descEn: 'Quant & Chip Analytics',
+        badge: 'SQ',
+    },
+    {
+        id: 'storepulse',
+        name: 'Store Pulse',
+        url: 'https://storepulse.david888.com',
+        descZh: '多店面評論管理平台',
+        descEn: 'Multi-Store Review Ops',
+        badge: 'SP',
+    },
+    {
+        id: 'font',
+        name: 'Font Workbench',
+        url: 'https://font.david888.com',
+        descZh: '繁簡字體加工與預覽',
+        descEn: 'Font Studio & OpenAPI',
+        badge: 'FN',
+    },
+    {
+        id: 'webtalk',
+        name: 'WebTalk 333',
+        url: 'https://webtalk.david888.com',
+        descZh: '免後端網頁聊天與摘要',
+        descEn: 'Zero-Backend Web Chat',
+        badge: 'WT',
+    },
+    {
+        id: 'a2a',
+        name: '888a2a-lite',
+        url: 'https://a2a.david888.com',
+        descZh: '公用 A2A Agent Hub',
+        descEn: 'Public A2A Relay Hub',
+        badge: 'A2',
+    },
+    {
+        id: 'podcast',
+        name: 'Daily Podcast',
+        url: 'https://podcast.david888.com',
+        descZh: '每日 AI 商業報告節目',
+        descEn: 'Daily AI Business Brief',
+        badge: 'PC',
+    },
+    {
+        id: 'qimen',
+        name: '奇門遁甲',
+        url: 'https://qi.david888.com',
+        descZh: '奇門 · 八字 · 塔羅工具站',
+        descEn: 'Qimen, Bazi & Tarot',
+        badge: 'QI',
+    },
+    {
+        id: 'ip',
+        name: '888ip',
+        url: 'https://ip.david888.com',
+        descZh: 'IP 與網路診斷工具',
+        descEn: 'IP & Network Utility',
+        badge: 'IP',
+    },
+])
+
 export const TOOLS_QUICK_LIST = Object.freeze([
     { slug: 'json-prettify', labelZh: 'JSON 格式化', labelEn: 'JSON Format' },
     { slug: 'jwt-parser', labelZh: 'JWT 解析', labelEn: 'JWT Parser' },
@@ -574,7 +665,9 @@ function mountSuiteSwitcher() {
         position: 'absolute',
         top: 'calc(100% + 8px)',
         right: '0',
-        width: '256px',
+        width: '264px',
+        maxHeight: 'min(65vh, 460px)',
+        overflowY: 'auto',
         padding: '8px',
         borderRadius: '14px',
         border: '1px solid var(--border-color, rgba(148,163,184,0.3))',
@@ -608,54 +701,77 @@ function mountSuiteSwitcher() {
     })
     menu.appendChild(toolsBtn)
 
-    SUITE_APPS.forEach(app => {
-        const link = document.createElement('a')
-        link.href = app.url
-        link.target = app.id === 'wiki' ? '_self' : '_blank'
-        link.rel = 'noopener noreferrer'
-        link.setAttribute('role', 'menuitem')
-        Object.assign(link.style, {
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            padding: '7px 9px',
-            borderRadius: '9px',
-            textDecoration: 'none',
-            color: 'inherit',
-            fontSize: '13px',
-            opacity: app.id === 'wiki' ? '0.68' : '1',
-        })
-
-        const badge = document.createElement('span')
-        badge.textContent = app.badge
-        Object.assign(badge.style, {
-            width: '24px',
-            height: '24px',
-            borderRadius: '7px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '11px',
+    const appendSectionLabel = (text, hasDivider = false) => {
+        const heading = document.createElement('div')
+        heading.textContent = text
+        Object.assign(heading.style, {
+            padding: hasDivider ? '8px 8px 4px' : '4px 8px 6px',
+            marginTop: hasDivider ? '6px' : '0',
+            borderTop: hasDivider ? '1px solid var(--border-color, rgba(148,163,184,0.22))' : 'none',
+            fontSize: '10px',
             fontWeight: '700',
-            background: 'rgba(148,163,184,0.2)',
-            flexShrink: '0',
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase',
+            opacity: '0.7',
         })
+        menu.appendChild(heading)
+    }
 
-        const meta = document.createElement('span')
-        meta.style.display = 'flex'
-        meta.style.flexDirection = 'column'
-        const nameEl = document.createElement('span')
-        nameEl.textContent = app.name
-        nameEl.style.fontWeight = '600'
-        const descEl = document.createElement('span')
-        descEl.textContent = zh ? app.descZh : app.descEn
-        descEl.style.fontSize = '11px'
-        descEl.style.opacity = '0.72'
-        meta.append(nameEl, descEl)
+    const appendSuiteLinks = items => {
+        items.forEach(app => {
+            const link = document.createElement('a')
+            link.href = app.url
+            link.target = app.id === 'wiki' ? '_self' : '_blank'
+            link.rel = 'noopener noreferrer'
+            link.setAttribute('role', 'menuitem')
+            Object.assign(link.style, {
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                padding: '7px 9px',
+                borderRadius: '9px',
+                textDecoration: 'none',
+                color: 'inherit',
+                fontSize: '13px',
+                opacity: app.id === 'wiki' ? '0.68' : '1',
+            })
 
-        link.append(badge, meta)
-        menu.appendChild(link)
-    })
+            const badge = document.createElement('span')
+            badge.textContent = app.badge
+            Object.assign(badge.style, {
+                width: '24px',
+                height: '24px',
+                borderRadius: '7px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '10px',
+                fontWeight: '700',
+                background: 'rgba(148,163,184,0.2)',
+                flexShrink: '0',
+            })
+
+            const meta = document.createElement('span')
+            meta.style.display = 'flex'
+            meta.style.flexDirection = 'column'
+            const nameEl = document.createElement('span')
+            nameEl.textContent = app.name
+            nameEl.style.fontWeight = '600'
+            const descEl = document.createElement('span')
+            descEl.textContent = zh ? app.descZh : app.descEn
+            descEl.style.fontSize = '11px'
+            descEl.style.opacity = '0.72'
+            meta.append(nameEl, descEl)
+
+            link.append(badge, meta)
+            menu.appendChild(link)
+        })
+    }
+
+    appendSectionLabel(zh ? '888 生產力套件' : '888 Productivity Suite', false)
+    appendSuiteLinks(SUITE_APPS)
+    appendSectionLabel(zh ? '其他線上服務' : 'Live Services & Tools', true)
+    appendSuiteLinks(SUITE_SERVICES)
 
     menu.style.position = 'fixed'
     menu.style.zIndex = '10000'
@@ -676,6 +792,13 @@ function mountSuiteSwitcher() {
 
     document.addEventListener('click', event => {
         if (!root.contains(event.target) && !menu.contains(event.target)) {
+            menu.style.display = 'none'
+            trigger.setAttribute('aria-expanded', 'false')
+        }
+    })
+
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
             menu.style.display = 'none'
             trigger.setAttribute('aria-expanded', 'false')
         }
