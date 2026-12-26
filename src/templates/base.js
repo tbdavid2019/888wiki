@@ -1816,6 +1816,26 @@ ${getShareFontBodyCss()}
         return (APP_STATE.i18n && APP_STATE.i18n[key]) || key
     }
 
+    const attachImeGuard = el => {
+        if (!el) return () => false
+        let composing = false
+        let lastCompositionEndAt = 0
+        el.addEventListener('compositionstart', () => { composing = true })
+        el.addEventListener('compositionend', () => {
+            composing = false
+            lastCompositionEndAt = Date.now()
+        })
+        el.addEventListener('blur', () => { composing = false })
+        return event => Boolean(
+            event && (
+                event.isComposing ||
+                composing ||
+                event.keyCode === 229 ||
+                (Date.now() - lastCompositionEndAt < 80)
+            )
+        )
+    }
+
     const modalFocusState = new WeakMap()
     const getModalFocusableElements = modal => [...modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
         .filter(element => !element.hidden && !element.closest('[hidden]'))
@@ -2275,7 +2295,9 @@ ${getShareFontBodyCss()}
             event.preventDefault()
             onConfirm()
         }
+        const isPromptComposing = attachImeGuard(input)
         const onKeyDown = event => {
+            if (isPromptComposing(event)) return
             if (event.key === 'Enter') {
                 event.preventDefault()
                 onConfirm()
@@ -3837,7 +3859,9 @@ ${getShareFontBodyCss()}
             if (replaceBtn) replaceBtn.addEventListener('click', replaceCurrent);
             if (replaceAllBtn) replaceAllBtn.addEventListener('click', replaceAll);
 
+            const isFindSearchComposing = attachImeGuard(searchInput);
             searchInput.addEventListener('keydown', (e) => {
+                if (isFindSearchComposing(e)) return;
                 if (e.key === 'Enter') {
                     e.preventDefault();
                     if (e.shiftKey) gotoPrev();
@@ -3848,7 +3872,9 @@ ${getShareFontBodyCss()}
                 }
             });
 
+            const isFindReplaceComposing = replaceInput ? attachImeGuard(replaceInput) : () => false;
             if (replaceInput) replaceInput.addEventListener('keydown', (e) => {
+                if (isFindReplaceComposing(e)) return;
                 if (e.key === 'Enter') {
                     e.preventDefault();
                     if (e.altKey) replaceAll();
@@ -3937,8 +3963,10 @@ ${getShareFontBodyCss()}
                 }
             });
 
+            const isAlertPopupComposing = attachImeGuard(textarea);
             textarea.addEventListener('keydown', (e) => {
                 if (popup.classList.contains('hide')) return;
+                if (isAlertPopupComposing(e)) return;
 
                 if (e.key === 'ArrowDown') {
                     e.preventDefault();
@@ -7806,8 +7834,10 @@ ${getShareFontBodyCss()}
             $cpTrigger.addEventListener('click', () => openCommandPalette());
         }
         if ($cpSearch) {
+            const isCpSearchComposing = attachImeGuard($cpSearch);
             $cpSearch.addEventListener('input', () => filterCommandPalette($cpSearch.value));
             $cpSearch.addEventListener('keydown', (e) => {
+                if (isCpSearchComposing(e)) return;
                 if (e.key === 'ArrowDown') {
                     e.preventDefault();
                     updateCpSelection(cpSelectedIndex + 1);
