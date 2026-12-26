@@ -1,4 +1,5 @@
 import { loginWithPasskey } from './account-auth.mjs'
+import { attachImeFormGuard } from './ime-guard.mjs'
 
 const MAX_QUOTE_LENGTH = 1000
 const CONTEXT_LENGTH = 160
@@ -1719,6 +1720,7 @@ export function initShareAnnotations(options = {}) {
     const askForm = aiPopover.querySelector('.selection-ai-ask-form')
     const askInput = aiPopover.querySelector('.selection-ai-ask-input')
     if (askForm && askInput) {
+        attachImeFormGuard(askForm, askInput)
         askForm.addEventListener('submit', event => {
             event.preventDefault()
             const question = askInput.value.trim()

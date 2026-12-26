@@ -7,6 +7,7 @@ import {
     isModalBlockingShortcut,
     renderSafeMarkdownPreview,
 } from './ai-dock-shared.mjs'
+import { attachImeFormGuard } from './ime-guard.mjs'
 
 export function initMarkdownAiDock() {
     const dock = document.getElementById('md-ai-dock')
@@ -484,6 +485,7 @@ export function initMarkdownAiDock() {
         if (!state.instruction.trim() || state.pending) return
         runAi({ mode: state.scopeMode === 'insert' ? 'generate' : 'edit', promptText: state.instruction })
     })
+    attachImeFormGuard(form, input)
     form.append(scopeBtn, optBtn, input, minBtn, sendBtn)
 
     dock.replaceChildren(triggerBtn, card, translateBar, optionsBar, chipsRow, form)

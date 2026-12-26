@@ -10,6 +10,7 @@ import {
     renderSafeMarkdownPreview,
     sanitizeAiGeneratedBlocks,
 } from './ai-dock-shared.mjs'
+import { createImeGuard } from './ime-guard.mjs'
 
 const inlineText = content => {
     if (typeof content === 'string') return content
@@ -49,6 +50,7 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
     const [proposalTargetIds, setProposalTargetIds] = useState([])
 
     const inputRef = useRef(null)
+    const imeRef = useRef(null)
     const moreWrapRef = useRef(null)
     const moreBtnRef = useRef(null)
     const activeRequestRef = useRef(0)
@@ -266,6 +268,7 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
 
     const handleSubmit = event => {
         event.preventDefault()
+        if (imeRef.current?.shouldIgnoreSubmit()) return
         if (!instruction.trim() || pending) return
         const effectiveMode = scopeMode === 'insert' ? 'generate' : 'edit'
         runAiRequest({ mode: effectiveMode, promptText: instruction })
@@ -674,11 +677,24 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
                     className="david-blocknote-ai-input"
                     value={instruction}
                     onChange={e => setInstruction(e.target.value)}
+                    onCompositionStart={() => {
+                        if (!imeRef.current) imeRef.current = createImeGuard()
+                        imeRef.current.onCompositionStart()
+                    }}
+                    onCompositionEnd={() => {
+                        imeRef.current?.onCompositionEnd()
+                    }}
+                    onBlur={() => {
+                        imeRef.current?.onBlur()
+                    }}
                     onKeyDown={e => {
                         if (e.key === 'Escape') {
                             e.preventDefault()
                             setUserToggled(false)
+                            return
                         }
+                        if (!imeRef.current) imeRef.current = createImeGuard()
+                        imeRef.current.handleInputKeyDown(e)
                     }}
                     placeholder={isZh ? '建立以下主題的大綱：…（或請 AI 改寫目前區塊）' : 'Create an outline for: … (or ask AI to edit blocks)'}
                     aria-label={isZh ? 'AI 協作指令' : 'AI collaboration prompt'}

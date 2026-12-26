@@ -8,6 +8,7 @@ import { BlockNoteView } from '@blocknote/mantine'
 import '@blocknote/mantine/style.css'
 import { blockNoteToTiptapDocument, tiptapToBlockNoteDocument } from '../../src/blocknote_document.mjs'
 import { BlockNoteAiCollaborator } from './blocknote-ai.jsx'
+import { attachImeFormGuard } from './ime-guard.mjs'
 
 const root = document.querySelector('#block-editor')
 const source = document.querySelector('#contents')
@@ -444,6 +445,7 @@ function EmbedDialog({ state, editor, onClose, isZh = true }) {
 
     useEffect(() => {
         const card = cardRef.current
+        attachImeFormGuard(card)
         const previousFocus = document.activeElement
         const focusable = () => [...card?.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled])') || []]
         const first = focusable()[0]

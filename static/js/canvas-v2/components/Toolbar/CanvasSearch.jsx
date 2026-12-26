@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { useReactFlow } from '@xyflow/react'
 import { selectNodes } from '../../store/selectors.mjs'
+import { createImeGuard } from '../../../ime-guard.mjs'
 
 function getSearchText(node) {
     const data = node.data || {}
@@ -19,6 +20,7 @@ export function CanvasSearch({ store }) {
     const [isOpen, setIsOpen] = useState(false)
     const [query, setQuery] = useState('')
     const inputRef = useRef(null)
+    const imeRef = useRef(null)
     const reactFlow = useReactFlow()
     const isZh = document.documentElement.getAttribute('lang')?.startsWith('zh')
 
@@ -76,8 +78,20 @@ export function CanvasSearch({ store }) {
                             ref={inputRef}
                             value={query}
                             onChange={event => setQuery(event.target.value)}
+                            onCompositionStart={() => {
+                                if (!imeRef.current) imeRef.current = createImeGuard()
+                                imeRef.current.onCompositionStart()
+                            }}
+                            onCompositionEnd={() => {
+                                imeRef.current?.onCompositionEnd()
+                            }}
+                            onBlur={() => {
+                                imeRef.current?.onBlur()
+                            }}
                             onKeyDown={event => {
-                                if (event.key === 'Escape') close()
+                                if (event.key === 'Escape') { close(); return }
+                                if (!imeRef.current) imeRef.current = createImeGuard()
+                                if (imeRef.current.isComposing(event)) return
                                 if (event.key === 'Enter' && results[0]) focusNode(results[0])
                             }}
                             placeholder={isZh ? '搜尋卡片文字、Wiki 路徑…' : 'Search card text or Wiki paths…'}

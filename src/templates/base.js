@@ -2291,11 +2291,12 @@ ${getShareFontBodyCss()}
         }
 
         const onCancel = () => cleanup(null)
+        const isPromptComposing = attachImeGuard(input)
         const onSubmit = event => {
             event.preventDefault()
+            if (isPromptComposing()) return
             onConfirm()
         }
-        const isPromptComposing = attachImeGuard(input)
         const onKeyDown = event => {
             if (isPromptComposing(event)) return
             if (event.key === 'Enter') {
@@ -4260,8 +4261,10 @@ ${getShareFontBodyCss()}
         if ($urlImportCancelBtn) $urlImportCancelBtn.addEventListener('click', closeUrlImportModal)
 
         if ($urlImportForm && $urlImportInput && $urlImportStatus && $urlImportSubmitBtn) {
+            const isUrlImportComposing = attachImeGuard($urlImportInput)
             $urlImportForm.addEventListener('submit', async (e) => {
                 e.preventDefault()
+                if (isUrlImportComposing(e)) return
                 const targetUrl = $urlImportInput.value ? $urlImportInput.value.trim() : ''
                 if (!targetUrl) return
 

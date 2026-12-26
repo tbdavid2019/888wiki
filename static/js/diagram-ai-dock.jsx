@@ -6,6 +6,7 @@ import {
     getShortcutBadgeLabel,
     isModalBlockingShortcut,
 } from './ai-dock-shared.mjs'
+import { createImeGuard } from './ime-guard.mjs'
 export function DiagramAiDock({
     dockClassName = '',
     isEdit = true,
@@ -40,6 +41,7 @@ export function DiagramAiDock({
     })
 
     const inputRef = useRef(null)
+    const imeRef = useRef(null)
     const requestSeqRef = useRef(0)
 
     useEffect(() => {
@@ -325,6 +327,7 @@ export function DiagramAiDock({
                 className="david-blocknote-ai-pill"
                 onSubmit={e => {
                     e.preventDefault()
+                    if (imeRef.current?.shouldIgnoreSubmit()) return
                     if (!instruction.trim() || pending) return
                     runAi({ mode: isEmpty || scopeMode === 'insert' ? 'generate' : 'edit', promptText: instruction })
                 }}
@@ -345,11 +348,24 @@ export function DiagramAiDock({
                     className="david-blocknote-ai-input"
                     value={instruction}
                     onChange={e => setInstruction(e.target.value)}
+                    onCompositionStart={() => {
+                        if (!imeRef.current) imeRef.current = createImeGuard()
+                        imeRef.current.onCompositionStart()
+                    }}
+                    onCompositionEnd={() => {
+                        imeRef.current?.onCompositionEnd()
+                    }}
+                    onBlur={() => {
+                        imeRef.current?.onBlur()
+                    }}
                     onKeyDown={e => {
                         if (e.key === 'Escape') {
                             e.preventDefault()
                             setUserToggled(false)
+                            return
                         }
+                        if (!imeRef.current) imeRef.current = createImeGuard()
+                        imeRef.current.handleInputKeyDown(e)
                     }}
                     placeholder={isZh ? placeholderZh : placeholderEn}
                     aria-label={isZh ? 'AI 協作指令' : 'AI collaboration prompt'}
