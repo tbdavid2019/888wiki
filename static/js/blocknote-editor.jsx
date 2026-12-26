@@ -8,7 +8,7 @@ import { BlockNoteView } from '@blocknote/mantine'
 import '@blocknote/mantine/style.css'
 import { blockNoteToTiptapDocument, tiptapToBlockNoteDocument } from '../../src/blocknote_document.mjs'
 import { BlockNoteAiCollaborator } from './blocknote-ai.jsx'
-import { attachImeFormGuard } from './ime-guard.mjs'
+import { guardFormImeEnter, isImeComposing } from './ime-guard.mjs'
 
 const root = document.querySelector('#block-editor')
 const source = document.querySelector('#contents')
@@ -445,12 +445,12 @@ function EmbedDialog({ state, editor, onClose, isZh = true }) {
 
     useEffect(() => {
         const card = cardRef.current
-        attachImeFormGuard(card)
         const previousFocus = document.activeElement
         const focusable = () => [...card?.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled])') || []]
         const first = focusable()[0]
         first?.focus()
         const onKeyDown = event => {
+            if (isImeComposing(event)) return
             if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
             if (event.key !== 'Tab') return
             const items = focusable()
@@ -458,8 +458,10 @@ function EmbedDialog({ state, editor, onClose, isZh = true }) {
             if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items.at(-1).focus() }
             else if (!event.shiftKey && document.activeElement === items.at(-1)) { event.preventDefault(); items[0].focus() }
         }
+        const unguardForm = guardFormImeEnter(card)
         card?.addEventListener('keydown', onKeyDown)
         return () => {
+            unguardForm()
             card?.removeEventListener('keydown', onKeyDown)
             if (previousFocus?.isConnected) previousFocus.focus()
         }

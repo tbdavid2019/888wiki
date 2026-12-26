@@ -6,7 +6,7 @@ import {
     getShortcutBadgeLabel,
     isModalBlockingShortcut,
 } from './ai-dock-shared.mjs'
-import { createImeGuard } from './ime-guard.mjs'
+import { guardFormImeEnter, isImeComposing } from './ime-guard.mjs'
 export function DiagramAiDock({
     dockClassName = '',
     isEdit = true,
@@ -41,7 +41,7 @@ export function DiagramAiDock({
     })
 
     const inputRef = useRef(null)
-    const imeRef = useRef(null)
+    const formRef = useRef(null)
     const requestSeqRef = useRef(0)
 
     useEffect(() => {
@@ -57,7 +57,7 @@ export function DiagramAiDock({
     useEffect(() => {
         if (!isEdit) return
         const onKeyDown = event => {
-            if (event.repeat) return
+            if (event.repeat || isImeComposing(event)) return
             if ((event.metaKey || event.ctrlKey) && event.key?.toLowerCase() === 'j' && !event.shiftKey && !event.altKey) {
                 if (isModalBlockingShortcut()) return
                 event.preventDefault()
@@ -73,6 +73,11 @@ export function DiagramAiDock({
     }, [isEdit, isEmpty])
 
     const isExpanded = userToggled !== null ? userToggled : isEmpty
+
+    useEffect(() => {
+        if (!isEdit || !isExpanded) return undefined
+        return guardFormImeEnter(formRef.current)
+    }, [isEdit, isExpanded])
 
     const resetSession = useCallback(() => {
         requestSeqRef.current += 1
@@ -187,7 +192,23 @@ export function DiagramAiDock({
     }
 
     return (
-        <div className={`david-blocknote-ai-dock is-overlay is-expanded ${dockClassName} nodrag nopan`} onClick={e => e.stopPropagation()} role="region" aria-label="AI Collaborator">
+        <div
+            className={`david-blocknote-ai-dock is-overlay is-expanded ${dockClassName} nodrag nopan`}
+            onClick={e => e.stopPropagation()}
+            onKeyDown={e => {
+                if (isImeComposing(e) || e.key !== 'Escape') return
+                if (showTranslate) {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setShowTranslate(false)
+                    return
+                }
+                e.preventDefault()
+                setUserToggled(false)
+            }}
+            role="region"
+            aria-label="AI Collaborator"
+        >
             {(proposal || questionState || statusText || errorText) && (
                 <div className="david-blocknote-ai-card">
                     <header className="david-blocknote-ai-card-header">
@@ -324,10 +345,10 @@ export function DiagramAiDock({
             </div>
 
             <form
+                ref={formRef}
                 className="david-blocknote-ai-pill"
                 onSubmit={e => {
                     e.preventDefault()
-                    if (imeRef.current?.shouldIgnoreSubmit()) return
                     if (!instruction.trim() || pending) return
                     runAi({ mode: isEmpty || scopeMode === 'insert' ? 'generate' : 'edit', promptText: instruction })
                 }}
@@ -348,24 +369,13 @@ export function DiagramAiDock({
                     className="david-blocknote-ai-input"
                     value={instruction}
                     onChange={e => setInstruction(e.target.value)}
-                    onCompositionStart={() => {
-                        if (!imeRef.current) imeRef.current = createImeGuard()
-                        imeRef.current.onCompositionStart()
-                    }}
-                    onCompositionEnd={() => {
-                        imeRef.current?.onCompositionEnd()
-                    }}
-                    onBlur={() => {
-                        imeRef.current?.onBlur()
-                    }}
                     onKeyDown={e => {
+                        if (isImeComposing(e)) return
                         if (e.key === 'Escape') {
                             e.preventDefault()
+                            e.stopPropagation()
                             setUserToggled(false)
-                            return
                         }
-                        if (!imeRef.current) imeRef.current = createImeGuard()
-                        imeRef.current.handleInputKeyDown(e)
                     }}
                     placeholder={isZh ? placeholderZh : placeholderEn}
                     aria-label={isZh ? 'AI 協作指令' : 'AI collaboration prompt'}

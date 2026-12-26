@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { FlowNode } from './FlowNode.jsx'
 import { NODE_DIMENSIONS } from '../../model/canvasTypes.mjs'
+import { isImeComposing } from '../../../ime-guard.mjs'
 
 export function MarkdownPreview({ text = '' }) {
     const containerRef = useRef(null)
@@ -53,6 +54,7 @@ export function MarkdownNode(props) {
     }
 
     const handleKeyDown = (e) => {
+        if (isImeComposing(e)) return
         if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) {
             e.preventDefault()
             handleBlur()

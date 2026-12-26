@@ -1,4 +1,5 @@
 import { EMBED_PROVIDERS, getProviderEmbed } from './media-preview.mjs?v=20261130embed'
+import { guardFormImeEnter, isImeComposing } from './ime-guard.mjs'
 
 const TOOLBAR_TEXT = {
     'zh-TW': {
@@ -591,6 +592,7 @@ export const initRecordingController = (root = document, { lang = 'zh-TW', toolb
         window.addEventListener('cf-notepad-toggle-record', () => togglePauseRecording())
         window.addEventListener('cf-notepad-cancel-record', () => cancelRecording())
         window.addEventListener('keydown', event => {
+            if (isImeComposing(event)) return
             if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'r') {
                 event.preventDefault()
                 startRecording()
@@ -665,6 +667,12 @@ const initEmbedPopover = (root, textarea, lang) => {
         popover.style.top = rect.bottom + 6 + 'px'
         popover.style.maxHeight = Math.max(80, view.innerHeight - rect.bottom - 14) + 'px'
     })
+    popover.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && isImeComposing(event)) {
+            event.preventDefault()
+            event.stopPropagation()
+        }
+    }, true)
     providers.querySelectorAll('[data-embed-provider]').forEach(option => {
         option.addEventListener('click', () => {
             provider = EMBED_PROVIDERS.find(item => item.kind === option.dataset.embedProvider)
@@ -685,6 +693,7 @@ const initEmbedPopover = (root, textarea, lang) => {
         error.hidden = true
         input.removeAttribute('aria-invalid')
     })
+    guardFormImeEnter(form)
     form.addEventListener('submit', event => {
         event.preventDefault()
         if (textarea.value !== source.text) {
@@ -1065,6 +1074,7 @@ export const initMarkdownToolbar = (root = document) => {
     })
 
     textarea.addEventListener('keydown', event => {
+        if (isImeComposing(event)) return
         if (!(event.metaKey || event.ctrlKey) || event.altKey) return
         const key = event.key.toLowerCase()
         if (key === 'z') {

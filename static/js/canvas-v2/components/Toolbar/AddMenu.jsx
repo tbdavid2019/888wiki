@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from 'react'
 import { AMELIORATE_NODE_TYPES } from '../../model/canvasTypes.mjs'
 import { NodeLucideIcon } from '../Node/nodeIcons.jsx'
+import { isImeComposing } from '../../../ime-guard.mjs'
 
 export function AddMenu({ isOpen = false, onClose, onAddNode, onAddAsset }) {
     const menuRef = useRef(null)
@@ -10,6 +11,7 @@ export function AddMenu({ isOpen = false, onClose, onAddNode, onAddAsset }) {
         if (!isOpen) return
 
         const handleKeyDown = (e) => {
+            if (isImeComposing(e)) return
             if (e.key === 'Escape') {
                 e.preventDefault()
                 onClose?.()

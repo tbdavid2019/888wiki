@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { useReactFlow } from '@xyflow/react'
 import { selectNodes } from '../../store/selectors.mjs'
-import { createImeGuard } from '../../../ime-guard.mjs'
+import { isImeComposing } from '../../../ime-guard.mjs'
 
 function getSearchText(node) {
     const data = node.data || {}
@@ -19,13 +19,15 @@ export function CanvasSearch({ store }) {
     const nodes = store(selectNodes)
     const [isOpen, setIsOpen] = useState(false)
     const [query, setQuery] = useState('')
+    const [committedQuery, setCommittedQuery] = useState('')
+    const isComposingRef = useRef(false)
     const inputRef = useRef(null)
-    const imeRef = useRef(null)
     const reactFlow = useReactFlow()
     const isZh = document.documentElement.getAttribute('lang')?.startsWith('zh')
 
     useEffect(() => {
         const handleKeyDown = (event) => {
+            if (isImeComposing(event)) return
             if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'f') return
             event.preventDefault()
             setIsOpen(true)
@@ -39,14 +41,16 @@ export function CanvasSearch({ store }) {
     }, [isOpen])
 
     const results = useMemo(() => {
-        const normalized = query.trim().toLowerCase()
+        const normalized = committedQuery.trim().toLowerCase()
         if (!normalized) return nodes.slice(0, 12)
         return nodes.filter(node => getSearchText(node).includes(normalized)).slice(0, 20)
-    }, [nodes, query])
+    }, [nodes, committedQuery])
 
     const close = () => {
+        isComposingRef.current = false
         setIsOpen(false)
         setQuery('')
+        setCommittedQuery('')
     }
 
     const focusNode = (node) => {
@@ -77,21 +81,25 @@ export function CanvasSearch({ store }) {
                         <input
                             ref={inputRef}
                             value={query}
-                            onChange={event => setQuery(event.target.value)}
                             onCompositionStart={() => {
-                                if (!imeRef.current) imeRef.current = createImeGuard()
-                                imeRef.current.onCompositionStart()
+                                isComposingRef.current = true
                             }}
-                            onCompositionEnd={() => {
-                                imeRef.current?.onCompositionEnd()
+                            onCompositionEnd={event => {
+                                isComposingRef.current = false
+                                const val = event.currentTarget.value
+                                setQuery(val)
+                                setCommittedQuery(val)
                             }}
-                            onBlur={() => {
-                                imeRef.current?.onBlur()
+                            onChange={event => {
+                                const val = event.target.value
+                                setQuery(val)
+                                if (!isComposingRef.current && !event.nativeEvent?.isComposing) {
+                                    setCommittedQuery(val)
+                                }
                             }}
                             onKeyDown={event => {
-                                if (event.key === 'Escape') { close(); return }
-                                if (!imeRef.current) imeRef.current = createImeGuard()
-                                if (imeRef.current.isComposing(event)) return
+                                if (isImeComposing(event)) return
+                                if (event.key === 'Escape') close()
                                 if (event.key === 'Enter' && results[0]) focusNode(results[0])
                             }}
                             placeholder={isZh ? '搜尋卡片文字、Wiki 路徑…' : 'Search card text or Wiki paths…'}

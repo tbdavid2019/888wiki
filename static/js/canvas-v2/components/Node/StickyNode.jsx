@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { FlowNode } from './FlowNode.jsx'
 import { MarkdownPreview } from './MarkdownNode.jsx'
 import { NODE_DIMENSIONS } from '../../model/canvasTypes.mjs'
+import { isImeComposing } from '../../../ime-guard.mjs'
 
 export function StickyNode(props) {
     const { id, data = {}, selected = false } = props
@@ -26,6 +27,7 @@ export function StickyNode(props) {
     }
 
     const handleKeyDown = (e) => {
+        if (isImeComposing(e)) return
         if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) {
             e.preventDefault()
             handleBlur()

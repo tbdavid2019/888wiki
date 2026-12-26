@@ -1,3 +1,5 @@
+import { guardFormImeEnter, isImeComposing } from './ime-guard.mjs'
+
 export const EDITOR_PREFERENCE_STORAGE_KEY = 'cf-notepad:editor-preference'
 export const EDITOR_SESSION_PREFERENCE_KEY = 'cf-notepad:editor-session-preference'
 export const DEFAULT_EDITOR_FORMAT = 'markdown'
@@ -168,6 +170,7 @@ export function initializeEditorPreference(documentRef = document, windowRef = w
         modal.style.display = 'block'
         modal.setAttribute('aria-hidden', 'false')
         keyHandler = event => {
+            if (isImeComposing(event)) return
             if (event.key === 'Escape' && !autoOpen) {
                 event.preventDefault()
                 close()
@@ -219,6 +222,7 @@ export function initializeEditorPreference(documentRef = document, windowRef = w
         open({ opener: button })
     }))
     closeButtons.forEach(button => button.addEventListener('click', () => close()))
+    guardFormImeEnter(form)
     form?.addEventListener('submit', event => {
         event.preventDefault()
         const preference = saveEditorPreference(selectedFormat(), {

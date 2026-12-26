@@ -1,3 +1,5 @@
+import { isImeComposing } from './ime-guard.mjs'
+
 export const getReadingProgress = ({ scrollTop = 0, scrollHeight = 0, clientHeight = 0 } = {}) => {
     const maxScroll = Math.max(0, Number(scrollHeight) - Number(clientHeight))
     const currentScroll = Math.max(0, Math.min(Number(scrollTop) || 0, maxScroll))
@@ -318,6 +320,7 @@ export const initReadingProgress = (root = document) => {
         })
 
         doc.addEventListener('keydown', e => {
+            if (isImeComposing(e)) return
             if (e.key === 'Escape' && widget.classList.contains('is-drawer-open')) {
                 widget.classList.remove('is-pinned')
                 updatePinState()

@@ -7,6 +7,7 @@ import { fitView } from './components/Diagram/viewportHelpers.mjs'
 import { selectIsEdit } from './store/selectors.mjs'
 import { CanvasTitleEditor } from './components/Toolbar/CanvasTitleEditor.jsx'
 import { CanvasAiCollaborator } from './components/Toolbar/CanvasAiCollaborator.jsx'
+import { isImeComposing } from '../ime-guard.mjs'
 
 export function CanvasEditorView({ store }) {
     const isEdit = store(selectIsEdit)
@@ -16,6 +17,7 @@ export function CanvasEditorView({ store }) {
 
     // Keyboard shortcuts
     const handleKeyDown = useCallback((e) => {
+        if (isImeComposing(e)) return
         const isCmdOrCtrl = e.metaKey || e.ctrlKey
         const targetTag = e.target?.tagName?.toLowerCase()
         const isInput = targetTag === 'input' || targetTag === 'textarea'

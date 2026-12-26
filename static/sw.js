@@ -18,6 +18,7 @@ const PRECACHE_URLS = [
     '/js/markdown-toolbar.mjs',
     '/js/markdown-extensions.mjs',
     '/js/media-preview.mjs',
+    '/js/ime-guard.mjs',
 ]
 
 async function limitCacheSize(cacheName, maxItems = MAX_IMAGE_CACHE_ITEMS) {

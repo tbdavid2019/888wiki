@@ -91,6 +91,8 @@ Choose **Embed content** beside **Upload attachment** on the right of the toolba
 
 Open **Find and Replace** with the toolbar magnifier. Press Enter for the next match, Shift+Enter for the previous match, or use the arrow buttons. The double-arrow button opens the replace fields.
 
+- **Full IME (CJK input method) composition protection:** Across search boxes, inline forms, modals, AI collaborator docks, Command Palette, My Space filters, offline workspace, admin console, and Canvas v2 nodes/edges, keybindings (`Enter`, `Escape`, arrow keys, and `Cmd/Ctrl` shortcuts) and live filtering automatically guard against `isComposing`, `keyCode === 229`, `compositionstart`/`compositionend`, and Safari's post-`compositionend` `Enter`/`Escape` dispatch window so candidate selection never triggers accidental submits, replacements, jumps, or modal closures.
+
 ## Built for agents and automation
 
 Connect compatible agents and LLM clients through the native `/mcp` endpoint, browser WebMCP tools, the REST API and OpenAPI description, `/llms.txt`, or the published [Agent Skill](https://wiki.david888.com/.well-known/agent-skills/david888-wiki-publisher/SKILL.md) (keep local copies fresh anytime with `npx --yes 888wiki-skill update --global -y`). These interfaces let agents read, create, and publish Markdown, Block, Canvas, and Excalidraw wiki content using documented formats and permissions.

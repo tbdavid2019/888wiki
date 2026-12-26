@@ -7,7 +7,7 @@ import {
     isModalBlockingShortcut,
     renderSafeMarkdownPreview,
 } from './ai-dock-shared.mjs'
-import { attachImeFormGuard } from './ime-guard.mjs'
+import { guardFormImeEnter, isImeComposing } from './ime-guard.mjs'
 
 export function initMarkdownAiDock() {
     const dock = document.getElementById('md-ai-dock')
@@ -480,12 +480,12 @@ export function initMarkdownAiDock() {
     const sendBtn = makeEl('button', 'david-blocknote-ai-send', '↑')
     sendBtn.type = 'submit'
 
+    guardFormImeEnter(form)
     form.addEventListener('submit', e => {
         e.preventDefault()
         if (!state.instruction.trim() || state.pending) return
         runAi({ mode: state.scopeMode === 'insert' ? 'generate' : 'edit', promptText: state.instruction })
     })
-    attachImeFormGuard(form, input)
     form.append(scopeBtn, optBtn, input, minBtn, sendBtn)
 
     dock.replaceChildren(triggerBtn, card, translateBar, optionsBar, chipsRow, form)
@@ -661,7 +661,7 @@ export function initMarkdownAiDock() {
     }
 
     dock.addEventListener('keydown', e => {
-        if (e.key !== 'Escape') return
+        if (isImeComposing(e) || e.key !== 'Escape') return
         if (state.showMore) {
             e.preventDefault()
             e.stopPropagation()
@@ -706,7 +706,7 @@ export function initMarkdownAiDock() {
         }
     })
     window.addEventListener('keydown', e => {
-        if (e.repeat) return
+        if (e.repeat || isImeComposing(e)) return
         if ((e.metaKey || e.ctrlKey) && e.key?.toLowerCase() === 'j' && !e.shiftKey && !e.altKey) {
             if (isModalBlockingShortcut()) return
             e.preventDefault()

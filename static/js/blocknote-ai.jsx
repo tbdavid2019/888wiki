@@ -10,7 +10,7 @@ import {
     renderSafeMarkdownPreview,
     sanitizeAiGeneratedBlocks,
 } from './ai-dock-shared.mjs'
-import { createImeGuard } from './ime-guard.mjs'
+import { guardFormImeEnter, isImeComposing } from './ime-guard.mjs'
 
 const inlineText = content => {
     if (typeof content === 'string') return content
@@ -50,7 +50,7 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
     const [proposalTargetIds, setProposalTargetIds] = useState([])
 
     const inputRef = useRef(null)
-    const imeRef = useRef(null)
+    const formRef = useRef(null)
     const moreWrapRef = useRef(null)
     const moreBtnRef = useRef(null)
     const activeRequestRef = useRef(0)
@@ -62,6 +62,11 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
     scopeModeRef.current = scopeMode
 
     const isExpanded = userToggled !== null ? userToggled : isEmptyDoc
+
+    useEffect(() => {
+        if (!isExpanded) return undefined
+        return guardFormImeEnter(formRef.current)
+    }, [isExpanded])
 
     const syncDocState = useCallback(() => {
         if (!editor) return
@@ -114,7 +119,7 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
             setTimeout(() => inputRef.current?.focus(), 30)
         }
         const handleKeyDown = event => {
-            if (event.repeat) return
+            if (event.repeat || isImeComposing(event)) return
             if ((event.metaKey || event.ctrlKey) && event.key?.toLowerCase() === 'j' && !event.shiftKey && !event.altKey) {
                 if (isModalBlockingShortcut()) return
                 event.preventDefault()
@@ -268,7 +273,6 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
 
     const handleSubmit = event => {
         event.preventDefault()
-        if (imeRef.current?.shouldIgnoreSubmit()) return
         if (!instruction.trim() || pending) return
         const effectiveMode = scopeMode === 'insert' ? 'generate' : 'edit'
         runAiRequest({ mode: effectiveMode, promptText: instruction })
@@ -430,7 +434,7 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
             role="region"
             aria-label={isZh ? 'Block AI 寫作協作' : 'Block AI Collaborator'}
             onKeyDown={e => {
-                if (e.key !== 'Escape') return
+                if (isImeComposing(e) || e.key !== 'Escape') return
                 if (showMoreChips) {
                     e.preventDefault()
                     e.stopPropagation()
@@ -443,7 +447,10 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
                     e.stopPropagation()
                     setShowTranslateBar(false)
                     setShowOptions(false)
+                    return
                 }
+                e.preventDefault()
+                setUserToggled(false)
             }}
         >
             {(proposal || questionState || statusText || errorText) && (
@@ -643,7 +650,7 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
                 </div>
             </div>
 
-            <form className="david-blocknote-ai-pill" onSubmit={handleSubmit}>
+            <form ref={formRef} className="david-blocknote-ai-pill" onSubmit={handleSubmit}>
                 <button
                     type="button"
                     className={`david-blocknote-ai-scope-btn ${isEmptyDoc ? 'is-static' : ''}`}
@@ -677,24 +684,13 @@ export function BlockNoteAiCollaborator({ editor, isZh, save, normalizeImportedB
                     className="david-blocknote-ai-input"
                     value={instruction}
                     onChange={e => setInstruction(e.target.value)}
-                    onCompositionStart={() => {
-                        if (!imeRef.current) imeRef.current = createImeGuard()
-                        imeRef.current.onCompositionStart()
-                    }}
-                    onCompositionEnd={() => {
-                        imeRef.current?.onCompositionEnd()
-                    }}
-                    onBlur={() => {
-                        imeRef.current?.onBlur()
-                    }}
                     onKeyDown={e => {
+                        if (isImeComposing(e)) return
                         if (e.key === 'Escape') {
                             e.preventDefault()
+                            e.stopPropagation()
                             setUserToggled(false)
-                            return
                         }
-                        if (!imeRef.current) imeRef.current = createImeGuard()
-                        imeRef.current.handleInputKeyDown(e)
                     }}
                     placeholder={isZh ? '建立以下主題的大綱：…（或請 AI 改寫目前區塊）' : 'Create an outline for: … (or ask AI to edit blocks)'}
                     aria-label={isZh ? 'AI 協作指令' : 'AI collaboration prompt'}

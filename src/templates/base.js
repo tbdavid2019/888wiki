@@ -1508,6 +1508,119 @@ ${getShareFontBodyCss()}
 <script>
     function makeError(){return new DOMException("The request is not allowed","NotAllowedError")}async function copyClipboardApi(e){if(!navigator.clipboard)throw makeError();return navigator.clipboard.writeText(e)}async function copyExecCommand(e){const o=document.createElement("span");o.textContent=e,o.style.whiteSpace="pre",o.style.webkitUserSelect="auto",o.style.userSelect="all",document.body.appendChild(o);const t=window.getSelection(),n=window.document.createRange();t.removeAllRanges(),n.selectNode(o),t.addRange(n);let r=!1;try{r = window.document.execCommand("copy")}finally{t.removeAllRanges(), window.document.body.removeChild(o)}if(!r)throw makeError()}async function clipboardCopy(e){try{await copyClipboardApi(e)}catch(o){try{await copyExecCommand(e)}catch(e){throw e||o||makeError()}}}async function copyRichClipboard(markdown, html){try{if(navigator.clipboard?.write && window.ClipboardItem){const item=new ClipboardItem({'text/html':new Blob([html||''],{type:'text/html'}),'text/plain':new Blob([markdown||''],{type:'text/plain'})});await navigator.clipboard.write([item]);return}}catch(e){}await clipboardCopy(markdown||'')}
 
+    const createInlineImeGuard = () => {
+        const WINDOW_MS = 100
+        const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'NumLock', 'ScrollLock', 'Process', 'Unidentified'])
+        let composing = false
+        let lastEndAt = 0
+        const guarded = typeof WeakSet === 'function' ? new WeakSet() : null
+        const targets = typeof WeakSet === 'function' ? new WeakSet() : null
+        const guardedForms = typeof WeakSet === 'function' ? new WeakSet() : null
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+            document.addEventListener('compositionstart', (ev) => {
+                composing = true
+                lastEndAt = 0
+                if (targets && ev?.target && typeof ev.target === 'object') targets.add(ev.target)
+            }, true)
+            document.addEventListener('compositionend', (ev) => {
+                composing = false
+                lastEndAt = Date.now()
+                if (targets && ev?.target && typeof ev.target === 'object') targets.delete(ev.target)
+            }, true)
+            document.addEventListener('blur', (ev) => {
+                composing = false
+                if (targets && ev?.target && typeof ev.target === 'object') targets.delete(ev.target)
+            }, true)
+        }
+        const isImeComposing = (event) => {
+            if (!event) return composing
+            const raw = (event && typeof event === 'object' && event.nativeEvent) ? event.nativeEvent : event
+            if (guarded && raw && typeof raw === 'object' && guarded.has(raw)) return true
+            const keyCode = event.keyCode ?? raw?.keyCode
+            const which = event.which ?? raw?.which
+            const key = event.key ?? raw?.key
+            if (
+                event.isComposing === true ||
+                raw?.isComposing === true ||
+                keyCode === 229 ||
+                which === 229 ||
+                key === 'Process' ||
+                composing ||
+                (targets && event.target && typeof event.target === 'object' && targets.has(event.target))
+            ) {
+                if (guarded && raw && typeof raw === 'object') guarded.add(raw)
+                return true
+            }
+            if (lastEndAt > 0) {
+                const elapsed = Date.now() - lastEndAt
+                if (key === 'Enter' || key === 'Escape') {
+                    lastEndAt = 0
+                    if (elapsed >= 0 && elapsed <= WINDOW_MS) {
+                        if (guarded && raw && typeof raw === 'object') guarded.add(raw)
+                        return true
+                    }
+                    return false
+                }
+                if (key && !MODIFIERS.has(key)) lastEndAt = 0
+            }
+            return false
+        }
+        const guardFormImeEnter = (formEl) => {
+            if (!formEl || typeof formEl.addEventListener !== 'function') return () => {}
+            if (guardedForms && guardedForms.has(formEl)) return () => {}
+            guardedForms?.add(formEl)
+            let blockedUntil = 0
+            const onKeyDown = (event) => {
+                if (event?.key !== 'Enter') return
+                const tag = event?.target?.tagName?.toUpperCase?.()
+                if (tag === 'TEXTAREA' && !event.metaKey && !event.ctrlKey) return
+                if (isImeComposing(event)) {
+                    event.preventDefault()
+                    blockedUntil = Date.now() + 50
+                }
+            }
+            const onSubmit = (event) => {
+                if (composing || Date.now() <= blockedUntil) {
+                    event.preventDefault()
+                    event.stopImmediatePropagation?.()
+                    blockedUntil = 0
+                }
+            }
+            const onPointerDown = (event) => {
+                if (event?.target?.closest?.('button, [type="submit"], [type="image"]')) blockedUntil = 0
+            }
+            formEl.addEventListener('keydown', onKeyDown, true)
+            formEl.addEventListener('submit', onSubmit, true)
+            formEl.addEventListener('pointerdown', onPointerDown, true)
+            return () => {
+                guardedForms?.delete(formEl)
+                formEl.removeEventListener('keydown', onKeyDown, true)
+                formEl.removeEventListener('submit', onSubmit, true)
+                formEl.removeEventListener('pointerdown', onPointerDown, true)
+            }
+        }
+        const guardLiveInput = (inputEl, onCommit) => {
+            if (!inputEl || typeof inputEl.addEventListener !== 'function' || typeof onCommit !== 'function') return () => {}
+            let localComposing = false
+            const onStart = () => { localComposing = true }
+            const onEnd = (e) => { localComposing = false; onCommit(e) }
+            const onInput = (e) => { if (localComposing || e?.isComposing) return; onCommit(e) }
+            inputEl.addEventListener('compositionstart', onStart)
+            inputEl.addEventListener('compositionend', onEnd)
+            inputEl.addEventListener('input', onInput)
+            return () => {
+                inputEl.removeEventListener('compositionstart', onStart)
+                inputEl.removeEventListener('compositionend', onEnd)
+                inputEl.removeEventListener('input', onInput)
+            }
+        }
+        return { isImeComposing, guardFormImeEnter, guardLiveInput }
+    }
+    const { isImeComposing, guardFormImeEnter, guardLiveInput } = createInlineImeGuard()
+    if (typeof window !== 'undefined') {
+        window.__imeGuard = { isImeComposing, guardFormImeEnter, guardLiveInput }
+    }
+
     const APP_STATE = ${safeJsonForInlineScript({
         authPath: ext.authPath || '',
         sharePath: ext.sharePath || '',
@@ -1693,7 +1806,7 @@ ${getShareFontBodyCss()}
 
             const onToken = function(tok) { finish(tok) }
             const onCancel = function() { finish('') }
-            const onKeyDown = function(event) { if (event.key === 'Escape') finish('') }
+            const onKeyDown = function(event) { if (!isImeComposing(event) && event.key === 'Escape') finish('') }
 
             pendingTurnstileResolvers.push(onToken)
             cancelBtn?.addEventListener('click', onCancel)
@@ -1816,26 +1929,6 @@ ${getShareFontBodyCss()}
         return (APP_STATE.i18n && APP_STATE.i18n[key]) || key
     }
 
-    const attachImeGuard = el => {
-        if (!el) return () => false
-        let composing = false
-        let lastCompositionEndAt = 0
-        el.addEventListener('compositionstart', () => { composing = true })
-        el.addEventListener('compositionend', () => {
-            composing = false
-            lastCompositionEndAt = Date.now()
-        })
-        el.addEventListener('blur', () => { composing = false })
-        return event => Boolean(
-            event && (
-                event.isComposing ||
-                composing ||
-                event.keyCode === 229 ||
-                (Date.now() - lastCompositionEndAt < 80)
-            )
-        )
-    }
-
     const modalFocusState = new WeakMap()
     const getModalFocusableElements = modal => [...modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
         .filter(element => !element.hidden && !element.closest('[hidden]'))
@@ -1848,6 +1941,7 @@ ${getShareFontBodyCss()}
         if (previousState?.onMaskClick) modal.removeEventListener('click', previousState.onMaskClick)
         if (previousState?.focusTimer) window.clearTimeout(previousState.focusTimer)
         const onKeyDown = event => {
+            if (isImeComposing(event)) return
             if (event.key === 'Escape' && !modal.hasAttribute('data-prevent-escape-close')) {
                 event.preventDefault()
                 if (typeof onEscape === 'function') onEscape()
@@ -1924,6 +2018,7 @@ ${getShareFontBodyCss()}
         const onConfirm = () => cleanup(true)
         const onCancel = () => cleanup(false)
         const onKeyDown = event => {
+            if (isImeComposing(event)) return
             if (event.key === 'Escape') {
                 event.preventDefault()
                 onCancel()
@@ -2291,14 +2386,12 @@ ${getShareFontBodyCss()}
         }
 
         const onCancel = () => cleanup(null)
-        const isPromptComposing = attachImeGuard(input)
         const onSubmit = event => {
             event.preventDefault()
-            if (isPromptComposing()) return
             onConfirm()
         }
         const onKeyDown = event => {
-            if (isPromptComposing(event)) return
+            if (isImeComposing(event)) return
             if (event.key === 'Enter') {
                 event.preventDefault()
                 onConfirm()
@@ -2323,6 +2416,7 @@ ${getShareFontBodyCss()}
         if (customConfirmText && confirmBtn) confirmBtn.textContent = customConfirmText
         if (customCancelText && cancelBtn) cancelBtn.textContent = customCancelText
         openModal(modal, { initialFocus: input })
+        guardFormImeEnter(form)
         input.addEventListener('keydown', onKeyDown)
         form.addEventListener('submit', onSubmit)
         cancelBtn.addEventListener('click', onCancel)
@@ -2542,6 +2636,7 @@ ${getShareFontBodyCss()}
         if (closeBtn) closeBtn.addEventListener('click', close)
         if (mask) mask.addEventListener('click', close)
         modal.addEventListener('keydown', e => {
+            if (isImeComposing(e)) return
             if (e.key === 'Escape') close()
         })
 
@@ -2799,6 +2894,7 @@ ${getShareFontBodyCss()}
         openBtns.forEach(btn => {
             btn.addEventListener('click', open)
             btn.addEventListener('keydown', e => {
+                if (isImeComposing(e)) return
                 if (e.key === 'Enter' || e.key === ' ') {
                     if (btn.tagName !== 'BUTTON') {
                         e.preventDefault()
@@ -2810,6 +2906,7 @@ ${getShareFontBodyCss()}
         if (closeBtn) closeBtn.addEventListener('click', close)
         if (mask) mask.addEventListener('click', close)
         modal.addEventListener('keydown', e => {
+            if (isImeComposing(e)) return
             if (e.key === 'Escape') close()
         })
 
@@ -3503,6 +3600,7 @@ ${getShareFontBodyCss()}
                 }
             }
 
+            guardFormImeEnter(form)
             form.addEventListener('submit', event => {
                 event.preventDefault()
                 runAiEditTurn('edit')
@@ -3512,7 +3610,7 @@ ${getShareFontBodyCss()}
             })
             input.addEventListener('input', updateActions)
             input.addEventListener('keydown', event => {
-                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing && !send.disabled) {
+                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !isImeComposing(event) && !send.disabled) {
                     event.preventDefault()
                     form.requestSubmit()
                 }
@@ -3777,7 +3875,7 @@ ${getShareFontBodyCss()}
                 }
             };
 
-            searchInput.addEventListener('input', findMatches);
+            guardLiveInput(searchInput, findMatches);
 
             if (caseBtn) caseBtn.addEventListener('click', () => {
                 matchCase = !matchCase;
@@ -3860,9 +3958,8 @@ ${getShareFontBodyCss()}
             if (replaceBtn) replaceBtn.addEventListener('click', replaceCurrent);
             if (replaceAllBtn) replaceAllBtn.addEventListener('click', replaceAll);
 
-            const isFindSearchComposing = attachImeGuard(searchInput);
             searchInput.addEventListener('keydown', (e) => {
-                if (isFindSearchComposing(e)) return;
+                if (isImeComposing(e)) return;
                 if (e.key === 'Enter') {
                     e.preventDefault();
                     if (e.shiftKey) gotoPrev();
@@ -3873,9 +3970,8 @@ ${getShareFontBodyCss()}
                 }
             });
 
-            const isFindReplaceComposing = replaceInput ? attachImeGuard(replaceInput) : () => false;
             if (replaceInput) replaceInput.addEventListener('keydown', (e) => {
-                if (isFindReplaceComposing(e)) return;
+                if (isImeComposing(e)) return;
                 if (e.key === 'Enter') {
                     e.preventDefault();
                     if (e.altKey) replaceAll();
@@ -3887,6 +3983,7 @@ ${getShareFontBodyCss()}
             });
 
             document.addEventListener('keydown', (e) => {
+                if (isImeComposing(e)) return;
                 if ((e.metaKey || e.ctrlKey) && (e.key === 'f' || e.key === 'F') && !e.shiftKey && !e.altKey) {
                     if (document.activeElement === textarea || bar.contains(document.activeElement)) {
                         e.preventDefault();
@@ -3948,6 +4045,7 @@ ${getShareFontBodyCss()}
             });
 
             textarea.addEventListener('keyup', (e) => {
+                if (isImeComposing(e)) return;
                 if (['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(e.key) && !popup.classList.contains('hide')) {
                     return;
                 }
@@ -3964,10 +4062,9 @@ ${getShareFontBodyCss()}
                 }
             });
 
-            const isAlertPopupComposing = attachImeGuard(textarea);
             textarea.addEventListener('keydown', (e) => {
                 if (popup.classList.contains('hide')) return;
-                if (isAlertPopupComposing(e)) return;
+                if (isImeComposing(e)) return;
 
                 if (e.key === 'ArrowDown') {
                     e.preventDefault();
@@ -4035,6 +4132,7 @@ ${getShareFontBodyCss()}
             const onInsert = () => cleanup('insert')
             const onReplace = () => cleanup('replace')
             const onKeyDown = (e) => {
+                if (isImeComposing(e)) return
                 if (e.key === 'Escape') {
                     e.preventDefault()
                     onCancel()
@@ -4260,11 +4358,12 @@ ${getShareFontBodyCss()}
         if ($urlImportCloseBtn) $urlImportCloseBtn.addEventListener('click', closeUrlImportModal)
         if ($urlImportCancelBtn) $urlImportCancelBtn.addEventListener('click', closeUrlImportModal)
 
+        document.querySelectorAll('form').forEach(guardFormImeEnter)
+
         if ($urlImportForm && $urlImportInput && $urlImportStatus && $urlImportSubmitBtn) {
-            const isUrlImportComposing = attachImeGuard($urlImportInput)
+            guardFormImeEnter($urlImportForm)
             $urlImportForm.addEventListener('submit', async (e) => {
                 e.preventDefault()
-                if (isUrlImportComposing(e)) return
                 const targetUrl = $urlImportInput.value ? $urlImportInput.value.trim() : ''
                 if (!targetUrl) return
 
@@ -4960,7 +5059,7 @@ ${getShareFontBodyCss()}
         if ($publishNudgeClose) $publishNudgeClose.addEventListener('click', closePublishNudge);
         if ($publishNudgeModal) {
             $publishNudgeModal.addEventListener('keydown', e => {
-                if (e.key === 'Escape') closePublishNudge();
+                if (!isImeComposing(e) && e.key === 'Escape') closePublishNudge();
             });
         }
 
@@ -5426,6 +5525,7 @@ ${getShareFontBodyCss()}
             const onSecondary = () => cleanup('upload');
             const onCancel = () => cleanup('cancel');
             const onKeyDown = (e) => {
+                if (isImeComposing(e)) return;
                 if (e.key === 'Escape') {
                     e.preventDefault();
                     onCancel();
@@ -5543,6 +5643,7 @@ ${getShareFontBodyCss()}
             const onTable = () => cleanup('table');
             const onCancel = () => cleanup('cancel');
             const onKeyDown = event => {
+                if (isImeComposing(event)) return;
                 if (event.key === 'Escape') {
                     event.preventDefault();
                     onCancel();
@@ -6505,6 +6606,7 @@ ${getShareFontBodyCss()}
         }
         // Share Actions (Delegated on document to support floating portal menus)
         document.addEventListener('keydown', (e) => {
+            if (isImeComposing(e)) return;
             if (e.key === 'Enter' || e.key === ' ') {
                 const presetBtn = e.target.closest?.('.vault-preset-btn');
                 if (presetBtn && e.target === presetBtn) {
@@ -7622,6 +7724,7 @@ ${getShareFontBodyCss()}
 
         // --- Global Shortcuts: Cmd/Ctrl + S (Save/Export), Cmd/Ctrl + O (Open Local) ---
         document.addEventListener('keydown', async function(e) {
+            if (isImeComposing(e)) return;
             const isMac = (navigator.platform || '').toUpperCase().indexOf('MAC') >= 0;
             const cmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
             if (!cmdOrCtrl) return;
@@ -7837,10 +7940,9 @@ ${getShareFontBodyCss()}
             $cpTrigger.addEventListener('click', () => openCommandPalette());
         }
         if ($cpSearch) {
-            const isCpSearchComposing = attachImeGuard($cpSearch);
-            $cpSearch.addEventListener('input', () => filterCommandPalette($cpSearch.value));
+            guardLiveInput($cpSearch, () => filterCommandPalette($cpSearch.value));
             $cpSearch.addEventListener('keydown', (e) => {
-                if (isCpSearchComposing(e)) return;
+                if (isImeComposing(e)) return;
                 if (e.key === 'ArrowDown') {
                     e.preventDefault();
                     updateCpSelection(cpSelectedIndex + 1);
@@ -8016,6 +8118,17 @@ ${getShareFontBodyCss()}
     </script>
 
     <script>
+        const isImeComposing = (e) => Boolean(window.__imeGuard ? window.__imeGuard.isImeComposing(e) : (e && (e.isComposing || e.keyCode === 229 || e.which === 229)));
+        const guardLiveInput = (el, fn) => {
+            if (window.__imeGuard && typeof window.__imeGuard.guardLiveInput === 'function') {
+                return window.__imeGuard.guardLiveInput(el, fn);
+            }
+            if (!el || typeof el.addEventListener !== 'function' || typeof fn !== 'function') return () => {};
+            let composing = false;
+            el.addEventListener('compositionstart', () => { composing = true; });
+            el.addEventListener('compositionend', (e) => { composing = false; fn.call(el, e); });
+            el.addEventListener('input', (e) => { if (!composing && !e?.isComposing) fn.call(el, e); });
+        };
         const THEMES = ${safeJsonForInlineScript(THEMES)};
         const SHARE_FONTS = ${safeJsonForInlineScript(SHARE_FONTS.map(({ id, label, shortLabel, source, googleFontsUrl }) => ({ id, label, shortLabel, source, googleFontsUrl })))};
         const SHARE_FONTS_META = Object.fromEntries(SHARE_FONTS.map(font => [font.id, font]));
@@ -9939,7 +10052,7 @@ themeCss + '\\n' +
             };
 
             document.addEventListener('keydown', function(e) {
-                if (!container.classList.contains('active')) return;
+                if (!container.classList.contains('active') || isImeComposing(e)) return;
                 if (e.key === 'l' || e.key === 'L') {
                     toggleLaser();
                 } else if (e.key === 'f' || e.key === 'F') {
@@ -10425,13 +10538,22 @@ themeCss + '\\n' +
 
             var searchInput = document.getElementById('book-search-input');
             if (searchInput) {
-                searchInput.addEventListener('input', function() {
-                    var query = (this.value || '').toLowerCase().trim();
+                var filterBookToc = function() {
+                    var query = (searchInput.value || '').toLowerCase().trim();
                     var items = container.querySelectorAll('.book-toc-item');
                     items.forEach(function(item) {
                         var text = (item.textContent || '').toLowerCase();
                         item.style.display = (!query || text.includes(query)) ? '' : 'none';
                     });
+                };
+                guardLiveInput(searchInput, filterBookToc);
+                searchInput.addEventListener('keydown', function(e) {
+                    if (isImeComposing(e)) return;
+                    if (e.key === 'Escape' && searchInput.value) {
+                        e.preventDefault();
+                        searchInput.value = '';
+                        filterBookToc();
+                    }
                 });
             }
 
@@ -10991,7 +11113,7 @@ themeCss + '\\n' +
             });
 
             document.addEventListener('keydown', function(e) {
-                if (!document.body.classList.contains('book-mode-active')) return;
+                if (!document.body.classList.contains('book-mode-active') || isImeComposing(e)) return;
                 if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
                 if (e.key === '[') {
                     if (currentChapterIndex > 0) loadChapter(currentChapterIndex - 1);
@@ -11072,6 +11194,7 @@ themeCss + '\\n' +
         maybeAutoStart();
 
         document.addEventListener('keydown', function(e) {
+            if (isImeComposing(e)) return;
             if (e.key === 'Escape' && document.getElementById('presentation-container') && document.getElementById('presentation-container').classList.contains('active')) {
                 window.exitPresentation();
             }

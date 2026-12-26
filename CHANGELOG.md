@@ -1,5 +1,16 @@
 # Changelog
 
+## [2026-12-26]
+
+- **全站 IME（中文／日文／韓文輸入法）組字防護全面修復**：
+  - **建立共用純 JS 防護模組（[static/js/ime-guard.mjs](file:///home/antigravity/tbdavid2019/888wiki/static/js/ime-guard.mjs)）與內聯等效機制（`base.js`、`offline_page.js`、`admin.js`）**：同時防護 `event.isComposing`、`event.keyCode === 229`（含 `which === 229` / `key === 'Process'`）、`compositionstart`/`compositionend` 狀態追蹤，以及 **Safari `compositionend` 後緊接派發 `keydown (Enter / Escape)` 的 ~100ms 單次消費時間窗防護**（含 React 19 `SyntheticEvent` `nativeEvent` 去重）；並提供 `guardFormImeEnter(formEl)` 與 `guardLiveInput(inputEl, onCommit)`，同時將 `/js/ime-guard.mjs` 納入 [static/sw.js](file:///home/antigravity/tbdavid2019/888wiki/static/sw.js) 預快取清單。
+  - **修復編輯器搜尋、命令面板、彈窗、表單與快捷鍵（[src/templates/base.js](file:///home/antigravity/tbdavid2019/888wiki/src/templates/base.js)、[src/offline_page.js](file:///home/antigravity/tbdavid2019/888wiki/src/offline_page.js)、[src/scripts/admin.js](file:///home/antigravity/tbdavid2019/888wiki/src/scripts/admin.js)）**：
+    - 修復 `#editor-search-input`、`#editor-replace-input`、`#command-palette-search`、`#book-search-input` 與離線頁 `#search-notes`（`composition` 期間延緩即時過濾與選取跳轉，且組字中按 `Enter`／`Escape`／方向鍵絕不觸發跳轉、取代、關閉或選單點擊）。
+    - 修復 `#ai-edit-instruction`（`Cmd/Ctrl+Enter`）、GitHub Alert 自動完成選單、`.password-modal-input`/`.password-modal-form`、`.app-dialog-modal`、`#url-import-form` 及所有內嵌 `<form>`（含管理後台 `form.filter-grid` 與 `form.login-form`），並為各類 Modal `Escape` 與全域快捷鍵（`Cmd/Ctrl+S/O/Shift+P`、簡報 `l`/`f`/`Escape`、書本 `[`/`]`）補齊 `isImeComposing` 檢查；同步修復 [src/offline_page.js](file:///home/antigravity/tbdavid2019/888wiki/src/offline_page.js) `cleanPath` 正規表示式跳脫字元錯誤。
+  - **修復全編輯器前端模組與 Canvas v2 節點（[static/js/](file:///home/antigravity/tbdavid2019/888wiki/static/js/)）**：
+    - 涵蓋 `markdown-ai-dock.mjs`、`blocknote-ai.jsx`、`diagram-ai-dock.jsx`、`blocknote-editor.jsx`（`EmbedDialog`）、`markdown-toolbar.mjs`（`form.markdown-embed-form`、錄音快捷鍵與編輯區快捷鍵）、`share-annotations.mjs`（`selection-ai-ask-form`、`annotation-composer`、`annotation-reply-form` 與 `Escape`）、`account-space.mjs`（Passkey／暱稱／分享圈表單、`#space-search-input` 即時搜尋與 `Escape`）、`account-circle-picker.mjs`、`editor-preference.mjs`、`floating-controls.mjs`、`reading-progress.mjs`、`suite-bridge.mjs`，以及 Canvas v2（`CanvasSearch.jsx`、`CanvasTitleEditor.jsx`、`EdgeLabel.jsx`、`EdgeToolbar.jsx`、`GroupNode.jsx`、`LinkNode.jsx`、`WikiNode.jsx`、`StickyNode.jsx`、`MarkdownNode.jsx`、`AddMenu.jsx`、`FileMenu.jsx`、`CanvasEditorView.jsx`），並重編譯所有 React 島嶼 bundle。
+  - **新增單元測試（[test/ime-guard.test.mjs](file:///home/antigravity/tbdavid2019/888wiki/test/ime-guard.test.mjs)）**：涵蓋 `isComposing`、`keyCode === 229`、Safari 時間窗單次消費、表單/即時輸入防護、AI Dock IME 操作、模板 `<script>` 語法與所有模組整合檢查。
+
 ## [2026-12-23]
 
 - **GitHub Actions CI/CD 自動化部署**：新增 `.github/workflows/deploy.yml`，每次推送 `main` 或手動觸發都會執行依賴安裝、bundle 編譯與完整測試，使用 GitHub Actions 的 `CLOUDFLARE_API_TOKEN`／`CLOUDFLARE_ACCOUNT_ID` 部署 `cloud-notepad`，並以 `/api/health` 與 `/js/suite-bridge.mjs` smoke check 驗證線上服務。Workflow 只在 runner 產生含正式資源綁定的暫時 Wrangler 設定，透過 `keep_vars` 保留 Cloudflare 現有執行期變數，絕不提交被 `.gitignore` 排除且含明文憑證的 `wrangler.owner.toml`。

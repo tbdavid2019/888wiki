@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { Tag, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { EdgeStylePopover } from './EdgeStylePopover.jsx'
+import { isImeComposing } from '../../../ime-guard.mjs'
 
 export function EdgeToolbar({
     id,
@@ -18,6 +19,7 @@ export function EdgeToolbar({
         if (!isPopoverOpen) return
 
         const handleKeyDown = (e) => {
+            if (isImeComposing(e)) return
             if (e.key === 'Escape') {
                 e.preventDefault()
                 setIsPopoverOpen(false)

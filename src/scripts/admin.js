@@ -10,6 +10,111 @@ export const getAdminScript = (adminPath = '/admin', isLoggedIn = true) => `
     const ADMIN_PATH = ${JSON.stringify(adminPath)};
     const IS_LOGGED_IN = ${JSON.stringify(isLoggedIn)};
 
+    const createInlineImeGuard = () => {
+        const WINDOW_MS = 100;
+        const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'NumLock', 'ScrollLock', 'Process', 'Unidentified']);
+        let composing = false;
+        let lastEndAt = 0;
+        const guarded = typeof WeakSet === 'function' ? new WeakSet() : null;
+        const targets = typeof WeakSet === 'function' ? new WeakSet() : null;
+        const guardedForms = typeof WeakSet === 'function' ? new WeakSet() : null;
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+            document.addEventListener('compositionstart', (ev) => {
+                composing = true;
+                lastEndAt = 0;
+                if (targets && ev && ev.target && typeof ev.target === 'object') targets.add(ev.target);
+            }, true);
+            document.addEventListener('compositionend', (ev) => {
+                composing = false;
+                lastEndAt = Date.now();
+                if (targets && ev && ev.target && typeof ev.target === 'object') targets.delete(ev.target);
+            }, true);
+            document.addEventListener('blur', (ev) => {
+                composing = false;
+                if (targets && ev && ev.target && typeof ev.target === 'object') targets.delete(ev.target);
+            }, true);
+        }
+        const isImeComposing = (event) => {
+            if (!event) return composing;
+            const raw = (event && typeof event === 'object' && event.nativeEvent) ? event.nativeEvent : event;
+            if (guarded && raw && typeof raw === 'object' && guarded.has(raw)) return true;
+            const keyCode = event.keyCode !== undefined ? event.keyCode : raw && raw.keyCode;
+            const which = event.which !== undefined ? event.which : raw && raw.which;
+            const key = event.key !== undefined ? event.key : raw && raw.key;
+            if (
+                event.isComposing === true ||
+                (raw && raw.isComposing === true) ||
+                keyCode === 229 ||
+                which === 229 ||
+                key === 'Process' ||
+                composing ||
+                (targets && event.target && typeof event.target === 'object' && targets.has(event.target))
+            ) {
+                if (guarded && raw && typeof raw === 'object') guarded.add(raw);
+                return true;
+            }
+            if (lastEndAt > 0) {
+                const elapsed = Date.now() - lastEndAt;
+                if (key === 'Enter' || key === 'Escape') {
+                    lastEndAt = 0;
+                    if (elapsed >= 0 && elapsed <= WINDOW_MS) {
+                        if (guarded && raw && typeof raw === 'object') guarded.add(raw);
+                        return true;
+                    }
+                    return false;
+                }
+                if (key && !MODIFIERS.has(key)) lastEndAt = 0;
+            }
+            return false;
+        };
+        const guardFormImeEnter = (formEl) => {
+            if (!formEl || typeof formEl.addEventListener !== 'function') return () => {};
+            if (guardedForms && guardedForms.has(formEl)) return () => {};
+            if (guardedForms) guardedForms.add(formEl);
+            let blockedUntil = 0;
+            const onKeyDown = (event) => {
+                if (!event || event.key !== 'Enter') return;
+                const tag = event.target && event.target.tagName ? event.target.tagName.toUpperCase() : '';
+                if (tag === 'TEXTAREA' && !event.metaKey && !event.ctrlKey) return;
+                if (isImeComposing(event)) {
+                    event.preventDefault();
+                    blockedUntil = Date.now() + 50;
+                }
+            };
+            const onSubmit = (event) => {
+                if (composing || Date.now() <= blockedUntil) {
+                    event.preventDefault();
+                    if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+                    blockedUntil = 0;
+                }
+            };
+            const onPointerDown = (event) => {
+                if (event && event.target && event.target.closest && event.target.closest('button, [type="submit"], [type="image"]')) {
+                    blockedUntil = 0;
+                }
+            };
+            formEl.addEventListener('keydown', onKeyDown, true);
+            formEl.addEventListener('submit', onSubmit, true);
+            formEl.addEventListener('pointerdown', onPointerDown, true);
+            return () => {
+                if (guardedForms) guardedForms.delete(formEl);
+                formEl.removeEventListener('keydown', onKeyDown, true);
+                formEl.removeEventListener('submit', onSubmit, true);
+                formEl.removeEventListener('pointerdown', onPointerDown, true);
+            };
+        };
+        return { isImeComposing, guardFormImeEnter };
+    };
+    const { isImeComposing, guardFormImeEnter } = createInlineImeGuard();
+    const bindAdminFormGuards = () => {
+        document.querySelectorAll('form.filter-grid, form.login-form').forEach(guardFormImeEnter);
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bindAdminFormGuards);
+    } else {
+        bindAdminFormGuards();
+    }
+
     function base64UrlToBuffer(base64url) {
         if (!base64url) return new Uint8Array(0).buffer;
         const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
@@ -230,6 +335,14 @@ export const getAdminScript = (adminPath = '/admin', isLoggedIn = true) => `
     }
 
     if (!IS_LOGGED_IN) return;
+
+    document.addEventListener('keydown', (e) => {
+        if (isImeComposing(e)) return;
+        if (e.key === 'Escape') {
+            const modal = document.querySelector('#fido-modal');
+            if (modal && modal.style.display === 'flex') modal.style.display = 'none';
+        }
+    });
 
     /**
      * AdminController - centralized state and event handling for the admin page.

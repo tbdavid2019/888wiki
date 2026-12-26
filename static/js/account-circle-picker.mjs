@@ -4,6 +4,7 @@
  * Always saves to private /_space first; public Share Circles are unchecked opt-in only.
  */
 import { accountFetch, AccountApiError } from './account-auth.mjs'
+import { guardFormImeEnter, isImeComposing } from './ime-guard.mjs'
 
 const STYLE_ID = 'cf-circle-picker-style'
 const MODAL_ID = 'cf-circle-picker-modal'
@@ -494,6 +495,7 @@ export async function openCirclePicker(options = {}) {
     closeBtn.focus?.()
 
     const onKeyDown = event => {
+        if (isImeComposing(event)) return
         if (event.key === 'Escape') cleanup()
     }
     const onBackdropClick = event => {
@@ -828,6 +830,7 @@ export async function openCirclePicker(options = {}) {
             }
         })
 
+        guardFormImeEnter(createForm)
         createForm.addEventListener('submit', async event => {
             event.preventDefault()
             const circleName = nameInput.value.trim()

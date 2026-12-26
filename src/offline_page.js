@@ -1055,6 +1055,116 @@ export const createOfflinePageResponse = () => {
         } from '/js/markdown-extensions.mjs'
         import { applyMarkdownCommand } from '/js/markdown-toolbar.mjs'
 
+        const createInlineImeGuard = () => {
+            const WINDOW_MS = 100
+            const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'NumLock', 'ScrollLock', 'Process', 'Unidentified'])
+            let composing = false
+            let lastEndAt = 0
+            const guarded = typeof WeakSet === 'function' ? new WeakSet() : null
+            const targets = typeof WeakSet === 'function' ? new WeakSet() : null
+            const guardedForms = typeof WeakSet === 'function' ? new WeakSet() : null
+            if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+                document.addEventListener('compositionstart', (ev) => {
+                    composing = true
+                    lastEndAt = 0
+                    if (targets && ev?.target && typeof ev.target === 'object') targets.add(ev.target)
+                }, true)
+                document.addEventListener('compositionend', (ev) => {
+                    composing = false
+                    lastEndAt = Date.now()
+                    if (targets && ev?.target && typeof ev.target === 'object') targets.delete(ev.target)
+                }, true)
+                document.addEventListener('blur', (ev) => {
+                    composing = false
+                    if (targets && ev?.target && typeof ev.target === 'object') targets.delete(ev.target)
+                }, true)
+            }
+            const isImeComposing = (event) => {
+                if (!event) return composing
+                const raw = (event && typeof event === 'object' && event.nativeEvent) ? event.nativeEvent : event
+                if (guarded && raw && typeof raw === 'object' && guarded.has(raw)) return true
+                const keyCode = event.keyCode ?? raw?.keyCode
+                const which = event.which ?? raw?.which
+                const key = event.key ?? raw?.key
+                if (
+                    event.isComposing === true ||
+                    raw?.isComposing === true ||
+                    keyCode === 229 ||
+                    which === 229 ||
+                    key === 'Process' ||
+                    composing ||
+                    (targets && event.target && typeof event.target === 'object' && targets.has(event.target))
+                ) {
+                    if (guarded && raw && typeof raw === 'object') guarded.add(raw)
+                    return true
+                }
+                if (lastEndAt > 0) {
+                    const elapsed = Date.now() - lastEndAt
+                    if (key === 'Enter' || key === 'Escape') {
+                        lastEndAt = 0
+                        if (elapsed >= 0 && elapsed <= WINDOW_MS) {
+                            if (guarded && raw && typeof raw === 'object') guarded.add(raw)
+                            return true
+                        }
+                        return false
+                    }
+                    if (key && !MODIFIERS.has(key)) lastEndAt = 0
+                }
+                return false
+            }
+            const guardFormImeEnter = (formEl) => {
+                if (!formEl || typeof formEl.addEventListener !== 'function') return () => {}
+                if (guardedForms && guardedForms.has(formEl)) return () => {}
+                guardedForms?.add(formEl)
+                let blockedUntil = 0
+                const onKeyDown = (event) => {
+                    if (event?.key !== 'Enter') return
+                    const tag = event?.target?.tagName?.toUpperCase?.()
+                    if (tag === 'TEXTAREA' && !event.metaKey && !event.ctrlKey) return
+                    if (isImeComposing(event)) {
+                        event.preventDefault()
+                        blockedUntil = Date.now() + 50
+                    }
+                }
+                const onSubmit = (event) => {
+                    if (composing || Date.now() <= blockedUntil) {
+                        event.preventDefault()
+                        event.stopImmediatePropagation?.()
+                        blockedUntil = 0
+                    }
+                }
+                const onPointerDown = (event) => {
+                    if (event?.target?.closest?.('button, [type="submit"], [type="image"]')) blockedUntil = 0
+                }
+                formEl.addEventListener('keydown', onKeyDown, true)
+                formEl.addEventListener('submit', onSubmit, true)
+                formEl.addEventListener('pointerdown', onPointerDown, true)
+                return () => {
+                    guardedForms?.delete(formEl)
+                    formEl.removeEventListener('keydown', onKeyDown, true)
+                    formEl.removeEventListener('submit', onSubmit, true)
+                    formEl.removeEventListener('pointerdown', onPointerDown, true)
+                }
+            }
+            const guardLiveInput = (inputEl, onCommit) => {
+                if (!inputEl || typeof inputEl.addEventListener !== 'function' || typeof onCommit !== 'function') return () => {}
+                let localComposing = false
+                const onStart = () => { localComposing = true }
+                const onEnd = (e) => { localComposing = false; onCommit(e) }
+                const onInput = (e) => { if (localComposing || e?.isComposing) return; onCommit(e) }
+                inputEl.addEventListener('compositionstart', onStart)
+                inputEl.addEventListener('compositionend', onEnd)
+                inputEl.addEventListener('input', onInput)
+                return () => {
+                    inputEl.removeEventListener('compositionstart', onStart)
+                    inputEl.removeEventListener('compositionend', onEnd)
+                    inputEl.removeEventListener('input', onInput)
+                }
+            }
+            return { isImeComposing, guardFormImeEnter, guardLiveInput }
+        }
+        const { isImeComposing, guardFormImeEnter, guardLiveInput } = createInlineImeGuard()
+
         const $title = document.getElementById('note-title')
         const $content = document.getElementById('note-content')
         const $preview = document.getElementById('preview-area')
@@ -1373,7 +1483,7 @@ export const createOfflinePageResponse = () => {
                     const defaultSlug = encodeURIComponent(title.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5_-]+/gi, '-').replace(/^-+|-+$/g, '')) || 'note-' + Date.now().toString(36)
                     const targetSlug = prompt('此為本機草稿，請輸入要發布至雲端的 Wiki 路徑名稱 (Wiki Path)：', defaultSlug)
                     if (targetSlug && targetSlug.trim()) {
-                        const cleanPath = targetSlug.trim().replace(/^\/+/, '')
+                        const cleanPath = targetSlug.trim().replace(/^\\/+/, '')
                         await offlineStore.deleteNote(currentPath)
                         currentPath = cleanPath
                         $pathDisplay.textContent = currentPath
@@ -1568,7 +1678,7 @@ export const createOfflinePageResponse = () => {
         $themeSelect.onchange = () => setTheme($themeSelect.value)
 
         // Event listeners
-        $content.addEventListener('input', () => {
+        guardLiveInput($content, () => {
             renderPreview()
             if (debounceTimer) clearTimeout(debounceTimer)
             debounceTimer = setTimeout(() => {
@@ -1576,15 +1686,23 @@ export const createOfflinePageResponse = () => {
             }, 600)
         })
 
-        $title.addEventListener('input', () => {
+        guardLiveInput($title, () => {
             if (debounceTimer) clearTimeout(debounceTimer)
             debounceTimer = setTimeout(() => {
                 saveCurrent({ showNotification: false })
             }, 600)
         })
 
-        $searchInput.addEventListener('input', () => {
+        guardLiveInput($searchInput, () => {
             renderNoteList($searchInput.value.trim())
+        })
+        $searchInput?.addEventListener('keydown', (e) => {
+            if (isImeComposing(e)) return
+            if (e.key === 'Escape' && $searchInput.value) {
+                e.preventDefault()
+                $searchInput.value = ''
+                renderNoteList('')
+            }
         })
 
         // Markdown Toolbar Buttons
@@ -1720,6 +1838,7 @@ export const createOfflinePageResponse = () => {
 
         // Shortcuts
         document.addEventListener('keydown', (e) => {
+            if (isImeComposing(e)) return
             if (e.key === 'Escape' && $conflictModal.style.display === 'flex') {
                 closeConflictModal()
             } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
@@ -1750,6 +1869,7 @@ export const createOfflinePageResponse = () => {
 
         // Tab indentation in textarea
         $content.addEventListener('keydown', (e) => {
+            if (isImeComposing(e)) return
             if (e.key === 'Tab') {
                 e.preventDefault()
                 const start = $content.selectionStart

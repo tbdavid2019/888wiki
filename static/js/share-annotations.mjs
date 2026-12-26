@@ -1,5 +1,5 @@
 import { loginWithPasskey } from './account-auth.mjs'
-import { attachImeFormGuard } from './ime-guard.mjs'
+import { guardFormImeEnter, isImeComposing } from './ime-guard.mjs'
 
 const MAX_QUOTE_LENGTH = 1000
 const CONTEXT_LENGTH = 160
@@ -872,6 +872,7 @@ export function initShareAnnotations(options = {}) {
 
     const composer = createElement(document, 'form', 'annotation-composer')
     composer.hidden = true
+    guardFormImeEnter(composer)
     const composerQuoteBox = createElement(document, 'div', 'annotation-quote-box')
     const composerQuoteHeader = createElement(document, 'div', 'annotation-quote-header')
     const composerLabel = createElement(document, 'span', 'annotation-quote-badge', copy.quoted)
@@ -1080,6 +1081,7 @@ export function initShareAnnotations(options = {}) {
     const makeReplyForm = thread => {
         const form = createElement(document, 'form', 'annotation-reply-form')
         form.hidden = true
+        guardFormImeEnter(form)
         const replyAuthor = createElement(document, 'input', 'annotation-input')
         replyAuthor.name = 'authorName'
         replyAuthor.required = true
@@ -1720,7 +1722,7 @@ export function initShareAnnotations(options = {}) {
     const askForm = aiPopover.querySelector('.selection-ai-ask-form')
     const askInput = aiPopover.querySelector('.selection-ai-ask-input')
     if (askForm && askInput) {
-        attachImeFormGuard(askForm, askInput)
+        guardFormImeEnter(askForm)
         askForm.addEventListener('submit', event => {
             event.preventDefault()
             const question = askInput.value.trim()
@@ -1890,6 +1892,7 @@ export function initShareAnnotations(options = {}) {
     })
 
     document.addEventListener('keydown', event => {
+        if (isImeComposing(event)) return
         if (event.key === 'Escape') {
             if (!miniPopover.hidden) {
                 hideMiniPopover()

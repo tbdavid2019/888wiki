@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Check, Pencil, X } from 'lucide-react'
-import { createImeGuard } from '../../../ime-guard.mjs'
+import { guardFormImeEnter, isImeComposing } from '../../../ime-guard.mjs'
 
 export function CanvasTitleEditor({ isEdit = true }) {
     const initialTitle = () => window.APP_STATE?.title || window.APP_STATE?.path || 'Canvas'
@@ -8,8 +8,13 @@ export function CanvasTitleEditor({ isEdit = true }) {
     const [draft, setDraft] = useState(initialTitle)
     const [isEditing, setIsEditing] = useState(false)
     const [isSaving, setIsSaving] = useState(false)
-    const imeRef = useRef(null)
+    const formRef = useRef(null)
     const isZh = document.documentElement.getAttribute('lang')?.startsWith('zh')
+
+    useEffect(() => {
+        if (!isEditing) return undefined
+        return guardFormImeEnter(formRef.current)
+    }, [isEditing])
 
     useEffect(() => {
         if (!title) return
@@ -77,10 +82,10 @@ export function CanvasTitleEditor({ isEdit = true }) {
     if (isEditing) {
         return (
             <form
+                ref={formRef}
                 className="canvas-title-editor is-editing nodrag nopan"
                 onSubmit={(event) => {
                     event.preventDefault()
-                    if (imeRef.current?.shouldIgnoreSubmit()) return
                     saveTitle()
                 }}
             >
@@ -89,24 +94,12 @@ export function CanvasTitleEditor({ isEdit = true }) {
                     value={draft}
                     maxLength={200}
                     onChange={event => setDraft(event.target.value)}
-                    onCompositionStart={() => {
-                        if (!imeRef.current) imeRef.current = createImeGuard()
-                        imeRef.current.onCompositionStart()
-                    }}
-                    onCompositionEnd={() => {
-                        imeRef.current?.onCompositionEnd()
-                    }}
-                    onBlur={() => {
-                        imeRef.current?.onBlur()
-                    }}
                     onKeyDown={event => {
+                        if (isImeComposing(event)) return
                         if (event.key === 'Escape') {
                             event.preventDefault()
                             cancelEditing()
-                            return
                         }
-                        if (!imeRef.current) imeRef.current = createImeGuard()
-                        imeRef.current.handleInputKeyDown(event)
                     }}
                     aria-label={isZh ? 'Canvas 標題' : 'Canvas title'}
                 />

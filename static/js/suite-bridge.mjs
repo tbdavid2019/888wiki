@@ -7,6 +7,8 @@
  * 4. 888 套件九宮格切換器（App Switcher）
  */
 
+import { isImeComposing } from './ime-guard.mjs'
+
 export const SUITE_APPS = Object.freeze([
     {
         id: 'wiki',
@@ -798,6 +800,7 @@ function mountSuiteSwitcher() {
     })
 
     document.addEventListener('keydown', event => {
+        if (isImeComposing(event)) return
         if (event.key === 'Escape') {
             menu.style.display = 'none'
             trigger.setAttribute('aria-expanded', 'false')

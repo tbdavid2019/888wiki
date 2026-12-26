@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { FlowNode } from './FlowNode.jsx'
 import { NODE_DIMENSIONS } from '../../model/canvasTypes.mjs'
+import { isImeComposing } from '../../../ime-guard.mjs'
 
 function resolveWikiUrl(val) {
     const raw = String(val || '').trim()
@@ -142,6 +143,7 @@ export function WikiNode(props) {
                             onChange={(e) => setLocalFile(e.target.value)}
                             onBlur={handleSave}
                             onKeyDown={(e) => {
+                                if (isImeComposing(e)) return
                                 if (e.key === 'Enter') handleSave()
                                 if (e.key === 'Escape') setIsEditing(false)
                             }}

@@ -4,6 +4,7 @@ import { toPng, toSvg } from 'html-to-image'
 import { FileDown, ImageDown, Network, Trash2, Upload } from 'lucide-react'
 import { parseCanvasDocument, validateCanvasDocument } from '../../../../../src/canvas_document.mjs'
 import { buildWikiLinkCanvas, fetchMarkdownForWikiGraph } from '../../model/wikiGraphGenerator.mjs'
+import { isImeComposing } from '../../../ime-guard.mjs'
 
 export function FileMenu({ isOpen = false, onClose, store }) {
     const fileInputRef = useRef(null)
@@ -14,6 +15,7 @@ export function FileMenu({ isOpen = false, onClose, store }) {
         if (!isOpen) return
 
         const handleKeyDown = (e) => {
+            if (isImeComposing(e)) return
             if (e.key === 'Escape') {
                 e.preventDefault()
                 onClose?.()

@@ -20,6 +20,7 @@ import {
 import { openCirclePicker } from './account-circle-picker.mjs'
 import { computeRelatedSpaceItems, extractAutoTags } from './note-taxonomy.mjs'
 import { offlineStore } from './offline-store.mjs'
+import { guardFormImeEnter, guardLiveInput, isImeComposing } from './ime-guard.mjs'
 
 const SHARE_HISTORY_CREATED_KEY = 'cf-notepad:share-history:created'
 const SHARE_HISTORY_VIEWED_KEY = 'cf-notepad:share-history:viewed'
@@ -1715,6 +1716,7 @@ export function initSpaceApp() {
             switchSpaceTab(btn.getAttribute('data-space-tab'))
         })
         btn.addEventListener('keydown', event => {
+            if (isImeComposing(event)) return
             let nextIdx = -1
             if (event.key === 'ArrowRight') nextIdx = (idx + 1) % spaceTabs.length
             else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + spaceTabs.length) % spaceTabs.length
@@ -1772,7 +1774,7 @@ export function initSpaceApp() {
         sortSelect.value = state.sort
     }
     let searchTimer = null
-    searchInput?.addEventListener('input', () => {
+    guardLiveInput(searchInput, () => {
         state.query = searchInput.value || ''
         if (searchClear) searchClear.hidden = !state.query.trim()
         state.page = 1
@@ -1781,6 +1783,17 @@ export function initSpaceApp() {
         searchTimer = setTimeout(() => {
             loadSpaceItems({ forceNetwork: true }).catch(err => setStatus(err?.message || 'Search failed', 'error'))
         }, 160)
+    })
+    searchInput?.addEventListener('keydown', event => {
+        if (isImeComposing(event)) return
+        if (event.key === 'Escape' && searchInput.value) {
+            event.preventDefault()
+            searchInput.value = ''
+            state.query = ''
+            if (searchClear) searchClear.hidden = true
+            state.page = 1
+            loadSpaceItems().catch(() => {})
+        }
     })
     searchClear?.addEventListener('click', () => {
         if (searchInput) searchInput.value = ''
@@ -1876,7 +1889,9 @@ export function initSpaceApp() {
         }
     })
 
-    $('passkey-register-form')?.addEventListener('submit', async event => {
+    const passkeyRegisterForm = $('passkey-register-form')
+    guardFormImeEnter(passkeyRegisterForm)
+    passkeyRegisterForm?.addEventListener('submit', async event => {
         event.preventDefault()
         setStatus('')
         const nickname = $('register-nickname')?.value || ''
@@ -1918,7 +1933,9 @@ export function initSpaceApp() {
         renderAuthVisibility()
     })
 
-    $('nickname-form')?.addEventListener('submit', async event => {
+    const nicknameForm = $('nickname-form')
+    guardFormImeEnter(nicknameForm)
+    nicknameForm?.addEventListener('submit', async event => {
         event.preventDefault()
         const nickname = $('account-nickname')?.value || ''
         try {
@@ -1931,7 +1948,9 @@ export function initSpaceApp() {
         }
     })
 
-    $('add-passkey-form')?.addEventListener('submit', async event => {
+    const addPasskeyForm = $('add-passkey-form')
+    guardFormImeEnter(addPasskeyForm)
+    addPasskeyForm?.addEventListener('submit', async event => {
         event.preventDefault()
         const deviceLabel = $('add-passkey-label')?.value || ''
         try {
@@ -1944,7 +1963,9 @@ export function initSpaceApp() {
         }
     })
 
-    $('create-circle-form')?.addEventListener('submit', async event => {
+    const createCircleForm = $('create-circle-form')
+    guardFormImeEnter(createCircleForm)
+    createCircleForm?.addEventListener('submit', async event => {
         event.preventDefault()
         const nameInput = $('create-circle-name')
         const enabledInput = $('create-circle-enabled')
@@ -1979,6 +2000,7 @@ export function initSpaceApp() {
         if (event.target === importModal) closeImportModal()
     })
     document.addEventListener('keydown', event => {
+        if (isImeComposing(event)) return
         if (event.key === 'Escape' && importModal && !importModal.hidden) {
             closeImportModal()
         }

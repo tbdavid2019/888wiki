@@ -1,3 +1,5 @@
+import { isImeComposing } from './ime-guard.mjs'
+
 const VIEWPORT_PADDING = 8
 const FLOATING_GAP = 8
 
@@ -145,6 +147,7 @@ export function setupDropdownMenus(documentRef = document, windowRef = window) {
             else open()
         })
         trigger.addEventListener('keydown', event => {
+            if (isImeComposing(event)) return
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault()
                 open({ focusFirst: event.key === 'ArrowDown' })
@@ -163,6 +166,7 @@ export function setupDropdownMenus(documentRef = document, windowRef = window) {
             }
         })
         menu.addEventListener('keydown', event => {
+            if (isImeComposing(event)) return
             if (event.target.closest('select, option, input, textarea')) return
             const items = getItems()
             const currentIndex = items.indexOf(documentRef.activeElement)

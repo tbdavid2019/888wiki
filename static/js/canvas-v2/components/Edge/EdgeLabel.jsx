@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Check } from 'lucide-react'
+import { isImeComposing } from '../../../ime-guard.mjs'
 
 export function EdgeLabel({
     id,
@@ -38,6 +39,7 @@ export function EdgeLabel({
                     value={localText}
                     onChange={(e) => setLocalText(e.target.value)}
                     onKeyDown={(e) => {
+                        if (isImeComposing(e)) return
                         if (e.key === 'Enter') handleSave()
                         if (e.key === 'Escape') onFinishEdit?.(label)
                     }}

@@ -83,6 +83,8 @@ Markdown 是 888wiki 的起點：以可攜的純文字撰寫，即時預覽數�
 
 點 Markdown 工具列的放大鏡開啟 **搜尋與取代**。可用上下箭頭瀏覽結果，或按 Enter 跳到下一筆、Shift+Enter 回到上一筆。點雙箭頭可展開取代欄位。
 
+- **全域 IME（中文／日韓輸入法）組字防護：** 涵蓋搜尋窗、內嵌表單、對話框、AI 協作列、命令面板、`/_space` 搜尋、離線工作區、管理後台與 Canvas v2 卡片／連線標籤；全面防護 `isComposing`、`keyCode === 229`、`compositionstart`/`compositionend` 追蹤與 Safari 組字結束後緊接的 `Enter`／`Escape` 時間窗，確保選字時絕不誤觸送出、取代、跳轉或關閉彈窗。
+
 ## 為 Agents 與自動化而設
 
 相容的 Agent／LLM 可透過原生 `/mcp`、瀏覽器 WebMCP 工具、REST API 與 OpenAPI 規格、`/llms.txt` 或已發布的 [Agent Skill](https://wiki.david888.com/.well-known/agent-skills/david888-wiki-publisher/SKILL.md) 讀取、建立及發布 Markdown、Block、Canvas 與 Excalidraw 內容（隨時執行 `npx --yes 888wiki-skill update --global -y` 即可保持同步），並依照文件定義的格式與權限操作。
