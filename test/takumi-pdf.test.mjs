@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
-import { renderMarkdownToPdf, createPdfResponse, buildPdfDocumentHtml } from '../src/pdf_service.mjs'
+import { renderMarkdownToPdf, createPdfResponse, buildPdfDocumentHtml, resolveRelativeUrlsForPdf } from '../src/pdf_service.mjs'
 import { EXPORT_DROPDOWN_MENU } from '../src/templates/common.js'
 
 const indexSource = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8')
@@ -41,6 +41,15 @@ test('buildPdfDocumentHtml produces styled wrapper with document title', () => {
     assert.match(html, /Test Document/)
     assert.match(html, /font-family/)
     assert.match(html, /Hello World/)
+})
+
+test('resolveRelativeUrlsForPdf resolves root-relative img src URLs against siteUrl while preserving protocol-relative and absolute URLs', () => {
+    const input = '<img src="/img/pic.png" alt="a"><img src="https://cdn.example.com/b.png"><img src="//cdn.example.com/c.png">'
+    const resolved = resolveRelativeUrlsForPdf(input, 'https://wiki.david888.com/')
+    assert.equal(
+        resolved,
+        '<img src="https://wiki.david888.com/img/pic.png" alt="a"><img src="https://cdn.example.com/b.png"><img src="//cdn.example.com/c.png">'
+    )
 })
 
 test('index.js registers Takumi-PDF routes for direct, note, and share exports', () => {

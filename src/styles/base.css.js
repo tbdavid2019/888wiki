@@ -55,17 +55,18 @@ export const getBaseCss = () => `
     font-display: swap;
 }
 
+/* 888wiki Gothic TW (SIL OFL 1.1 derivative of JetGothic TW / ChillDINGothic / Noto Sans CJK) */
 @font-face {
-    font-family: "GenJyuu Gothic CJK";
-    src: url("/fonts/GenJyuuGothic-Medium.woff2") format("woff2");
+    font-family: "888wiki Gothic TW";
+    src: url("/fonts/WikiGothicTW.woff2") format("woff2");
     font-style: normal;
-    font-weight: 500;
+    font-weight: 100 900;
     font-display: swap;
     unicode-range: U+3000-303F, U+3040-30FF, U+3100-312F, U+31A0-31BF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF, U+20000-2EBEF;
 }
 
 :root {
-    --editor-font-family: "GenJyuu Gothic CJK", "Maple Mono", "Menlo", "Monaco", "Courier New", monospace;
+    --editor-font-family: "888wiki Gothic TW", "JetBrains Mono", "SF Mono", "Monaco", "Cascadia Code", "Fira Code", "Maple Mono", "Consolas", "Menlo", monospace;
 ${getShareFontCssVars()}
     --preview-max-width: 100%;
     --toolbar-height: 28px;
@@ -4115,6 +4116,18 @@ html[data-ui-theme="dark"] .share-menu-trigger.is-published {
 }
 #language-selector .footer-rail-switch {
     --rail-checked-bg: var(--toolbar-active-bg);
+    min-width: var(--toolbar-height);
+    width: var(--toolbar-height);
+    padding: 0;
+}
+#language-selector .footer-rail-switch .btn-flip-front,
+#language-selector .footer-rail-switch .btn-flip-back {
+    padding: 0;
+    gap: 0;
+}
+#language-selector .footer-rail-switch .svg-icon {
+    width: 15px;
+    height: 15px;
 }
 .footer.footer-ide-edit #language-selector .footer-rail-switch {
     border-radius: 6px;
@@ -6149,7 +6162,7 @@ body.preview-device-mobile:not(.share-view) #preview-md.markdown-body > table {
     --pele-critical: #e45756;
     --pele-error: #e45756;
     --pele-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "PingFang SC", "Hiragino Sans GB", "Microsoft JhengHei", "Microsoft YaHei", "Noto Sans CJK TC", "Noto Sans CJK SC", "Source Han Sans TC", "Source Han Sans SC", Helvetica, Arial, sans-serif;
-    --pele-font-mono: "Maple Mono", "JetBrains Mono", "SF Mono", Consolas, monospace;
+    --pele-font-mono: "JetBrains Mono", "Maple Mono", "SF Mono", Consolas, monospace;
     --pele-radius: 6px;
 }
 .diagram-mermaid-render svg,
@@ -6279,7 +6292,7 @@ body.preview-device-mobile:not(.share-view) #preview-md.markdown-body > table {
 
 /* Slidev-Lite Theme Extensions */
 #presentation-container.active {
-    font-family: "GenJyuu Gothic CJK", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "888wiki Gothic TW", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     background:
         radial-gradient(circle at 50% 42%, rgba(30, 41, 59, 0.7) 0%, rgba(7, 11, 18, 0) 58%),
         #070b12;
@@ -6301,7 +6314,7 @@ body.preview-device-mobile:not(.share-view) #preview-md.markdown-body > table {
     width: 100%;
     height: 100%;
     text-align: left;
-    font-family: "GenJyuu Gothic CJK", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "888wiki Gothic TW", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     color: #e2e8f0;
     line-height: 1.45;
     box-sizing: border-box;
@@ -7246,6 +7259,18 @@ body.preview-device-mobile:not(.share-view) #preview-md.markdown-body > table {
     50% { transform: translate3d(4px, 0, 0); }
 }
 
+@media screen {
+    .print-export-content {
+        position: fixed;
+        left: -99999px;
+        top: 0;
+        width: 840px;
+        opacity: 0;
+        pointer-events: none;
+        z-index: -1;
+    }
+}
+
 @media print {
     @page {
         margin: 12mm 15mm;
@@ -7333,9 +7358,15 @@ body.preview-device-mobile:not(.share-view) #preview-md.markdown-body > table {
     .david-blocknote-ai-dock,
     #md-ai-dock,
     webtalk-widget,
+    web-talk-333,
+    [data-webtalk-room-id],
     [class*="webtalk"],
-    [id*="webtalk"] {
+    [id*="webtalk"],
+    [class*="web-talk"],
+    [id*="web-talk"] {
         display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
     }
 
     /* Reset layouts for page flow */
@@ -7366,6 +7397,12 @@ body.preview-device-mobile:not(.share-view) #preview-md.markdown-body > table {
         display: block !important;
         float: none !important;
         position: static !important;
+        left: auto !important;
+        top: auto !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+        z-index: auto !important;
         border: none !important;
         box-shadow: none !important;
         padding: 0 !important;
@@ -7394,6 +7431,17 @@ body.preview-device-mobile:not(.share-view) #preview-md.markdown-body > table {
     .markdown-body {
         background-color: transparent !important;
         color: #000 !important;
+    }
+
+    .markdown-body img,
+    .print-export-content img,
+    #book-print-container img {
+        max-width: 100% !important;
+        height: auto !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
     }
 
     /* High specificity reset to override body.share-view #preview-md.markdown-body > table negative margins */

@@ -40,7 +40,7 @@ test('font registry includes 3 local fonts and 9 Google Fonts CDN fonts without 
 
     for (const font of googleFonts) {
         assert.match(font.googleFontsUrl, /^https:\/\/fonts\.googleapis\.com\/css2\?family=/)
-        assert.match(font.familyCss, /^"GenJyuu Gothic CJK",/)
+        assert.match(font.familyCss, /^"888wiki Gothic TW",/)
     }
 
     assert.equal(SHARE_FONT_MAP.monolisa, undefined)

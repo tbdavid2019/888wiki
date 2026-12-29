@@ -8578,18 +8578,165 @@ themeCss + '\\n' +
                 }
             };
 
-            const handlePrint = () => {
+            const WEBTALK_PRINT_SELECTOR = 'webtalk-widget, web-talk-333, [data-webtalk-room-id], [class*="webtalk"], [id*="webtalk"], [class*="web-talk"], [id*="web-talk"]';
+            const hiddenWebtalkNodes = [];
+
+            const hideWebtalkForPrint = () => {
+                document.querySelectorAll(WEBTALK_PRINT_SELECTOR).forEach(el => {
+                    if (!hiddenWebtalkNodes.some(entry => entry.el === el)) {
+                        hiddenWebtalkNodes.push({
+                            el,
+                            display: el.style.getPropertyValue('display'),
+                            displayPriority: el.style.getPropertyPriority('display'),
+                            visibility: el.style.getPropertyValue('visibility'),
+                            visibilityPriority: el.style.getPropertyPriority('visibility'),
+                        });
+                    }
+                    el.style.setProperty('display', 'none', 'important');
+                    el.style.setProperty('visibility', 'hidden', 'important');
+                });
+            };
+
+            const restoreWebtalkAfterPrint = () => {
+                while (hiddenWebtalkNodes.length) {
+                    const entry = hiddenWebtalkNodes.pop();
+                    if (!entry?.el) continue;
+                    if (entry.display) {
+                        entry.el.style.setProperty('display', entry.display, entry.displayPriority || '');
+                    } else {
+                        entry.el.style.removeProperty('display');
+                    }
+                    if (entry.visibility) {
+                        entry.el.style.setProperty('visibility', entry.visibility, entry.visibilityPriority || '');
+                    } else {
+                        entry.el.style.removeProperty('visibility');
+                    }
+                }
+            };
+
+            const getPrintSourceRoot = () => {
+                if (APP_STATE.editorFormat === 'block') {
+                    const blockEditorEl = document.querySelector('.bn-editor, .tiptap, .ProseMirror');
+                    if (blockEditorEl) return blockEditorEl;
+                }
+                return document.querySelector('#preview-md, #preview-plain, .markdown-body');
+            };
+
+            const upgradeImagesForPrint = (containerEl, sourceRoot) => {
+                if (!containerEl) return;
+                if (sourceRoot) {
+                    const sourceCanvases = Array.from(sourceRoot.querySelectorAll('canvas'));
+                    const targetCanvases = Array.from(containerEl.querySelectorAll('canvas'));
+                    targetCanvases.forEach((targetCanvas, index) => {
+                        const srcCanvas = sourceCanvases[index];
+                        if (!srcCanvas) return;
+                        try {
+                            const dataUrl = srcCanvas.toDataURL('image/png');
+                            if (!dataUrl || dataUrl === 'data:,') return;
+                            const img = document.createElement('img');
+                            img.src = dataUrl;
+                            img.alt = srcCanvas.getAttribute('aria-label') || 'Chart';
+                            img.style.maxWidth = '100%';
+                            img.style.height = 'auto';
+                            img.style.display = 'block';
+                            targetCanvas.replaceWith(img);
+                        } catch (e) {}
+                    });
+                }
+                containerEl.querySelectorAll('img').forEach(img => {
+                    const lazySrc = img.getAttribute('data-src');
+                    if (lazySrc && !img.getAttribute('src')) {
+                        img.setAttribute('src', lazySrc);
+                    }
+                    if (img.getAttribute('loading') === 'lazy') {
+                        img.removeAttribute('loading');
+                    }
+                    try { img.loading = 'eager'; } catch (e) {}
+                    try { img.decoding = 'sync'; } catch (e) {}
+                });
+            };
+
+            const waitForPrintMedia = async (containerEl, timeoutMs = 4000) => {
+                if (!containerEl) return;
+                const imgs = Array.from(containerEl.querySelectorAll('img'));
+                const imgPromises = imgs.map(img => {
+                    const waitLoad = (img.complete && img.naturalWidth > 0)
+                        ? Promise.resolve()
+                        : new Promise(resolve => {
+                            if (img.complete) {
+                                resolve();
+                                return;
+                            }
+                            const done = () => {
+                                img.removeEventListener('load', done);
+                                img.removeEventListener('error', done);
+                                resolve();
+                            };
+                            img.addEventListener('load', done, { once: true });
+                            img.addEventListener('error', done, { once: true });
+                        });
+                    return waitLoad.then(() => (typeof img.decode === 'function' ? img.decode().catch(() => {}) : undefined));
+                });
+                const fontReady = (document.fonts && document.fonts.ready)
+                    ? document.fonts.ready.catch(() => {})
+                    : Promise.resolve();
+                await Promise.race([
+                    Promise.all([fontReady, ...imgPromises]),
+                    new Promise(resolve => setTimeout(resolve, timeoutMs)),
+                ]);
+            };
+
+            let nativePrintFallbackEl = null;
+
+            window.addEventListener('beforeprint', () => {
+                hideWebtalkForPrint();
+                document.querySelectorAll('#preview-md img, #preview-plain img, .bn-editor img, .ProseMirror img').forEach(img => {
+                    if (img.getAttribute('loading') === 'lazy') img.removeAttribute('loading');
+                    try { img.loading = 'eager'; } catch (e) {}
+                });
+                if (!document.body.classList.contains('print-export-active') && APP_STATE.editorFormat === 'block') {
+                    const sourceRoot = getPrintSourceRoot();
+                    const html = getExportHtmlContent();
+                    if (html) {
+                        nativePrintFallbackEl = document.createElement('div');
+                        nativePrintFallbackEl.className = 'print-export-content markdown-body';
+                        nativePrintFallbackEl.setAttribute('aria-hidden', 'true');
+                        nativePrintFallbackEl.innerHTML = html;
+                        upgradeImagesForPrint(nativePrintFallbackEl, sourceRoot);
+                        document.body.appendChild(nativePrintFallbackEl);
+                        document.body.classList.add('print-export-active');
+                    }
+                }
+            });
+
+            window.addEventListener('afterprint', () => {
+                restoreWebtalkAfterPrint();
+                if (nativePrintFallbackEl) {
+                    nativePrintFallbackEl.remove();
+                    nativePrintFallbackEl = null;
+                    document.body.classList.remove('print-export-active');
+                }
+            });
+
+            const handlePrint = async () => {
+                document.querySelectorAll('.print-export-content').forEach(el => el.remove());
+                const sourceRoot = getPrintSourceRoot();
                 const printContent = document.createElement('div');
                 printContent.className = 'print-export-content markdown-body';
                 printContent.setAttribute('aria-hidden', 'true');
                 printContent.innerHTML = getExportHtmlContent();
-                printContent.style.display = 'none';
+                upgradeImagesForPrint(printContent, sourceRoot);
+                upgradeImagesForPrint(sourceRoot, null);
                 document.body.appendChild(printContent);
                 document.body.classList.add('print-export-active');
+                hideWebtalkForPrint();
+
+                await waitForPrintMedia(printContent, 4000);
 
                 const cleanup = () => {
                     printContent.remove();
                     document.body.classList.remove('print-export-active');
+                    restoreWebtalkAfterPrint();
                     window.removeEventListener('afterprint', cleanup);
                 };
                 window.addEventListener('afterprint', cleanup, { once: true });

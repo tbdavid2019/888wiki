@@ -13,7 +13,7 @@ export const SHARE_FONTS = Object.freeze([
         label: 'JetBrains Mono',
         shortLabel: 'JB',
         source: 'local',
-        familyCss: '"GenJyuu Gothic CJK", "JetBrains Mono", "SF Mono", "Monaco", "Cascadia Code", "Fira Code", "JetBrains Mono NL", "Roboto Mono", "Consolas", "Menlo", monospace',
+        familyCss: '"888wiki Gothic TW", "JetBrains Mono", "SF Mono", "Monaco", "Cascadia Code", "Fira Code", "JetBrains Mono NL", "Roboto Mono", "Consolas", "Menlo", monospace',
         googleFontsUrl: '',
     },
     {
@@ -21,7 +21,7 @@ export const SHARE_FONTS = Object.freeze([
         label: 'Maple Mono',
         shortLabel: 'Maple',
         source: 'local',
-        familyCss: '"GenJyuu Gothic CJK", "Maple Mono", "Menlo", "Monaco", "Courier New", monospace',
+        familyCss: '"888wiki Gothic TW", "Maple Mono", "Menlo", "Monaco", "Courier New", monospace',
         googleFontsUrl: '',
     },
     {
@@ -29,7 +29,7 @@ export const SHARE_FONTS = Object.freeze([
         label: 'Luciole Mono',
         shortLabel: 'Luciole',
         source: 'local',
-        familyCss: '"GenJyuu Gothic CJK", "Luciole Mono", "SF Mono", "Monaco", "Menlo", monospace',
+        familyCss: '"888wiki Gothic TW", "Luciole Mono", "SF Mono", "Monaco", "Menlo", monospace',
         googleFontsUrl: '',
     },
     {
@@ -37,7 +37,7 @@ export const SHARE_FONTS = Object.freeze([
         label: 'Fira Code',
         shortLabel: 'Fira Code',
         source: 'google-fonts',
-        familyCss: '"GenJyuu Gothic CJK", "Fira Code", "SF Mono", "Monaco", "Menlo", monospace',
+        familyCss: '"888wiki Gothic TW", "Fira Code", "SF Mono", "Monaco", "Menlo", monospace',
         googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&display=swap',
     },
     {
@@ -45,7 +45,7 @@ export const SHARE_FONTS = Object.freeze([
         label: 'Google Sans Code',
         shortLabel: 'GS Code',
         source: 'google-fonts',
-        familyCss: '"GenJyuu Gothic CJK", "Google Sans Code", "SF Mono", "Monaco", "Menlo", monospace',
+        familyCss: '"888wiki Gothic TW", "Google Sans Code", "SF Mono", "Monaco", "Menlo", monospace',
         googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Google+Sans+Code:wght@400;500;600;700&display=swap',
     },
     {
@@ -53,7 +53,7 @@ export const SHARE_FONTS = Object.freeze([
         label: 'Geist Mono',
         shortLabel: 'Geist Mono',
         source: 'google-fonts',
-        familyCss: '"GenJyuu Gothic CJK", "Geist Mono", "SF Mono", "Monaco", "Menlo", monospace',
+        familyCss: '"888wiki Gothic TW", "Geist Mono", "SF Mono", "Monaco", "Menlo", monospace',
         googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&display=swap',
     },
     {
@@ -61,7 +61,7 @@ export const SHARE_FONTS = Object.freeze([
         label: 'Source Code Pro',
         shortLabel: 'Source Code',
         source: 'google-fonts',
-        familyCss: '"GenJyuu Gothic CJK", "Source Code Pro", "SF Mono", "Monaco", "Menlo", monospace',
+        familyCss: '"888wiki Gothic TW", "Source Code Pro", "SF Mono", "Monaco", "Menlo", monospace',
         googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500;600;700&display=swap',
     },
     {
@@ -69,7 +69,7 @@ export const SHARE_FONTS = Object.freeze([
         label: 'Intel One Mono',
         shortLabel: 'Intel One',
         source: 'google-fonts',
-        familyCss: '"GenJyuu Gothic CJK", "Intel One Mono", "SF Mono", "Monaco", "Menlo", monospace',
+        familyCss: '"888wiki Gothic TW", "Intel One Mono", "SF Mono", "Monaco", "Menlo", monospace',
         googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Intel+One+Mono:wght@400;500;600;700&display=swap',
     },
     {
@@ -77,7 +77,7 @@ export const SHARE_FONTS = Object.freeze([
         label: 'Lilex',
         shortLabel: 'Lilex',
         source: 'google-fonts',
-        familyCss: '"GenJyuu Gothic CJK", "Lilex", "SF Mono", "Monaco", "Menlo", monospace',
+        familyCss: '"888wiki Gothic TW", "Lilex", "SF Mono", "Monaco", "Menlo", monospace',
         googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Lilex:wght@400;500;600;700&display=swap',
     },
     {
@@ -85,7 +85,7 @@ export const SHARE_FONTS = Object.freeze([
         label: 'Atkinson Hyperlegible Mono',
         shortLabel: 'Atkinson Mono',
         source: 'google-fonts',
-        familyCss: '"GenJyuu Gothic CJK", "Atkinson Hyperlegible Mono", "SF Mono", "Monaco", "Menlo", monospace',
+        familyCss: '"888wiki Gothic TW", "Atkinson Hyperlegible Mono", "SF Mono", "Monaco", "Menlo", monospace',
         googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;500;600;700&display=swap',
     },
     {
@@ -93,7 +93,7 @@ export const SHARE_FONTS = Object.freeze([
         label: 'Atkinson Hyperlegible',
         shortLabel: 'Atkinson',
         source: 'google-fonts',
-        familyCss: '"GenJyuu Gothic CJK", "Atkinson Hyperlegible", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+        familyCss: '"888wiki Gothic TW", "Atkinson Hyperlegible", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap',
     },
     {
@@ -101,7 +101,7 @@ export const SHARE_FONTS = Object.freeze([
         label: 'Anonymous Pro',
         shortLabel: 'Anonymous Pro',
         source: 'google-fonts',
-        familyCss: '"GenJyuu Gothic CJK", "Anonymous Pro", "SF Mono", "Monaco", "Menlo", monospace',
+        familyCss: '"888wiki Gothic TW", "Anonymous Pro", "SF Mono", "Monaco", "Menlo", monospace',
         googleFontsUrl: 'https://fonts.googleapis.com/css2?family=Anonymous+Pro:wght@400;700&display=swap',
     },
 ])

@@ -380,6 +380,15 @@ export function normalizeAllSvgsInHtml(html, maxContentWidth = 520) {
     })
 }
 
+export function resolveRelativeUrlsForPdf(html = '', siteUrl = 'https://wiki.david888.com') {
+    if (!html || !siteUrl) return html
+    const base = String(siteUrl).replace(/\/+$/, '')
+    return String(html).replace(
+        /(<img\b[^>]*?\bsrc=["'])(\/(?!\/)[^"']*)(["'])/gi,
+        (_, prefix, path, suffix) => `${prefix}${base}${path}${suffix}`
+    )
+}
+
 /**
  * Renders HTML content directly to a PDF binary buffer (Uint8Array)
  * @param {string} rawHtml - Input HTML content
@@ -399,18 +408,21 @@ export async function renderHtmlToPdf(rawHtml = '', options = {}) {
     // 1. Convert any unrendered Mermaid diagrams to vector SVG
     let processedHtml = await convertMermaidBlocksToSvg(rawHtml)
 
-    // 2. Normalize and scale all SVG dimensions for high-resolution A4 readability
+    // 2. Resolve relative image URLs (e.g. /img/...) to absolute URLs for Takumi fetcher
+    processedHtml = resolveRelativeUrlsForPdf(processedHtml, siteUrl)
+
+    // 3. Normalize and scale all SVG dimensions for high-resolution A4 readability
     const maxContentWidth = landscape ? 740 : 520
     processedHtml = normalizeAllSvgsInHtml(processedHtml, maxContentWidth)
 
-    // 3. Wrap with styled layout
+    // 4. Wrap with styled layout
     const documentHtml = buildPdfDocumentHtml(processedHtml, { title })
 
-    // 3. Parse to Takumi node tree and extract Emojis
+    // 5. Parse to Takumi node tree and extract Emojis
     const { node } = fromHtml(documentHtml)
     const processedNode = extractEmojis(node, 'twemoji')
 
-    // 4. Build Header & Footer nodes with page counters
+    // 6. Build Header & Footer nodes with page counters
     const safeTitle = (title || 'David888 Wiki').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     const headerHtml = `
         <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 8.5px; color: #9ca3af; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; font-family: 'Noto Sans TC', 'Inter', sans-serif;">
@@ -429,10 +441,10 @@ export async function renderHtmlToPdf(rawHtml = '', options = {}) {
     const headerNode = extractEmojis(fromHtml(headerHtml).node, 'twemoji')
     const footerNode = extractEmojis(fromHtml(footerHtml).node, 'twemoji')
 
-    // 5. Fetch / reuse Google Fonts (Noto Sans TC, JetBrains Mono, Inter)
+    // 7. Fetch / reuse Google Fonts (Noto Sans TC, JetBrains Mono, Inter)
     const fonts = await getPdfFonts()
 
-    // 6. Execute Takumi-PDF vector rendering
+    // 8. Execute Takumi-PDF vector rendering
     const pdfBytes = await takumi.render(processedNode, {
         size,
         landscape,
@@ -440,6 +452,9 @@ export async function renderHtmlToPdf(rawHtml = '', options = {}) {
         header: headerNode,
         footer: footerNode,
         fonts,
+        images: {
+            throwOnError: false,
+        },
         metadata: {
             title,
             authors: [author],

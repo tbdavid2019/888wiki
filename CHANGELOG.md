@@ -2,6 +2,13 @@
 
 ## [2026-12-29]
 
+- **編輯區預設字體（JetBrains Mono + JetGothic WOFF2）、精簡語系圖示與列印／PDF 圖片及 WebTalk 修復**：
+  - **中文字體預設升級為 `888wiki Gothic TW`（`JetGothic-TW` v0.60 轉檔版，[src/styles/base.css.js](file:///home/antigravity/tbdavid2019/888wiki/src/styles/base.css.js)、[src/font_data.js](file:///home/antigravity/tbdavid2019/888wiki/src/font_data.js)、[src/theme_data.js](file:///home/antigravity/tbdavid2019/888wiki/src/theme_data.js)）**：將 `Transparence1/JetGothic` v0.60 的 `JetGothic-TW.ttf`（14.8 MB）移除韓文區段並透過 `fonttools` + `brotli` 壓縮轉換為 `static/fonts/WikiGothicTW.woff2`（4.9 MB，保留 32,842 個繁簡漢字、假名、注音與台灣置中標點），同時依 SIL OFL 1.1 保留字體名稱（RFN `JetGothic`）規範重命名為 `888wiki Gothic TW` 並附 `static/fonts/LICENSE-WikiGothicTW-OFL.txt`，取代原本的 `GenJyuuGothic-Medium.woff2`。
+  - **英文字體全站預設為 `JetBrains Mono`（[src/styles/base.css.js](file:///home/antigravity/tbdavid2019/888wiki/src/styles/base.css.js)）**：將 `--editor-font-family` 與 `--pele-font-mono` 由 `"Maple Mono"` 優先改為 `"JetBrains Mono"` 優先，使編輯區、預覽區、分享頁與圖表一致以 `JetBrains Mono` 作為預設英文／等寬字體。
+  - **精簡底欄右下角語系切換按鈕（[src/templates/common.js](file:///home/antigravity/tbdavid2019/888wiki/src/templates/common.js)、[src/styles/base.css.js](file:///home/antigravity/tbdavid2019/888wiki/src/styles/base.css.js)）**：移除冗長的 `中 / EN` 文字佔位，改為緊湊方型圖示按鈕（僅保留 `文A` 語言圖示與完整雙語提示文字），大幅節省底欄寬度。
+  - **修復列印混入 WebTalk 與圖片遺漏問題（[src/templates/base.js](file:///home/antigravity/tbdavid2019/888wiki/src/templates/base.js)、[src/styles/base.css.js](file:///home/antigravity/tbdavid2019/888wiki/src/styles/base.css.js)、[src/pdf_service.mjs](file:///home/antigravity/tbdavid2019/888wiki/src/pdf_service.mjs)）**：
+    - 在 `@media print` 與 `beforeprint`/`afterprint` 補齊 `web-talk-333`、`webtalk-widget`、`[data-webtalk-room-id]` 及 `[class*="web-talk"]`/`[id*="web-talk"]` 隱藏與內聯強制遮蔽，徹底避免瀏覽器擴充功能或內嵌小工具被印出（無需移除 WebTalk）。
+    - 將 `.print-export-content` 改為畫面外（offscreen）預載而非 `display: none`，於列印前自動把 `loading="lazy"` 轉為 `eager`、將互動 `<canvas>`（如 ECharts）轉為 PNG 圖片並等待圖片解碼與字體就緒後再呼叫 `window.print()`，同時補齊原生 `Cmd/Ctrl + P` 與 `takumi-pdf` 相對路徑圖片（`/img/...`）解析及單張圖片容錯。
 - **NPM 正式相依自動更新**：`@mantine/core` (`9.9.1` → `9.9.2`), `@mantine/hooks` (`9.9.1` → `9.9.2`), `@takumi-rs/helpers` (`2.23.2` → `2.24.2`), `html-to-image` (`2.3.2` → `2.3.70`), `lucide-react` (`1.95.0` → `1.96.0`)。
 - **NPM overrides 自動更新**：`katex` (`0.19.1` → `0.19.4`)。
 - **自動化驗證與資產同步**：已重編譯 BlockNote / Canvas / Excalidraw / PaddleOCR 前端 bundle 並通過全套單元測試。

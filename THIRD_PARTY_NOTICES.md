@@ -56,3 +56,13 @@ The Canvas v2 user interface and interaction layer adapts the architecture, patt
 | `src/web/topic/components/TopicWorkspace/MainToolbar.tsx` | `static/js/canvas-v2/components/Toolbar/MainToolbar.jsx` | Compact bottom toolbar for adding nodes, undo/redo, fit view, import/export |
 | `src/web/topic/diagramStore/store.ts` | `static/js/canvas-v2/store/createCanvasStore.mjs` | Zustand store with history temporal pattern |
 | `src/web/topic/diagramStore/createDeleteActions.ts` | `static/js/canvas-v2/model/canvasCommands.mjs` | Node/Edge transactional commands |
+
+## Bundled Fonts
+
+### 888wiki Gothic TW (`static/fonts/WikiGothicTW.woff2`)
+
+- **Upstream source**: `Transparence1/JetGothic` (`versions/v0.60`, `JetGothic-TW.ttf`, commit/tag `v0.60`)
+- **License**: SIL Open Font License 1.1 (`static/fonts/LICENSE-WikiGothicTW-OFL.txt`)
+- **Reserved Font Name (RFN)**: `JetGothic`
+- **Modifications**: Converted from TrueType (`.ttf`) to WOFF2 (`.woff2`), subsetted to remove Korean Hangul blocks while retaining Traditional/Simplified Hanzi, Kana, Bopomofo, and Taiwan-centered punctuation (32,842 codepoints), and renamed internally (`name` IDs `1`, `3`, `4`, `6`, `16`) to `888wiki Gothic TW` (`888wikiGothicTW-Regular`) in compliance with SIL OFL 1.1 Section 3.
+- **Upstream credits**: ChillDINGothic (Warren2060), D-DIN (Datto, Inc. & Charles Nix / Monotype), Noto Sans CJK (Google), M+ Fonts (Coji Morishita), and Hada Condensed.

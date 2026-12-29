@@ -42,11 +42,11 @@ test('centers the reading progress control on the left side of share and edit pr
     )
 })
 
-test('uses GenJyuu Gothic for Chinese while preserving the existing Latin font stack', () => {
-    assert.match(baseCss, /font-family: "GenJyuu Gothic CJK"/)
-    assert.match(baseCss, /GenJyuuGothic-Medium\.woff2/)
+test('uses 888wiki Gothic TW (JetGothic derivative) for Chinese while defaulting Latin to JetBrains Mono', () => {
+    assert.match(baseCss, /font-family: "888wiki Gothic TW"/)
+    assert.match(baseCss, /WikiGothicTW\.woff2/)
     assert.match(baseCss, /unicode-range:/)
-    assert.match(baseCss, /--editor-font-family: "GenJyuu Gothic CJK", "Maple Mono"/)
+    assert.match(baseCss, /--editor-font-family: "888wiki Gothic TW", "JetBrains Mono"/)
 })
 
 test('keeps the editor preview on the CJK-aware font stack after a theme is applied', () => {

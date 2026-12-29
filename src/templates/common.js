@@ -274,11 +274,11 @@ export const RAIL_SWITCH = ({ className = '', checked = false, checkedTitle = ''
 >
   <span class="btn-flip-front" aria-hidden="true">
     ${uncheckedIcon ? `<span class="footer-rail-icon">${uncheckedIcon}</span>` : ''}
-    <span class="footer-rail-value">${uncheckedText}</span>
+    ${uncheckedText ? `<span class="footer-rail-value">${uncheckedText}</span>` : ''}
   </span>
   <span class="btn-flip-back" aria-hidden="true">
     ${checkedIcon ? `<span class="footer-rail-icon">${checkedIcon}</span>` : ''}
-    <span class="footer-rail-value">${checkedText}</span>
+    ${checkedText ? `<span class="footer-rail-value">${checkedText}</span>` : ''}
   </span>
 </button>
 `
@@ -748,16 +748,19 @@ export const PASSKEY_DROPDOWN_MENU = (lang, { accountEnabled = false, isBurnInte
     `
 }
 
-const LANGUAGE_SELECTOR_CONTROL = (lang, t) => `
+const LANGUAGE_SELECTOR_CONTROL = (lang, t) => {
+    const isZh = lang === 'zh-TW'
+    const tooltip = isZh ? '語言：繁體中文（點擊切換 English）' : 'Language: English (Switch to 繁體中文)'
+    return `
     <div class="footer-control-group footer-toggle-control-group">
         <div id="language-selector">
             ${RAIL_SWITCH({
-                checked: lang === 'zh-TW',
-                checkedTitle: 'Language / 語言：中文 → English',
-                uncheckedTitle: 'Language / 語言：English → 中文',
-                checkedText: '中 / EN',
-                uncheckedText: 'EN / 中',
-                ariaLabel: `${t.language} (中文 / English)`,
+                checked: isZh,
+                checkedTitle: '語言：繁體中文（點擊切換 English）',
+                uncheckedTitle: 'Language: English (Switch to 繁體中文)',
+                checkedText: '',
+                uncheckedText: '',
+                ariaLabel: tooltip,
                 checkedValue: 'zh-TW',
                 uncheckedValue: 'en-US',
                 checkedIcon: SVG_ICONS.languages,
@@ -766,6 +769,7 @@ const LANGUAGE_SELECTOR_CONTROL = (lang, t) => `
         </div>
     </div>
 `
+}
 
 export const SHARE_META_BAR = ({ lang = 'zh-TW', viewCount, updateAt, isAuthor = false, sharePath = '' } = {}) => {
     if (!sharePath) return ''

@@ -58,8 +58,8 @@
     },
     {
       "id": "layout-controls",
-      "zh-TW": "小訣竅：底欄右側分段開關可切換預覽、左右／上下排列與桌面／行動模擬；點「主題」可一次設定深淺外觀、字體、寬度與 20 套排版主題，右側「中 / EN」可直覺切換語系，「工具」收錄字數統計、Cite 與開發文件。",
-      "en-US": "Tip: Bottom bar toggles switch Preview, Side/Stack layout, and Desktop/Mobile simulation. Click 'Theme' for UI polarity, fonts, widths, and 20 themes; '中 / EN' switches language; and 'Tools' opens stats, Cite, and docs."
+      "zh-TW": "小訣竅：底欄右側分段開關可切換預覽、左右／上下排列與桌面／行動模擬；點「主題」可一次設定深淺外觀、字體、寬度與 20 套排版主題，右側「文A」圖示可直覺切換語系，「工具」收錄字數統計、Cite 與開發文件。",
+      "en-US": "Tip: Bottom bar toggles switch Preview, Side/Stack layout, and Desktop/Mobile simulation. Click 'Theme' for UI polarity, fonts, widths, and 20 themes; the language icon button switches language; and 'Tools' opens stats, Cite, and docs."
     },
     {
       "id": "quick-share-url",
