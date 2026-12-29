@@ -3041,6 +3041,9 @@ html[data-ui-theme="dark"] .share-menu-trigger.is-published {
     width: 100%;
     min-width: 0;
 }
+.cp-font-btn-wide {
+    grid-column: 1 / -1;
+}
 .cp-font-btn-label {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3055,6 +3058,11 @@ html[data-ui-theme="dark"] .share-menu-trigger.is-published {
     background: color-mix(in srgb, currentColor 12%, transparent);
     opacity: 0.78;
     flex-shrink: 0;
+}
+.cp-font-badge-cjk {
+    background: color-mix(in srgb, var(--toolbar-accent, #a9471d) 14%, transparent);
+    color: var(--toolbar-accent, #a9471d);
+    opacity: 0.95;
 }
 .theme-appearance-label {
     font-size: 12.5px;

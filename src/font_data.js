@@ -9,6 +9,17 @@ export const DEFAULT_SHARE_FONT = 'jetbrains'
 
 export const SHARE_FONTS = Object.freeze([
     {
+        id: 'wiki-gothic-tw',
+        label: '888wiki Gothic TW',
+        shortLabel: 'Gothic TW',
+        source: 'local',
+        badge: '中文預設',
+        badgeEn: 'CJK Default',
+        wide: true,
+        familyCss: '"888wiki Gothic TW", "JetBrains Mono", "SF Mono", "Monaco", "Cascadia Code", "Fira Code", "JetBrains Mono NL", "Roboto Mono", "Consolas", "Menlo", monospace',
+        googleFontsUrl: '',
+    },
+    {
         id: 'jetbrains',
         label: 'JetBrains Mono',
         shortLabel: 'JB',

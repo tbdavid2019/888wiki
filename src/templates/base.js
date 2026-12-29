@@ -8118,17 +8118,6 @@ ${getShareFontBodyCss()}
     </script>
 
     <script>
-        const isImeComposing = (e) => Boolean(window.__imeGuard ? window.__imeGuard.isImeComposing(e) : (e && (e.isComposing || e.keyCode === 229 || e.which === 229)));
-        const guardLiveInput = (el, fn) => {
-            if (window.__imeGuard && typeof window.__imeGuard.guardLiveInput === 'function') {
-                return window.__imeGuard.guardLiveInput(el, fn);
-            }
-            if (!el || typeof el.addEventListener !== 'function' || typeof fn !== 'function') return () => {};
-            let composing = false;
-            el.addEventListener('compositionstart', () => { composing = true; });
-            el.addEventListener('compositionend', (e) => { composing = false; fn.call(el, e); });
-            el.addEventListener('input', (e) => { if (!composing && !e?.isComposing) fn.call(el, e); });
-        };
         const THEMES = ${safeJsonForInlineScript(THEMES)};
         const SHARE_FONTS = ${safeJsonForInlineScript(SHARE_FONTS.map(({ id, label, shortLabel, source, googleFontsUrl }) => ({ id, label, shortLabel, source, googleFontsUrl })))};
         const SHARE_FONTS_META = Object.fromEntries(SHARE_FONTS.map(font => [font.id, font]));

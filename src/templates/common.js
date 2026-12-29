@@ -488,12 +488,23 @@ export const THEME_DROPDOWN_MENU = (lang, currentTheme, getThemeLabel, { width =
                                 <span class="theme-appearance-hint">${isZh ? `${SHARE_FONTS.filter(f => f.source === 'local').length} 本機 + ${SHARE_FONTS.filter(f => f.source === 'google-fonts').length} Google Fonts 按需載入` : `${SHARE_FONTS.filter(f => f.source === 'local').length} Local + ${SHARE_FONTS.filter(f => f.source === 'google-fonts').length} Google Fonts on demand`}</span>
                             </div>
                             <div class="cp-font-grid" role="group" aria-label="${isZh ? '預覽字體' : 'Preview Font'}">
-                                ${SHARE_FONTS.map(font => `
-                                    <button type="button" class="cp-seg-btn cp-font-btn" data-cp-font="${font.id}" title="${font.source === 'google-fonts' ? `${font.label} (Google Fonts)` : `${font.label} (${isZh ? '內建' : 'Built-in'})`}">
+                                ${SHARE_FONTS.map(font => {
+                                    const badgeText = font.source === 'google-fonts'
+                                        ? 'GF'
+                                        : (font.badge ? (isZh ? font.badge : (font.badgeEn || font.badge)) : '')
+                                    const badgeClass = font.source === 'google-fonts'
+                                        ? 'cp-font-badge'
+                                        : 'cp-font-badge cp-font-badge-cjk'
+                                    const titleHint = font.source === 'google-fonts'
+                                        ? `${font.label} (Google Fonts)`
+                                        : (font.badge ? `${font.label} (${isZh ? '內建中文黑體' : 'Built-in CJK'})` : `${font.label} (${isZh ? '內建' : 'Built-in'})`)
+                                    return `
+                                    <button type="button" class="cp-seg-btn cp-font-btn${font.wide ? ' cp-font-btn-wide' : ''}" data-cp-font="${font.id}" title="${titleHint}">
                                         <span class="cp-font-btn-label">${font.label}</span>
-                                        ${font.source === 'google-fonts' ? '<span class="cp-font-badge" aria-hidden="true">GF</span>' : ''}
+                                        ${badgeText ? `<span class="${badgeClass}" aria-hidden="true">${badgeText}</span>` : ''}
                                     </button>
-                                `).join('')}
+                                `
+                                }).join('')}
                             </div>
                         </div>
                         <div class="theme-appearance-row">
@@ -1306,7 +1317,7 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
                                                     <button type="button" class="dropdown-item share-font-item ${isActive ? 'is-active' : ''}" data-cp-font="${font.id}" role="menuitem">
                                                         <span class="share-font-item-name">${font.label}</span>
                                                         <span class="share-font-item-meta">
-                                                            ${font.source === 'google-fonts' ? '<span class="cp-font-badge">GF</span>' : ''}
+                                                            ${font.source === 'google-fonts' ? '<span class="cp-font-badge">GF</span>' : (font.badge ? `<span class="cp-font-badge cp-font-badge-cjk">${lang === 'zh-TW' ? font.badge : (font.badgeEn || font.badge)}</span>` : '')}
                                                             ${isActive ? '<span class="share-font-item-check" aria-hidden="true">✓</span>' : ''}
                                                         </span>
                                                     </button>
