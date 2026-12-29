@@ -1,0 +1,92 @@
+name: Weekly Upstream Update and Push
+
+on:
+  schedule:
+    # Monday 11:23 Asia/Taipei
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: upstream-update-main
+  cancel-in-progress: false
+
+jobs:
+  update-and-push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      issues: write
+      actions: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install baseline dependencies cleanly
+        run: npm ci --legacy-peer-deps
+
+      - name: Check and update compatible npm packages
+        id: deps
+        run: python3 scripts/update-upstream-deps.py
+
+      - name: Summarize no-op check
+        if: steps.deps.outputs.changed != 'true'
+        run: echo "All compatible npm dependencies in 888wiki are already up to date." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run full bundle rebuild and test suite
+        if: steps.deps.outputs.changed == 'true'
+        run: npm test
+
+      - name: Commit and push verified updates to main
+        if: steps.deps.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json CHANGELOG.md static/js/ src/skills/agent-skill.generated.mjs
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(deps): automated weekly upstream update"
+            git fetch origin main
+            git rebase origin/main
+            git push origin HEAD:main
+          fi
+
+      - name: Trigger production deployment
+        if: steps.deps.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run deploy.yml --ref main
+
+      - name: Resolve failure alert issue on success
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          title="[Automation] Upstream update check failed"
+          issue_number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq '.[] | select(.title == "[Automation] Upstream update check failed") | .number' | head -n 1)
+          if [ -n "$issue_number" ]; then
+            gh issue close "$issue_number" --comment "Resolved by successful run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          fi
+
+      - name: Open or update failure alert issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          title="[Automation] Upstream update check failed"
+          run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          body="Scheduled/manual workflow \`Weekly Upstream Update and Push\` failed.\n\n- Run: ${run_url}\n- Event: \`${{ github.event_name }}\`\n- Ref: \`${{ github.ref }}\`"
+          issue_number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq '.[] | select(.title == "[Automation] Upstream update check failed") | .number' | head -n 1)
+          if [ -n "$issue_number" ]; then
+            gh issue comment "$issue_number" --body "$(printf '%b' "$body")"
+          else
+            gh issue create --title "$title" --body "$(printf '%b' "$body")"
+          fi
