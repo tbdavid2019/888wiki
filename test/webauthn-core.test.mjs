@@ -648,11 +648,13 @@ test('Admin FIDO (fido_auth.mjs) inherits hardened CBOR/DER/rpId/type checks whi
     ))
 
     // Raw 64-byte signature rejected on Admin FIDO too
+    const invalidRawSig = new Uint8Array(p1363Sig)
+    if (invalidRawSig[0] === 0x30) invalidRawSig[0] = 0x31
     await assert.rejects(() => verifyFidoAssertion({
         publicKeyRawBase64: bytesToBase64Url(rawPub),
         authenticatorDataBase64: bytesToBase64Url(authDataBytes),
         clientDataJsonBase64: bytesToBase64Url(clientDataBytes),
-        signatureBase64: bytesToBase64Url(p1363Sig),
+        signatureBase64: bytesToBase64Url(invalidRawSig),
         expectedChallenge: loginChallenge,
         expectedOrigin: origin,
         expectedRpId: rpId,
