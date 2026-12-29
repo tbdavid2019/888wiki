@@ -3,7 +3,7 @@
  * Base CSS styles: reset, layout, loading, footer, utilities
  * Returns CSS as a string for inlining in templates
  */
-import { getShareFontCssVars } from '../font_data.js'
+import { getCjkFontCssVars, getShareFontCssVars } from '../font_data.js'
 
 export const getBaseCss = () => `
 @font-face {
@@ -55,7 +55,7 @@ export const getBaseCss = () => `
     font-display: swap;
 }
 
-/* 888wiki Gothic TW (SIL OFL 1.1 derivative of JetGothic TW / ChillDINGothic / Noto Sans CJK) */
+/* 888wiki Gothic TW (SIL OFL 1.1 derivative of JetGothic-TW / ChillDINGothic / Noto Sans CJK) */
 @font-face {
     font-family: "888wiki Gothic TW";
     src: url("/fonts/WikiGothicTW.woff2") format("woff2");
@@ -65,8 +65,20 @@ export const getBaseCss = () => `
     unicode-range: U+3000-303F, U+3040-30FF, U+3100-312F, U+31A0-31BF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF, U+20000-2EBEF;
 }
 
+/* GenJyuu Gothic CJK (經典源柔黑體，保留並與 888wiki Gothic TW 並存切換) */
+@font-face {
+    font-family: "GenJyuu Gothic CJK";
+    src: url("/fonts/GenJyuuGothic-Medium.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    unicode-range: U+3000-303F, U+3040-30FF, U+3100-312F, U+31A0-31BF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF, U+20000-2EBEF;
+}
+
 :root {
-    --editor-font-family: "888wiki Gothic TW", "JetBrains Mono", "SF Mono", "Monaco", "Cascadia Code", "Fira Code", "Maple Mono", "Consolas", "Menlo", monospace;
+    --cjk-font-family: "888wiki Gothic TW";
+    --editor-font-family: var(--cjk-font-family, "888wiki Gothic TW"), "JetBrains Mono", "SF Mono", "Monaco", "Cascadia Code", "Fira Code", "Maple Mono", "Consolas", "Menlo", monospace;
+${getCjkFontCssVars()}
 ${getShareFontCssVars()}
     --preview-max-width: 100%;
     --toolbar-height: 28px;
@@ -3041,6 +3053,30 @@ html[data-ui-theme="dark"] .share-menu-trigger.is-published {
     width: 100%;
     min-width: 0;
 }
+.cp-font-btn-cjk {
+    height: auto;
+    min-height: 38px;
+    padding: 5px 8px;
+    align-items: center;
+    gap: 6px;
+}
+.cp-font-btn-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    min-width: 0;
+    line-height: 1.22;
+}
+.cp-font-btn-sub {
+    font-size: 10.5px;
+    font-weight: 500;
+    opacity: 0.72;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
 .cp-font-btn-wide {
     grid-column: 1 / -1;
 }
@@ -3048,6 +3084,7 @@ html[data-ui-theme="dark"] .share-menu-trigger.is-published {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    max-width: 100%;
 }
 .cp-font-badge {
     font-size: 10px;
@@ -6300,7 +6337,7 @@ body.preview-device-mobile:not(.share-view) #preview-md.markdown-body > table {
 
 /* Slidev-Lite Theme Extensions */
 #presentation-container.active {
-    font-family: "888wiki Gothic TW", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--cjk-font-family, "888wiki Gothic TW"), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     background:
         radial-gradient(circle at 50% 42%, rgba(30, 41, 59, 0.7) 0%, rgba(7, 11, 18, 0) 58%),
         #070b12;
@@ -6322,7 +6359,7 @@ body.preview-device-mobile:not(.share-view) #preview-md.markdown-body > table {
     width: 100%;
     height: 100%;
     text-align: left;
-    font-family: "888wiki Gothic TW", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--cjk-font-family, "888wiki Gothic TW"), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     color: #e2e8f0;
     line-height: 1.45;
     box-sizing: border-box;

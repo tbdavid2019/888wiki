@@ -4,7 +4,7 @@
  */
 import dayjs from 'dayjs'
 import { DARK_PREVIEW_THEMES, DEFAULT_PREVIEW_WIDTH, SUPPORTED_LANG, VAULT_QUICK_PRESETS } from '../constant.js'
-import { SHARE_FONTS, DEFAULT_SHARE_FONT, normalizeShareFont, getShareFontMeta } from '../font_data.js'
+import { CJK_FONTS, DEFAULT_CJK_FONT, normalizeCjkFont, getCjkFontMeta, SHARE_FONTS, DEFAULT_SHARE_FONT, normalizeShareFont, getShareFontMeta } from '../font_data.js'
 import { EMBED_PROVIDERS } from '../../static/js/media-preview.mjs'
 import { THEMES } from '../theme_data.js'
 import { formatUtcTimestamp } from '../note_meta.js'
@@ -484,27 +484,37 @@ export const THEME_DROPDOWN_MENU = (lang, currentTheme, getThemeLabel, { width =
                         </div>
                         <div class="theme-appearance-row theme-appearance-row-stack">
                             <div class="theme-appearance-header">
-                                <span class="theme-appearance-label">${isZh ? '預覽字體' : 'Preview Font'}</span>
-                                <span class="theme-appearance-hint">${isZh ? `${SHARE_FONTS.filter(f => f.source === 'local').length} 本機 + ${SHARE_FONTS.filter(f => f.source === 'google-fonts').length} Google Fonts 按需載入` : `${SHARE_FONTS.filter(f => f.source === 'local').length} Local + ${SHARE_FONTS.filter(f => f.source === 'google-fonts').length} Google Fonts on demand`}</span>
+                                <span class="theme-appearance-label">${isZh ? '中文字體 (CJK)' : 'CJK Font'}</span>
+                                <span class="theme-appearance-hint">${isZh ? `${CJK_FONTS.length} 本機內建（並存可切換）` : `${CJK_FONTS.length} Built-in Local`}</span>
                             </div>
-                            <div class="cp-font-grid" role="group" aria-label="${isZh ? '預覽字體' : 'Preview Font'}">
-                                ${SHARE_FONTS.map(font => {
-                                    const badgeText = font.source === 'google-fonts'
-                                        ? 'GF'
-                                        : (font.badge ? (isZh ? font.badge : (font.badgeEn || font.badge)) : '')
-                                    const badgeClass = font.source === 'google-fonts'
-                                        ? 'cp-font-badge'
-                                        : 'cp-font-badge cp-font-badge-cjk'
-                                    const titleHint = font.source === 'google-fonts'
-                                        ? `${font.label} (Google Fonts)`
-                                        : (font.badge ? `${font.label} (${isZh ? '內建中文黑體' : 'Built-in CJK'})` : `${font.label} (${isZh ? '內建' : 'Built-in'})`)
+                            <div class="cp-font-grid" role="group" aria-label="${isZh ? '中文字體 (CJK)' : 'CJK Font'}">
+                                ${CJK_FONTS.map(font => {
+                                    const subText = isZh ? font.subLabel : (font.subLabelEn || font.subLabel)
+                                    const badgeText = isZh ? font.badge : (font.badgeEn || font.badge)
                                     return `
-                                    <button type="button" class="cp-seg-btn cp-font-btn${font.wide ? ' cp-font-btn-wide' : ''}" data-cp-font="${font.id}" title="${titleHint}">
-                                        <span class="cp-font-btn-label">${font.label}</span>
-                                        ${badgeText ? `<span class="${badgeClass}" aria-hidden="true">${badgeText}</span>` : ''}
+                                    <button type="button" class="cp-seg-btn cp-font-btn cp-font-btn-cjk" data-cp-cjk-font="${font.id}" title="${font.label} — ${subText}">
+                                        <span class="cp-font-btn-copy">
+                                            <span class="cp-font-btn-label">${font.label}</span>
+                                            <small class="cp-font-btn-sub">${subText}</small>
+                                        </span>
+                                        ${badgeText ? `<span class="cp-font-badge cp-font-badge-cjk" aria-hidden="true">${badgeText}</span>` : ''}
                                     </button>
                                 `
                                 }).join('')}
+                            </div>
+                        </div>
+                        <div class="theme-appearance-row theme-appearance-row-stack">
+                            <div class="theme-appearance-header">
+                                <span class="theme-appearance-label">${isZh ? '英文字體 (English)' : 'English Font'}</span>
+                                <span class="theme-appearance-hint">${isZh ? `${SHARE_FONTS.filter(f => f.source === 'local').length} 本機 + ${SHARE_FONTS.filter(f => f.source === 'google-fonts').length} Google Fonts 按需載入` : `${SHARE_FONTS.filter(f => f.source === 'local').length} Local + ${SHARE_FONTS.filter(f => f.source === 'google-fonts').length} Google Fonts on demand`}</span>
+                            </div>
+                            <div class="cp-font-grid" role="group" aria-label="${isZh ? '英文字體 (English)' : 'English Font'}">
+                                ${SHARE_FONTS.map(font => `
+                                    <button type="button" class="cp-seg-btn cp-font-btn" data-cp-font="${font.id}" title="${font.source === 'google-fonts' ? `${font.label} (Google Fonts)` : `${font.label} (${isZh ? '內建' : 'Built-in'})`}">
+                                        <span class="cp-font-btn-label">${font.label}</span>
+                                        ${font.source === 'google-fonts' ? '<span class="cp-font-badge" aria-hidden="true">GF</span>' : ''}
+                                    </button>
+                                `).join('')}
                             </div>
                         </div>
                         <div class="theme-appearance-row">
@@ -836,12 +846,13 @@ export const SHARE_META_BAR = ({ lang = 'zh-TW', viewCount, updateAt, isAuthor =
     `
 }
 
-export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, updateAt, pw, vpw, mode, share, shareId, path, theme, width, shareFont = DEFAULT_SHARE_FONT, sharePath, noteHistoryEnabled, publicIndex, authPath, autosave, viewCount, annotationsEnabled, accountEnabled = false, editorFormat = 'markdown', shareExpiresAt, shareExpiresIn = 'none', shareBurnAfterReading = false, shareMode = 'standard', shareUnlockIn = '1d', sharePulseInterval = 604800, sharePulseDueAt, sharePulseToken, shareMaxViews = 1 }) => {
+export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, updateAt, pw, vpw, mode, share, shareId, path, theme, width, shareFont = DEFAULT_SHARE_FONT, cjkFont = DEFAULT_CJK_FONT, sharePath, noteHistoryEnabled, publicIndex, authPath, autosave, viewCount, annotationsEnabled, accountEnabled = false, editorFormat = 'markdown', shareExpiresAt, shareExpiresIn = 'none', shareBurnAfterReading = false, shareMode = 'standard', shareUnlockIn = '1d', sharePulseInterval = 604800, sharePulseDueAt, sharePulseToken, shareMaxViews = 1 }) => {
     const t = getLangText(lang)
     const effectiveShareMode = (shareBurnAfterReading === true || shareMode === 'burn_after_reading' || shareMode === 'burn') ? 'burn' : (shareMode || 'standard')
     const effectiveWidth = width || DEFAULT_PREVIEW_WIDTH
     const activeShareFont = normalizeShareFont(shareFont)
     const activeShareFontMeta = getShareFontMeta(activeShareFont)
+    const activeCjkFont = normalizeCjkFont(cjkFont)
     const showNoteHistory = noteHistoryEnabled === true && isEdit
     const shareFontAriaLabel = lang === 'zh-TW' ? '分享頁字型' : 'Share font'
     const unpublishTitle = lang === 'zh-TW' ? '取消發布' : 'Unpublish'
@@ -1310,14 +1321,28 @@ export const FOOTER = ({ lang, isEdit, isAuthor, isBurnInterstitial = false, upd
                                             <span class="toolbar-button-caret" aria-hidden="true">▾</span>
                                         </button>
                                         <div class="dropdown-menu share-font-dropdown-menu" role="menu">
-                                            <div class="dropdown-menu-label">${lang === 'zh-TW' ? '預覽字體 (按需載入)' : 'Preview Font (On-Demand)'}</div>
+                                            <div class="dropdown-menu-label">${lang === 'zh-TW' ? '中文字體 (CJK)' : 'CJK Font'}</div>
+                                            ${CJK_FONTS.map(font => {
+                                                const isCjkActive = font.id === activeCjkFont
+                                                const subText = lang === 'zh-TW' ? font.subLabel : (font.subLabelEn || font.subLabel)
+                                                return `
+                                                    <button type="button" class="dropdown-item share-cjk-font-item ${isCjkActive ? 'is-active' : ''}" data-cp-cjk-font="${font.id}" role="menuitem" title="${font.label} — ${subText}">
+                                                        <span class="share-font-item-name">${font.label} <small class="cp-font-btn-sub">(${subText})</small></span>
+                                                        <span class="share-font-item-meta">
+                                                            ${isCjkActive ? '<span class="share-font-item-check" aria-hidden="true">✓</span>' : ''}
+                                                        </span>
+                                                    </button>
+                                                `
+                                            }).join('')}
+                                            <div class="dropdown-divider"></div>
+                                            <div class="dropdown-menu-label">${lang === 'zh-TW' ? '英文字體 (按需載入)' : 'English Font (On-Demand)'}</div>
                                             ${SHARE_FONTS.map(font => {
                                                 const isActive = font.id === activeShareFont
                                                 return `
                                                     <button type="button" class="dropdown-item share-font-item ${isActive ? 'is-active' : ''}" data-cp-font="${font.id}" role="menuitem">
                                                         <span class="share-font-item-name">${font.label}</span>
                                                         <span class="share-font-item-meta">
-                                                            ${font.source === 'google-fonts' ? '<span class="cp-font-badge">GF</span>' : (font.badge ? `<span class="cp-font-badge cp-font-badge-cjk">${lang === 'zh-TW' ? font.badge : (font.badgeEn || font.badge)}</span>` : '')}
+                                                            ${font.source === 'google-fonts' ? '<span class="cp-font-badge">GF</span>' : ''}
                                                             ${isActive ? '<span class="share-font-item-check" aria-hidden="true">✓</span>' : ''}
                                                         </span>
                                                     </button>

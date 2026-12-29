@@ -3,7 +3,7 @@
  * HTML wrapper function (base page structure for editor/share pages)
  */
 import { CDN_PREFIX, SUPPORTED_LANG, APP_NAME, DEFAULT_PREVIEW_WIDTH, DARK_PREVIEW_THEMES, ALL_PREVIEW_THEMES, getInsightFlareTrackerScript, getWebtalkConfig } from '../constant.js'
-import { SHARE_FONTS, SHARE_FONT_MAP, DEFAULT_SHARE_FONT, normalizeShareFont, getShareFontMeta, getShareFontBodyCss } from '../font_data.js'
+import { CJK_FONTS, CJK_FONT_MAP, DEFAULT_CJK_FONT, normalizeCjkFont, getCjkFontMeta, getCjkFontBodyCss, SHARE_FONTS, SHARE_FONT_MAP, DEFAULT_SHARE_FONT, normalizeShareFont, getShareFontMeta, getShareFontBodyCss } from '../font_data.js'
 import { THEMES } from '../theme_data.js'
 import { EDITOR_TOOLBAR, FOOTER, SHARE_META_BAR, MODAL, AI_EDIT_MODAL, EDITOR_PREFERENCE_MODAL, MATH_FORMAT_MODAL, URL_IMPORT_MODAL, CITE_MODAL, VAULT_PRESETS_MODAL, COMMAND_PALETTE_MODAL, SVG_ICONS } from './common.js'
 import { getBaseCss } from '../styles/base.css.js'
@@ -137,6 +137,7 @@ export const HTML = ({ lang = 'zh-TW', title, content = '', ext = {}, tips, isEd
     const insightflareTrackerScript = ext.insightflareTrackerScript ?? getInsightFlareTrackerScript()
     const gaMeasurementId = ext.gaMeasurementId ? String(ext.gaMeasurementId).trim() : ''
     const initialShareFont = normalizeShareFont(ext.shareFont)
+    const initialCjkFont = normalizeCjkFont(ext.cjkFont)
     const initialShareFontMeta = getShareFontMeta(initialShareFont)
     const initialShareFontHeadLinks = initialShareFontMeta?.googleFontsUrl
         ? `<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />\n    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n    <link rel="stylesheet" data-share-font-cdn="${escapeHtml(initialShareFont)}" href="${escapeHtml(initialShareFontMeta.googleFontsUrl)}" />`
@@ -363,6 +364,7 @@ ${getMarkdownCss()}
             font-size: 0.92em;
         }
 
+${getCjkFontBodyCss()}
 ${getShareFontBodyCss()}
 
         body[data-share-font] #preview-md,
@@ -426,7 +428,7 @@ ${getShareFontBodyCss()}
     ${gaScript}
     ${ext.turnstileSiteKey ? `<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer onerror="window.__turnstileDegraded = true; window.__turnstileScriptFailed = true;"></script>` : ''}
 </head>
-<body data-share-font="${initialShareFont}" class="${ext.sharePath && !isEdit ? `share-view share-font-${initialShareFont}${isEmbed ? ' share-embed' : ''}${ext.autoToc ? ' is-toc-pinned' : ''}` : `share-font-${initialShareFont}${isEdit && !isBurnInterstitial ? ' ide-single-bar' : ''}`}">
+<body data-cjk-font="${initialCjkFont}" data-share-font="${initialShareFont}" class="${ext.sharePath && !isEdit ? `share-view cjk-font-${initialCjkFont} share-font-${initialShareFont}${isEmbed ? ' share-embed' : ''}${ext.autoToc ? ' is-toc-pinned' : ''}` : `cjk-font-${initialCjkFont} share-font-${initialShareFont}${isEdit && !isBurnInterstitial ? ' ide-single-bar' : ''}`}">
     ${ext.turnstileSiteKey ? `
     <div id="turnstile-modal" class="modal turnstile-modal" role="dialog" aria-modal="true" aria-labelledby="turnstile-modal-title" aria-describedby="turnstile-modal-desc" aria-hidden="true" style="display:none;">
         <div class="modal-mask" data-modal-close></div>
@@ -576,7 +578,7 @@ ${getShareFontBodyCss()}
                 </div>
             </div>
         </div>
-        ${isEmbed ? '' : FOOTER({ ...(ext.isAuthor || !isSharePage ? ext : { ...ext, pw: undefined, vpw: undefined, sharePulseToken: undefined }), mode: ext.mode || 'md', isEdit, isAuthor: ext.isAuthor === true, isBurnInterstitial, lang, path: (ext.isAuthor || !isSharePage || (!isBurnInterstitial && ext.allowShareEdit === true)) ? path : '', shareId, sharePath: ext.sharePath, autosave: ext.autosave === true, annotationsEnabled, theme: pageTheme, shareFont: initialShareFont, editorFormat: isWhiteboardDocument ? 'whiteboard' : (isCanvasDocument ? 'canvas' : (isBlockDocument ? 'block' : 'markdown')) })}
+        ${isEmbed ? '' : FOOTER({ ...(ext.isAuthor || !isSharePage ? ext : { ...ext, pw: undefined, vpw: undefined, sharePulseToken: undefined }), mode: ext.mode || 'md', isEdit, isAuthor: ext.isAuthor === true, isBurnInterstitial, lang, path: (ext.isAuthor || !isSharePage || (!isBurnInterstitial && ext.allowShareEdit === true)) ? path : '', shareId, sharePath: ext.sharePath, autosave: ext.autosave === true, annotationsEnabled, theme: pageTheme, shareFont: initialShareFont, cjkFont: initialCjkFont, editorFormat: isWhiteboardDocument ? 'whiteboard' : (isCanvasDocument ? 'canvas' : (isBlockDocument ? 'block' : 'markdown')) })}
     </div>
     ${annotationsUiEnabled ? `<div id="share-annotation-root" data-share-id="${escapeHtml(shareId)}" data-lang="${escapeHtml(lang)}"></div>` : ''}
     ${ext.sharePath && !isEdit && !isEmbed ? '<button type="button" id="share-back-to-top" class="share-back-to-top" aria-label="Back to top">＾</button>' : ''}
@@ -1667,6 +1669,7 @@ ${getShareFontBodyCss()}
         noteSettings: {
             width: ext.width || '',
             shareFont: ext.shareFont || '',
+            cjkFont: ext.cjkFont || '',
             previewDevice: initialEditorPreviewDevice || ext.previewDevice || '',
             splitDirection: ext.splitDirection || '',
         },
@@ -4821,6 +4824,7 @@ ${getShareFontBodyCss()}
                 const currentWidth = APP_STATE.noteSettings.width || (APP_STATE.isEdit ? '1200px' : '100%')
                 const currentTheme = APP_STATE.theme || 'claude-canvas'
                 const currentShareFont = document.body.getAttribute('data-share-font') || APP_STATE.noteSettings.shareFont || 'jetbrains'
+                const currentCjkFont = document.body.getAttribute('data-cjk-font') || APP_STATE.noteSettings.cjkFont || 'wiki-gothic-tw'
                 const draftModeSelect = document.querySelector('#share-vault-mode-select-draft')
                 const draftExpiresSelect = document.querySelector('#share-expires-select-draft')
                 const draftBurnBtn = document.querySelector('#burn-after-reading-btn-draft')
@@ -4854,6 +4858,7 @@ ${getShareFontBodyCss()}
                         width: currentWidth,
                         theme: currentTheme,
                         shareFont: currentShareFont,
+                        cjkFont: currentCjkFont,
                         autosave: preferences.autosave,
                         publicIndex: preferences.publicIndex,
                         shareMode,
@@ -7825,6 +7830,26 @@ ${getShareFontBodyCss()}
                     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
                 }
             });
+            const currentCjkFont = document.body.getAttribute('data-cjk-font') || 'wiki-gothic-tw';
+            document.querySelectorAll('[data-cp-cjk-font]').forEach(btn => {
+                const active = btn.getAttribute('data-cp-cjk-font') === currentCjkFont;
+                btn.classList.toggle('is-active', active);
+                if (btn.classList.contains('share-cjk-font-item') || btn.classList.contains('share-font-item')) {
+                    let check = btn.querySelector('.share-font-item-check');
+                    if (active && !check) {
+                        const checkEl = document.createElement('span');
+                        checkEl.className = 'share-font-item-check';
+                        checkEl.setAttribute('aria-hidden', 'true');
+                        checkEl.textContent = '✓';
+                        const meta = btn.querySelector('.share-font-item-meta') || btn;
+                        meta.appendChild(checkEl);
+                    } else if (!active && check) {
+                        check.remove();
+                    }
+                } else {
+                    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                }
+            });
             const currentLang = APP_STATE.lang || 'zh-TW';
             document.querySelectorAll('[data-cp-lang]').forEach(btn => {
                 const active = btn.getAttribute('data-cp-lang') === currentLang;
@@ -7965,6 +7990,17 @@ ${getShareFontBodyCss()}
                 const mode = uiThemeBtn.getAttribute('data-cp-ui-theme');
                 window.__applyUiTheme?.(mode, { persist: true, manual: true, toast: true });
                 syncCommandPaletteQuickStates();
+                return;
+            }
+            const cjkFontBtn = e.target.closest('[data-cp-cjk-font]');
+            if (cjkFontBtn) {
+                const nextCjkFont = cjkFontBtn.getAttribute('data-cp-cjk-font');
+                window.__setCjkFont?.(nextCjkFont);
+                syncCommandPaletteQuickStates();
+                const cjkLabel = (window.__CJK_FONTS_META && window.__CJK_FONTS_META[nextCjkFont]?.label) || nextCjkFont;
+                window.showToast?.(APP_STATE.lang === 'zh-TW'
+                    ? ('已切換中文字體：' + cjkLabel)
+                    : ('CJK font: ' + cjkLabel));
                 return;
             }
             const fontBtn = e.target.closest('[data-cp-font]');
@@ -8119,6 +8155,10 @@ ${getShareFontBodyCss()}
 
     <script>
         const THEMES = ${safeJsonForInlineScript(THEMES)};
+        const CJK_FONTS = ${safeJsonForInlineScript(CJK_FONTS.map(({ id, label, shortLabel, subLabel, subLabelEn, familyCss, source }) => ({ id, label, shortLabel, subLabel, subLabelEn, familyCss, source })))};
+        const CJK_FONTS_META = Object.fromEntries(CJK_FONTS.map(font => [font.id, font]));
+        window.__CJK_FONTS_META = CJK_FONTS_META;
+        const DEFAULT_CJK_FONT = ${safeJsonForInlineScript(DEFAULT_CJK_FONT)};
         const SHARE_FONTS = ${safeJsonForInlineScript(SHARE_FONTS.map(({ id, label, shortLabel, source, googleFontsUrl }) => ({ id, label, shortLabel, source, googleFontsUrl })))};
         const SHARE_FONTS_META = Object.fromEntries(SHARE_FONTS.map(font => [font.id, font]));
         window.__SHARE_FONTS_META = SHARE_FONTS_META;
@@ -8128,6 +8168,7 @@ ${getShareFontBodyCss()}
         const PREVIEW_DEVICE_STORAGE_KEY = 'cf-notepad-preview-device';
         const PREVIEW_SPLIT_STORAGE_KEY = 'cf-notepad-split-direction';
         const SHARE_FONT_STORAGE_KEY = 'cf-notepad-share-font';
+        const CJK_FONT_STORAGE_KEY = 'cf-notepad-cjk-font';
         const themeStyleNode = document.getElementById('theme-style');
         const previewDeviceSelector = document.getElementById('preview-device-selector');
         const splitDirectionSelector = document.getElementById('split-direction-selector');
@@ -8212,6 +8253,13 @@ ${getShareFontBodyCss()}
             return DEFAULT_SHARE_FONT;
         }
 
+        function normalizeClientCjkFont(value) {
+            if (typeof value === 'string' && Object.prototype.hasOwnProperty.call(CJK_FONTS_META, value.trim())) {
+                return value.trim();
+            }
+            return DEFAULT_CJK_FONT;
+        }
+
         function ensureShareFontLoaded(fontId) {
             const fontMeta = SHARE_FONTS_META[fontId];
             if (!fontMeta || !fontMeta.googleFontsUrl || typeof document === 'undefined' || !document.head) return;
@@ -8264,6 +8312,28 @@ ${getShareFontBodyCss()}
             }
         };
 
+        function applyCjkFont(value) {
+            const cjkFont = normalizeClientCjkFont(value);
+            const fontMeta = CJK_FONTS_META[cjkFont] || CJK_FONTS_META[DEFAULT_CJK_FONT];
+            shareViewBody.setAttribute('data-cjk-font', cjkFont);
+            CJK_FONTS.forEach(font => {
+                shareViewBody.classList.toggle('cjk-font-' + font.id, font.id === cjkFont);
+            });
+            if (fontMeta?.familyCss) {
+                previewWidthRoot.style.setProperty('--cjk-font-family', fontMeta.familyCss);
+            }
+            window.__syncAppearanceStates?.();
+        }
+        window.__setCjkFont = (cjkFont) => {
+            const normalized = normalizeClientCjkFont(cjkFont);
+            APP_STATE.noteSettings.cjkFont = normalized;
+            applyCjkFont(normalized);
+            if (canPersistSettings) {
+                window.localStorage.setItem(CJK_FONT_STORAGE_KEY, normalized);
+                persistSetting({ cjkFont: normalized }).catch(err => errHandle(err?.message || err));
+            }
+        };
+
         const savedPreviewWidth = canPersistSettings ? window.localStorage.getItem(PREVIEW_WIDTH_STORAGE_KEY) : '';
         const initialPreviewWidth = APP_STATE.noteSettings.width || savedPreviewWidth || DEFAULT_PREVIEW_WIDTH;
         APP_STATE.noteSettings.width = initialPreviewWidth;
@@ -8296,6 +8366,9 @@ ${getShareFontBodyCss()}
         }
 
         {
+            const savedCjkFont = canPersistSettings ? window.localStorage.getItem(CJK_FONT_STORAGE_KEY) : '';
+            const initialCjkFont = APP_STATE.noteSettings.cjkFont || savedCjkFont || DEFAULT_CJK_FONT;
+            applyCjkFont(initialCjkFont);
             const savedShareFont = canPersistSettings ? window.localStorage.getItem(SHARE_FONT_STORAGE_KEY) : '';
             const initialShareFont = APP_STATE.noteSettings.shareFont
                 || (savedShareFont === 'maple' || savedShareFont === 'true'
