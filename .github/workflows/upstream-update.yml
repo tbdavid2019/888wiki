@@ -51,7 +51,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json CHANGELOG.md static/js/ src/skills/agent-skill.generated.mjs
+          git add package.json package-lock.json CHANGELOG.md static/js/ src/generated/
           if ! git diff --cached --quiet; then
             git commit -m "chore(deps): automated weekly upstream update"
             git fetch origin main
