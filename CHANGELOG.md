@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026-12-29]
+
+- **NPM 正式相依自動更新**：`@mantine/core` (`9.9.1` → `9.9.2`), `@mantine/hooks` (`9.9.1` → `9.9.2`), `@takumi-rs/helpers` (`2.23.2` → `2.24.2`), `html-to-image` (`2.3.2` → `2.3.70`), `lucide-react` (`1.95.0` → `1.96.0`)。
+- **NPM overrides 自動更新**：`katex` (`0.19.1` → `0.19.4`)。
+- **自動化驗證與資產同步**：已重編譯 BlockNote / Canvas / Excalidraw / PaddleOCR 前端 bundle 並通過全套單元測試。
+
 ## [2026-12-26]
 
 - **全站 IME（中文／日文／韓文輸入法）組字防護全面修復**：
